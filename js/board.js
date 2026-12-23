@@ -678,13 +678,21 @@ $('accountsBtn').onclick = async () => {
     fields: [{ id: 'admin', label: 'Nova senha do admin', type: 'password', optional: true }, { id: 'membrodie', label: 'Nova senha do membrodie', type: 'password', optional: true }] });
   if (!r) return;
   const set = Object.entries(r).filter(([, v]) => v);
-  for (const [u, v] of set) Auth.setPassword(u, v);
+  if (set.some(([, v]) => v.length < 8)) return toast('Use pelo menos 8 caracteres. Nenhuma senha foi alterada.');
+  for (const [u, v] of set) await Auth.setPassword(u, v);
   if (set.length) toast('Senha alterada: ' + set.map(([u]) => u).join(' e ') + '.');
 };
 $('logoutBtn').onclick = () => { flush(); Auth.logout(); location.reload(); };
-$('loginForm').onsubmit = (e) => {
+$('loginForm').onsubmit = async (e) => {
   e.preventDefault();
-  if (Auth.login($('user').value, $('pass').value.trim())) { $('pass').value = ''; $('loginError').textContent = ''; start(); }
+  const b = $('loginForm').querySelector('button');
+  if (b.disabled) return;
+  b.disabled = true;
+  let ok = false;
+  try { ok = await Auth.login($('user').value, $('pass').value.trim()); }
+  catch { $('loginError').textContent = 'Este navegador não conseguiu verificar a senha. Abra o site por https ou direto pelo arquivo.'; return; }
+  finally { b.disabled = false; }
+  if (ok) { $('pass').value = ''; $('loginError').textContent = ''; start(); }
   else { $('loginError').textContent = 'Usuário ou senha incorretos.'; $('pass').select(); }
 };
 
