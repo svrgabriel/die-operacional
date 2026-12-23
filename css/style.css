@@ -126,8 +126,11 @@ input:not([type=range]):focus{border-color:var(--red);outline:none}
 .title .txt{font-family:"Titulo","Segoe Print",cursive;font-size:112px;line-height:.95;text-transform:uppercase;padding:0 10px}
 .title svg{display:block;width:100%;height:18px;pointer-events:none}
 .icon img{display:block;max-width:220px;max-height:220px;pointer-events:none;filter:drop-shadow(3px 5px 3px #26323a66)}
-.avulsa img{max-width:320px;max-height:320px;border:9px solid #fbfaf7;filter:none;box-shadow:3px 6px 9px #26323a66}
-.solta .swap{top:auto;bottom:20px}
+.avulsa{width:min-content;min-width:190px;padding:10px 10px 0;background:linear-gradient(170deg,#fff,#f4f3ef);box-shadow:3px 6px 9px #26323a66}
+.avulsa img{max-width:320px;max-height:320px;margin:0 auto;filter:none;pointer-events:auto}
+.avulsa .txt{width:0;min-width:100%;min-height:46px;padding:7px 0 8px;font-size:32px;line-height:1;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text}
+.avulsa.sel .txt:empty:not(.editing)::before{content:"Escreva uma descrição";color:#6f7a80}
+.solta .swap{top:22px}
 .art svg{display:block;overflow:visible}
 .art.solid svg{filter:drop-shadow(3px 5px 3px #26323a55)}
 .stroke{pointer-events:none}

@@ -230,7 +230,7 @@ function node(i, c) {
   else if (i.type === 'title') {
     n.append(txt(), fromMarkup('<svg viewBox="0 0 600 18" preserveAspectRatio="none"><path d="M4 13Q180 6 596 4L594 9Q240 9 5 17Z" fill="currentColor"/></svg>'));
     n.style.color = i.color;
-  } else if (i.type === 'icon') { n.classList.toggle('avulsa', !!i.avulsa); n.append(loosePicture(i)); }
+  } else if (i.type === 'icon') { n.classList.toggle('avulsa', !!i.avulsa); n.append(loosePicture(i)); if (i.avulsa) n.append(txt()); }
   else if (i.type === 'art') {
     const a = ART[i.art];
     n.classList.add(a.stroke ? 'stroke' : 'solid');
@@ -306,7 +306,7 @@ function openCase(id) {
 /* ---------- seleção ---------- */
 const selected = () => (sel?.item ? byId(sel.item) : null);
 const isFoto = (i) => i?.type === 'photo' || !!i?.avulsa;
-const hasText = (i) => ['note', 'title', 'photo'].includes(i.type);
+const hasText = (i) => ['note', 'title', 'photo'].includes(i.type) || !!i.avulsa;
 const hasColor = (i) => hasText(i) || i.type === 'draw' || (i.type === 'art' && ART[i.art].stroke);
 
 function select(s) { sel = s; syncSelection(); }
@@ -384,13 +384,13 @@ function editText(id, campo) {
   t.onkeydown = (e) => {
     e.stopPropagation();
     if (campo && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) { e.preventDefault(); return next(e.key === 'Tab' && e.shiftKey ? -1 : 1); }
-    if (e.key === 'Escape' || (e.key === 'Enter' && !campo && (e.ctrlKey || i.type !== 'note'))) { e.preventDefault(); t.blur(); }
+    if (e.key === 'Escape' || (e.key === 'Enter' && !campo && (e.ctrlKey || (i.type !== 'note' && !e.shiftKey)))) { e.preventDefault(); t.blur(); }
   };
   t.onblur = () => {
     busy = false;
-    const old = campo ? i.ficha[campo] : i.text;
+    const old = (campo ? i.ficha[campo] : i.text) || '';
     const v = t.innerText.replace(/\u00a0/g, ' ').replace(/\n+$/, '').slice(0, 2000);
-    const text = v.trim() ? v : i.type === 'photo' ? '' : old;
+    const text = v.trim() ? v : isFoto(i) ? '' : old;
     t.textContent = old;   // a altura "antes" é a do texto antigo
     if (text === old) return render();
     snapshot();
@@ -501,7 +501,7 @@ $('board').addEventListener('pointerdown', (e) => {
   document.activeElement?.blur?.();
   const i = byId(n.dataset.id), a = boardPoint(e), o = pos(i);
   select({ item: i.id });
-  const campo = e.target.closest('.campo')?.dataset.campo;
+  const campo = e.target.closest('.campo')?.dataset.campo, escrever = campo || e.target.closest('.avulsa .txt');
   let moved = false;
   track(e, (ev) => {
     if (!moved) {
@@ -513,7 +513,7 @@ $('board').addEventListener('pointerdown', (e) => {
     i.x = clamp(o.x + p.x - a.x, 0, W); i.y = clamp(o.y + p.y - a.y, 0, H);
     moveNodes();
   }, () => {
-    if (!moved) { if (campo) editText(i.id, campo); return; }
+    if (!moved) { if (escrever) editText(i.id, campo); return; }
     busy = false;
     if (i.type === 'pin') attach(i, i.x, i.y);
     render(); save();
@@ -521,10 +521,10 @@ $('board').addEventListener('pointerdown', (e) => {
 });
 $('board').addEventListener('dblclick', (e) => {
   // um círculo, seta ou traço por cima não atrapalha: vale a foto ou texto de baixo
-  const t = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.closest('#board .polaroid .photo, #board .avulsa, #board .campo, #board .txt'));
+  const t = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.closest('#board .polaroid .photo, #board .avulsa img, #board .campo, #board .txt'));
   const n = t?.closest('.item');
   if (!n || mode || e.target.closest('.editing, .swap, .grip')) return;
-  t.closest('.polaroid .photo, .avulsa') ? swapPhoto(n.dataset.id) : editText(n.dataset.id, t.closest('.campo')?.dataset.campo);
+  t.closest('.polaroid .photo, .avulsa img') ? swapPhoto(n.dataset.id) : editText(n.dataset.id, t.closest('.campo')?.dataset.campo);
 });
 
 /* ---------- itens da barra lateral ---------- */
@@ -623,7 +623,7 @@ async function addPhoto(file, p) {
   const img = await shrink(file, 480, 'image/jpeg');
   if (img) addItem({ type: 'photo', ficha: novaFicha(), s: .9, color: CORES.vermelho, fita: 'ab', rot: tilt(), img, av: AV.m }, p);
 }
-/* Foto avulsa: imagem solta no quadro, sem ficha */
+/* Foto avulsa: imagem solta no quadro, com uma descrição no lugar da ficha */
 async function addAvulsa(file, p) {
   const img = await shrink(file, 640, 'image/jpeg');
   if (img) addItem({ type: 'icon', avulsa: true, img }, p);
