@@ -1,0 +1,723 @@
+const $ = (id) => document.getElementById(id);
+const W = 1600, H = 1000;
+const CORES = { preto: '#2b2b2d', vermelho: '#b3202a', azul: '#1b84b8', branco: '#ffffff' };
+const INDEX = 'die.investigacoes', CASE = 'die.investigacao.', ICONS = 'die.icones';
+
+let me = null;
+let ids = [];            // ordem das investigações
+let cases = {};          // id -> { id, items, links }
+let icons = [];          // ícones enviados: { id, nome, img }
+let cur = null;          // investigação aberta
+let sel = null;          // { item } ou { link }
+let mode = null;         // null | 'linha' | 'caneta'
+let from = null;         // primeiro alfinete da linha
+let penColor = CORES.vermelho;
+let scale = 1, zoom = 1;
+let history = [];
+let busy = false;        // arrastando, desenhando ou editando texto
+
+/* ---------- utilidades ---------- */
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const NS = 'http://www.w3.org/2000/svg';
+const svgEl = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+/* Janela simples. fields: [{id,label,type}]. Resolve com os valores ou null. */
+function ask({ title, text, fields = [], ok = 'Confirmar', danger }) {
+  return new Promise((done) => {
+    const d = $('dlg'), f = $('dlgForm');
+    f.replaceChildren(el('h3', '', title));
+    if (text) f.append(el('p', '', text));
+    for (const x of fields) {
+      const l = el('label', '', x.label); l.htmlFor = 'f_' + x.id;
+      const i = el('input'); i.id = 'f_' + x.id; i.type = x.type || 'text'; i.required = !x.optional; i.autocomplete = x.type === 'password' ? 'new-password' : 'off';
+      if (x.max) i.maxLength = x.max;
+      f.append(l, i);
+    }
+    const row = el('div', 'two');
+    const no = el('button', 'btn', 'Cancelar'); no.type = 'button'; no.onclick = () => d.close('');
+    const yes = el('button', 'btn ' + (danger ? 'danger' : 'red'), ok); yes.value = 'ok';
+    row.append(no, yes); f.append(row);
+    d.returnValue = '';
+    d.onclose = () => done(d.returnValue === 'ok' ? Object.fromEntries(fields.map((x) => [x.id, $('f_' + x.id).value.trim()])) : null);
+    d.showModal();
+  });
+}
+
+/* ---------- armazenamento ---------- */
+function store(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch { toast('O armazenamento do navegador está cheio. Esta alteração não foi salva: remova fotos ou exporte e exclua investigações antigas.'); return false; }
+}
+function load(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+let saveTimer;
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 250); }
+function flush() {
+  if (!saveTimer) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  if (cur) { store(CASE + cur.id, cur); renderCases(); }
+}
+addEventListener('pagehide', flush);
+
+function snapshot() {
+  history.push({ items: cur.items.map((i) => ({ ...i })), links: cur.links.map((l) => ({ ...l })) });
+  if (history.length > 40) history.shift();
+}
+function undo() {
+  const h = history.pop();
+  if (!h) return;
+  Object.assign(cur, h); sel = null; from = null; render(); save();
+}
+
+/* Aceita só o formato esperado: um arquivo importado pode vir de qualquer lugar. */
+function clean(raw) {
+  if (!raw || !Array.isArray(raw.items)) return null;
+  const num = (v, d, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : d);
+  const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
+  const id = (v) => (typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : null);
+  const items = [];
+  let title = false;
+  for (const r of raw.items) {
+    if (!r || !id(r.id) || !['title', 'photo', 'note', 'art', 'icon', 'draw', 'pin'].includes(r.type)) continue;
+    if (r.type === 'title') { if (title) continue; title = true; }
+    const i = { id: r.id, type: r.type, x: num(r.x, W / 2, 0, W), y: num(r.y, H / 2, 0, H), s: num(r.s, 1, .3, 3), rot: num(r.rot, 0, -180, 180), color: hex(r.color, CORES.preto) };
+    if (typeof r.text === 'string') i.text = r.text.slice(0, 2000);
+    if (typeof r.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(r.img)) i.img = r.img;
+    if (r.type === 'icon' && !i.img) continue;
+    if (r.type === 'art') { if (!Object.hasOwn(ART, r.art)) continue; i.art = r.art; }
+    if (r.type === 'draw') { if (typeof r.d !== 'string' || !/^[MQL\d\s.,-]+$/.test(r.d)) continue; i.d = r.d; i.w = num(r.w, 10, 1, W); i.h = num(r.h, 10, 1, H); }
+    if (r.type === 'photo') {
+      i.vitima = !!r.vitima; i.fita = r.fita === 'c' ? 'c' : 'ab';
+      const a = r.av || {};
+      i.av = { g: a.g === 'f' ? 'f' : 'm', pele: hex(a.pele, PELES[0]), cabelo: hex(a.cabelo, CABELOS[0]), roupa: hex(a.roupa, ROUPAS[0]) };
+    }
+    if (r.type === 'pin' && id(r.on)) { i.on = r.on; i.lx = num(r.lx, 0, -W, W); i.ly = num(r.ly, 0, -W, W); }
+    items.push(i);
+  }
+  if (!title) items.unshift(make('title', W / 2, 80, { text: 'Investigação' }));
+  const has = new Set(items.map((i) => i.id)), pins = new Set(items.filter((i) => i.type === 'pin').map((i) => i.id));
+  for (const i of items) if (i.on && !has.has(i.on)) delete i.on;
+  const links = (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && id(l.id) && pins.has(l.a) && pins.has(l.b) && l.a !== l.b).map(({ id, a, b }) => ({ id, a, b }));
+  return { id: id(raw.id) || uid(), items, links };
+}
+
+const make = (type, x, y, extra) => ({ id: uid(), type, x, y, s: 1, rot: 0, color: CORES.preto, ...extra });
+const nameOf = (c) => c.items.find((i) => i.type === 'title')?.text.trim().replace(/\s+/g, ' ') || 'Sem título';
+
+function newCase(name) {
+  const now = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return { id: uid(), links: [], items: [
+    make('title', W / 2, 92, { text: name }),
+    make('note', W / 2, 205, { text: `${p(now.getDate())}/${p(now.getMonth() + 1)}/${now.getFullYear()}\n${p(now.getHours())}:${p(now.getMinutes())}` }),
+  ] };
+}
+
+function exampleCase() {
+  const P = (x, y, rot, text, g, cabelo, roupa, more) => make('photo', x, y, { rot, text, color: CORES.vermelho, fita: 'ab', av: { g, pele: PELES[0], cabelo, roupa }, ...more });
+  const N = (x, y, text, rot = 0, more) => make('note', x, y, { text, rot, ...more });
+  const jack = P(235, 180, -4, 'Jack Doe', 'm', CABELOS[0], ROUPAS[0]);
+  const jane = P(1330, 185, 3, 'Jane Ipsum', 'f', CABELOS[2], ROUPAS[1]);
+  const vic = P(800, 430, 1, 'vítima: Nick Lorem', 'm', CABELOS[0], ROUPAS[0], { vitima: true, color: CORES.azul, fita: 'c' });
+  const vicky = P(235, 740, -2, 'Vicky Dolor', 'f', CABELOS[3], ROUPAS[2], { fita: 'c' });
+  const monty = P(1330, 725, 3, 'Monty Amet', 'm', CABELOS[1], ROUPAS[3]);
+  const pins = [[1015, 190], [70, 325], [1130, 560], [745, 625], [500, 800]].map(([x, y]) => make('pin', x, y));
+  const link = (a, b) => ({ id: uid(), a: pins[a].id, b: pins[b].id });
+  return { id: uid(), items: [
+    make('title', W / 2, 78, { text: 'Murder Board', rot: -2 }),
+    N(800, 195, '01 05 2018\n23:49'),
+    jack, jane, vic, vicky, monty,
+    N(320, 366, '* colega de quarto\n* brigaram há dois dias!!', -1),
+    make('art', 200, 487, { art: 'local', s: .82 }),
+    N(200, 487, 'Quinta Avenida', -2, { s: .6 }),
+    N(1330, 380, 'namorada\n* em casa - tem testemunha'),
+    make('art', 1000, 385, { art: 'seta', s: .7, rot: 5 }),
+    N(1120, 470, '* drogas no bolso', -1),
+    N(965, 672, '* universitário\n* morto com objeto pontiagudo'),
+    make('art', 735, 775, { art: 'faca', rot: 42, s: 1.15 }),
+    N(850, 925, '* arma do crime\npertence a Monty Amet'),
+    N(180, 940, '* ex-namorada', -1),
+    N(475, 935, '* diz que viajou\n* checar passaporte'),
+    N(1325, 933, '* traficante   * sumiu há 4 dias\n* ficha criminal extensa'),
+    make('art', 1330, 725, { art: 'circulo', s: 1.42, color: '#a8232c' }),
+    ...pins,
+  ], links: [link(0, 3), link(1, 2), link(1, 3), link(3, 2), link(3, 4)] };
+}
+
+/* ---------- geometria ---------- */
+const byId = (id, c = cur) => c.items.find((i) => i.id === id);
+function toLocal(i, x, y) {
+  const a = -i.rot * Math.PI / 180, dx = (x - i.x) / i.s, dy = (y - i.y) / i.s;
+  return { lx: dx * Math.cos(a) - dy * Math.sin(a), ly: dx * Math.sin(a) + dy * Math.cos(a) };
+}
+function pos(i, c = cur) {
+  const h = i.on && byId(i.on, c);
+  if (!h) return { x: i.x, y: i.y };
+  const a = h.rot * Math.PI / 180;
+  return { x: h.x + (i.lx * Math.cos(a) - i.ly * Math.sin(a)) * h.s, y: h.y + (i.lx * Math.sin(a) + i.ly * Math.cos(a)) * h.s };
+}
+function boardPoint(e) {
+  const r = $('board').getBoundingClientRect();
+  return { x: clamp((e.clientX - r.left) / scale, 0, W), y: clamp((e.clientY - r.top) / scale, 0, H) };
+}
+function attach(pin, x, y) {
+  delete pin.on; delete pin.lx; delete pin.ly;
+  Object.assign(pin, { x, y });
+  const r = $('board').getBoundingClientRect();
+  const host = document.elementsFromPoint(r.left + x * scale, r.top + y * scale)
+    .map((n) => n.closest('#board .item')).find((n) => n && ['photo', 'icon', 'art'].includes(byId(n.dataset.id)?.type) && !n.classList.contains('stroke'));
+  if (host) { pin.on = host.dataset.id; Object.assign(pin, toLocal(byId(pin.on), x, y)); }
+}
+
+/* ---------- desenho do quadro ---------- */
+function place(n, i, c) {
+  const p = pos(i, c);
+  n.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%) rotate(${i.rot}deg) scale(${i.s})`;
+}
+function picture(src) { const m = el('img'); m.src = src; m.alt = ''; m.draggable = false; return m; }
+function fromMarkup(svg) { const t = el('template'); t.innerHTML = svg; return t.content.firstElementChild; }
+
+function node(i, c) {
+  const n = el('div', 'item ' + i.type);
+  n.dataset.id = i.id;
+  const txt = () => { const t = el('div', 'txt', i.text || ''); t.style.color = i.color; return t; };
+  if (i.type === 'photo') {
+    n.classList.add('polaroid'); n.classList.toggle('vitima', !!i.vitima);
+    const ph = el('div', 'photo');
+    ph.append(i.img ? picture(i.img) : fromMarkup(i.vitima ? CHALK : avatarSVG(i.av)));
+    n.append(ph, txt(), ...[...i.fita].map((f) => el('span', 'tape ' + f)));
+  } else if (i.type === 'note') n.append(txt());
+  else if (i.type === 'title') {
+    n.append(txt(), fromMarkup('<svg viewBox="0 0 600 18" preserveAspectRatio="none"><path d="M4 13Q180 6 596 4L594 9Q240 9 5 17Z" fill="currentColor"/></svg>'));
+    n.style.color = i.color;
+  } else if (i.type === 'icon') n.append(picture(i.img));
+  else if (i.type === 'art') {
+    const a = ART[i.art];
+    n.classList.add(a.stroke ? 'stroke' : 'solid');
+    n.style.color = i.color;
+    n.append(fromMarkup(`<svg width="${a.w}" height="${a.h}" viewBox="0 0 ${a.w} ${a.h}">${a.svg}${a.hit ? `<path class="hit" d="${a.hit}"/>` : ''}</svg>`));
+  } else if (i.type === 'draw') {
+    n.classList.add('art', 'stroke');
+    const s = svgEl('svg', { width: i.w, height: i.h, viewBox: `0 0 ${i.w} ${i.h}` });
+    s.append(svgEl('path', { d: i.d, fill: 'none', stroke: i.color, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), svgEl('path', { d: i.d, class: 'hit' }));
+    n.append(s);
+  }
+  place(n, i, c);
+  return n;
+}
+
+function drawStrings(svg, c) {
+  svg.replaceChildren();
+  const used = new Set();
+  const line = (a, b, dx, dy, attrs) => svg.append(svgEl('line', { x1: a.x + dx, y1: a.y + dy, x2: b.x + dx, y2: b.y + dy, ...attrs }));
+  for (const l of c.links) {
+    const a = pos(byId(l.a, c), c), b = pos(byId(l.b, c), c);
+    used.add(l.a).add(l.b);
+    line(a, b, 5, 9, { stroke: '#4d5d6655', 'stroke-width': 4 });
+    line(a, b, 0, 0, { stroke: '#b02a33', 'stroke-width': 4.5 });
+    line(a, b, 0, 0, { stroke: '#dc7a80', 'stroke-width': 1, 'stroke-dasharray': '7 4' });
+    line(a, b, 0, 0, { class: 'hit' + (sel?.link === l.id ? ' sel' : ''), 'data-link': l.id });
+  }
+  for (const id of used) {
+    const p = pos(byId(id, c), c);
+    svg.append(svgEl('path', { d: `M${p.x} ${p.y + 8}q-16 22 -4 34t2 32M${p.x + 2} ${p.y + 8}q24 14 12 30t14 28`, fill: 'none', stroke: '#b02a33', 'stroke-width': 3.5, 'stroke-linecap': 'round' }));
+  }
+}
+
+function paint(root, c) {
+  const strings = svgEl('svg', { class: 'strings', viewBox: `0 0 ${W} ${H}` });
+  drawStrings(strings, c);
+  const pins = c.items.filter((i) => i.type === 'pin');
+  root.replaceChildren(...c.items.filter((i) => i.type !== 'pin').map((i) => node(i, c)), strings, ...pins.map((i) => node(i, c)));
+}
+
+function render() {
+  paint($('board'), cur);
+  syncSelection();
+}
+
+function moveNodes() {   // atualiza posições sem recriar os elementos
+  for (const n of $('board').querySelectorAll('.item')) place(n, byId(n.dataset.id), cur);
+  drawStrings($('board').querySelector('.strings'), cur);
+}
+
+function renderCases() {
+  $('cases').replaceChildren(...ids.map((id) => {
+    const c = cases[id];
+    const b = el('button', 'case' + (c === cur ? ' on' : '')); b.type = 'button'; b.title = nameOf(c);
+    b.setAttribute('aria-pressed', c === cur);
+    const m = el('span', 'mini'), bd = el('span', 'board');
+    bd.style.transform = 'scale(.078)';
+    const keep = sel; sel = null; paint(bd, c); sel = keep;
+    m.append(bd);
+    b.append(m, el('span', 'name', nameOf(c)));
+    b.onclick = () => openCase(id);
+    return b;
+  }));
+}
+
+function openCase(id) {
+  flush();
+  cur = cases[id]; sel = null; from = null; history = [];
+  sessionStorage.setItem('die.aberta', id);
+  setMode(null); render(); renderCases();
+}
+
+/* ---------- seleção ---------- */
+const selected = () => (sel?.item ? byId(sel.item) : null);
+const hasText = (i) => ['note', 'title', 'photo'].includes(i.type);
+const hasColor = (i) => hasText(i) || i.type === 'draw' || (i.type === 'art' && ART[i.art].stroke);
+
+function select(s) { sel = s; syncSelection(); }
+function syncSelection() {
+  const i = selected();
+  if (sel?.item && !i) sel = null;
+  for (const n of $('board').querySelectorAll('.item')) {
+    n.classList.toggle('sel', n.dataset.id === sel?.item);
+    n.classList.toggle('from', n.dataset.id === from);
+  }
+  $('board').querySelector('.swap')?.remove();
+  if (i?.type === 'photo' && !mode) {
+    const b = el('button', 'swap', 'Trocar foto'); b.type = 'button'; b.onclick = () => swapPhoto(i.id);
+    $('board').querySelector('.item.sel').append(b);
+  }
+  for (const n of $('board').querySelectorAll('.strings .hit')) n.classList.toggle('sel', n.dataset.link === sel?.link);
+  const free = i && i.type !== 'pin';
+  $('size').disabled = $('rot').disabled = !free;
+  $('size').value = free ? i.s * 100 : 100;
+  $('rot').value = free ? i.rot : 0;
+  $('editText').disabled = !(i && hasText(i));
+  $('swapPhoto').disabled = i?.type !== 'photo';
+  $('toFront').disabled = $('toBack').disabled = !free;
+  $('dup').disabled = !free || i.type === 'title';
+  $('del').disabled = !sel || i?.type === 'title';
+  $('undo').disabled = !history.length;
+  const c = mode === 'caneta' ? penColor : i && hasColor(i) ? i.color : null;
+  for (const b of $('colors').children) { b.classList.toggle('on', b.dataset.c === c); b.disabled = c == null; b.setAttribute('aria-pressed', b.dataset.c === c); }
+}
+
+function change(fn) { snapshot(); fn(); render(); save(); }
+
+function removeSelected() {
+  if (!sel || selected()?.type === 'title') return;
+  change(() => {
+    if (sel.link) cur.links = cur.links.filter((l) => l.id !== sel.link);
+    else {
+      const gone = new Set([sel.item, ...cur.items.filter((i) => i.on === sel.item).map((i) => i.id)]);
+      cur.items = cur.items.filter((i) => !gone.has(i.id));
+      cur.links = cur.links.filter((l) => !gone.has(l.a) && !gone.has(l.b));
+    }
+    sel = null;
+  });
+}
+
+function duplicate() {
+  const i = selected();
+  if (!i || i.type === 'title' || i.type === 'pin') return;
+  change(() => {
+    const n = { ...i, id: uid(), x: clamp(i.x + 40, 0, W), y: clamp(i.y + 40, 0, H) };
+    cur.items.push(n); sel = { item: n.id };
+  });
+}
+
+/* ---------- edição de texto direto no quadro ---------- */
+function editText(id) {
+  const i = byId(id);
+  if (!i || !hasText(i)) return;
+  select({ item: id });
+  const t = $('board').querySelector(`.item[data-id="${id}"] .txt`);
+  busy = true;
+  t.classList.add('editing'); t.contentEditable = 'true'; t.focus({ preventScroll: true });
+  getSelection().selectAllChildren(t);
+  t.onpaste = (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
+  t.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || i.type !== 'note'))) { e.preventDefault(); t.blur(); }
+  };
+  t.onblur = () => {
+    busy = false;
+    const v = t.innerText.replace(/\u00a0/g, ' ').replace(/\n+$/, '').slice(0, 2000);
+    const text = v.trim() ? v : i.type === 'photo' ? '' : i.text;
+    if (text !== i.text) { snapshot(); i.text = text; save(); }
+    render();
+  };
+}
+
+/* ---------- modos: linha e caneta ---------- */
+function setMode(m) {
+  mode = m; from = null;
+  $('board').classList.toggle('mode', !!m);
+  for (const b of $('tools').querySelectorAll('[data-mode]')) { b.classList.toggle('on', b.dataset.mode === m); b.setAttribute('aria-pressed', b.dataset.mode === m); }
+  hint(); if (cur) syncSelection();
+}
+function hint() {
+  const t = mode === 'linha' ? (from ? 'Clique no segundo ponto para ligar. Esc para sair.' : 'Clique no primeiro ponto ou alfinete. Esc para sair.')
+    : mode === 'caneta' ? 'Desenhe no quadro. A cor é escolhida em "Item selecionado". Esc para sair.' : '';
+  $('modeHint').textContent = t; $('modeHint').hidden = !t;
+}
+
+function stringClick(e) {
+  const p = boardPoint(e);
+  let pin = byId(e.target.closest('.item')?.dataset.id);
+  if (pin?.type !== 'pin') pin = null;
+  if (pin && pin.id === from) { from = null; hint(); return syncSelection(); }
+  if (!pin || from) snapshot();
+  if (!pin) { pin = make('pin', p.x, p.y); attach(pin, p.x, p.y); cur.items.push(pin); }
+  if (!from) from = pin.id;
+  else {
+    const a = from;
+    if (!cur.links.some((l) => (l.a === a && l.b === pin.id) || (l.b === a && l.a === pin.id))) cur.links.push({ id: uid(), a, b: pin.id });
+    from = null;
+  }
+  render(); save(); hint();
+}
+
+function penStart(e) {
+  const pts = [boardPoint(e)];
+  busy = true;
+  const s = svgEl('svg', { class: 'strings', viewBox: `0 0 ${W} ${H}` });
+  const path = svgEl('path', { fill: 'none', stroke: penColor, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  s.append(path); $('board').append(s);
+  const f = (n) => Math.round(n * 10) / 10;
+  const d = (ox, oy) => {
+    let r = `M${f(pts[0].x - ox)} ${f(pts[0].y - oy)}`;
+    for (let k = 1; k < pts.length - 1; k++) r += `Q${f(pts[k].x - ox)} ${f(pts[k].y - oy)} ${f((pts[k].x + pts[k + 1].x) / 2 - ox)} ${f((pts[k].y + pts[k + 1].y) / 2 - oy)}`;
+    const z = pts[pts.length - 1];
+    return r + `L${f(z.x - ox)} ${f(z.y - oy)}`;
+  };
+  track(e, (ev) => {
+    const p = boardPoint(ev), q = pts[pts.length - 1];
+    if (Math.hypot(p.x - q.x, p.y - q.y) > 4) { pts.push(p); path.setAttribute('d', d(0, 0)); }
+  }, () => {
+    busy = false; s.remove();
+    if (pts.length < 2) return;
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(1, Math.max(...xs) - x0), h = Math.max(1, Math.max(...ys) - y0);
+    change(() => cur.items.push(make('draw', x0 + w / 2, y0 + h / 2, { d: d(x0, y0), w, h, color: penColor })));
+  });
+}
+
+/* Acompanha um ponteiro até soltar */
+function track(e, move, end) {
+  const id = e.pointerId;
+  const m = (ev) => { if (ev.pointerId === id) move(ev); };
+  const u = (ev) => {
+    if (ev.pointerId !== id) return;
+    removeEventListener('pointermove', m); removeEventListener('pointerup', u); removeEventListener('pointercancel', u);
+    end(ev);
+  };
+  addEventListener('pointermove', m); addEventListener('pointerup', u); addEventListener('pointercancel', u);
+}
+
+/* ---------- ponteiro no quadro ---------- */
+$('board').addEventListener('pointerdown', (e) => {
+  if (e.button || e.target.closest('.editing, .swap')) return;
+  if (busy) { document.activeElement.blur(); if (busy) return; }
+  if (mode) e.preventDefault();
+  if (mode === 'linha') return stringClick(e);
+  if (mode === 'caneta') return penStart(e);
+
+  const link = e.target.dataset.link;
+  if (link) return select({ link });
+  const n = e.target.closest('.item');
+  if (!n) {
+    select(null);
+    if (e.pointerType !== 'mouse') return;
+    const st = $('stage'), sx = st.scrollLeft, sy = st.scrollTop;   // arrasta a vista quando há zoom
+    return track(e, (ev) => { st.scrollLeft = sx - (ev.clientX - e.clientX); st.scrollTop = sy - (ev.clientY - e.clientY); }, () => {});
+  }
+  e.preventDefault();
+  document.activeElement?.blur?.();
+  const i = byId(n.dataset.id), a = boardPoint(e), o = pos(i);
+  select({ item: i.id });
+  let moved = false;
+  track(e, (ev) => {
+    if (!moved) {
+      if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+      moved = busy = true; snapshot();
+      if (i.type === 'pin') { delete i.on; delete i.lx; delete i.ly; }
+    }
+    const p = boardPoint(ev);
+    i.x = clamp(o.x + p.x - a.x, 0, W); i.y = clamp(o.y + p.y - a.y, 0, H);
+    moveNodes();
+  }, () => {
+    if (!moved) return;
+    busy = false;
+    if (i.type === 'pin') attach(i, i.x, i.y);
+    render(); save();
+  });
+});
+$('board').addEventListener('dblclick', (e) => {
+  // um círculo, seta ou traço por cima não atrapalha: vale a foto ou texto de baixo
+  const t = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.closest('#board .polaroid .photo, #board .txt'));
+  const n = t?.closest('.item');
+  if (!n || mode || e.target.closest('.editing, .swap')) return;
+  t.closest('.polaroid .photo') ? swapPhoto(n.dataset.id) : editText(n.dataset.id);
+});
+
+/* ---------- itens da barra lateral ---------- */
+const novoAvatar = (g) => ({ g, pele: pick(PELES), cabelo: pick(CABELOS), roupa: pick(ROUPAS) });
+const tilt = () => Math.round(Math.random() * 8 - 4);
+const AV = { m: { g: 'm', pele: PELES[0], cabelo: CABELOS[0], roupa: ROUPAS[0] }, f: { g: 'f', pele: PELES[0], cabelo: CABELOS[2], roupa: ROUPAS[2] } };
+const dark = (svg) => { const s = fromMarkup(svg); s.style.background = '#333'; return s; };
+const small = (d) => fromMarkup(`<svg viewBox="0 0 50 50">${d}</svg>`);
+const artPic = (k) => { const a = ART[k]; const s = fromMarkup(`<svg viewBox="0 0 ${a.w} ${a.h}">${a.svg}</svg>`); s.style.color = a.cor || CORES.preto; return s; };
+const artTile = (k) => ({ nome: ART[k].nome, pic: () => artPic(k), novo: () => ({ type: 'art', art: k, color: ART[k].cor || CORES.preto }) });
+
+const TOOLS = [
+  { nome: 'Suspeito', pic: () => dark(avatarSVG(AV.m)), novo: () => ({ type: 'photo', text: 'Nome', color: CORES.vermelho, fita: 'ab', rot: tilt(), av: novoAvatar('m') }) },
+  { nome: 'Suspeita', pic: () => dark(avatarSVG(AV.f)), novo: () => ({ type: 'photo', text: 'Nome', color: CORES.vermelho, fita: 'ab', rot: tilt(), av: novoAvatar('f') }) },
+  { nome: 'Vítima', pic: () => dark(CHALK), novo: () => ({ type: 'photo', text: 'vítima: Nome', color: CORES.azul, fita: 'c', vitima: true, rot: tilt(), av: AV.m }) },
+  { nome: 'Anotação', pic: () => small('<path d="M8 14H42M8 24H36M8 34H28" stroke="#2b2b2d" stroke-width="3" stroke-linecap="round"/>'), novo: () => ({ type: 'note', text: '* anotação' }), edit: true },
+  { nome: 'Alfinete', pic: () => small('<circle cx="28" cy="30" r="13" fill="#0003"/><circle cx="25" cy="24" r="13" fill="#fff"/>'), novo: () => ({ type: 'pin' }) },
+  { nome: 'Linha', mode: 'linha', pic: () => small('<path d="M11 38L39 12" stroke="#b02a33" stroke-width="3"/><circle cx="11" cy="38" r="6" fill="#fff"/><circle cx="39" cy="12" r="6" fill="#fff"/>') },
+  { nome: 'Caneta', mode: 'caneta', pic: () => small('<path d="M8 42L12 30L34 8L42 16L20 38Z" fill="#b3202a"/><path d="M8 42L12 30L20 38Z" fill="#2b2b2d"/>') },
+  artTile('circulo'), artTile('seta'),
+];
+
+function addItem(def, p, edit) {
+  // clique repetido: desloca um pouco para não empilhar tudo no mesmo ponto
+  if (!p) { const k = cur.items.length % 6; p = { ...viewCenter() }; p.x = clamp(p.x + k * 34 - 85, 0, W); p.y = clamp(p.y + k * 26 - 65, 0, H); }
+  const i = make(def.type, p.x, p.y, def);
+  setMode(null); snapshot();
+  if (i.type === 'pin') attach(i, p.x, p.y);
+  cur.items.push(i); sel = { item: i.id };
+  render(); save(); closeSide();
+  if (edit) editText(i.id);
+}
+function viewCenter() {
+  const s = $('stage').getBoundingClientRect();
+  return boardPoint({ clientX: s.left + s.width / 2, clientY: s.top + s.height / 2 });
+}
+const overStage = (e) => { const r = $('stage').getBoundingClientRect(), b = $('board').getBoundingClientRect(); const x = e.clientX, y = e.clientY; return x > Math.max(r.left, b.left) && x < Math.min(r.right, b.right) && y > Math.max(r.top, b.top) && y < Math.min(r.bottom, b.bottom); };
+
+function tile(t) {
+  const b = el('button', 'tile'); b.type = 'button';
+  const pic = el('span', 'pic'); pic.append(t.pic()); b.append(pic, el('span', '', t.nome));
+  if (t.mode) { b.dataset.mode = t.mode; b.onclick = () => { setMode(mode === t.mode ? null : t.mode); closeSide(); }; return b; }
+  let dragged = false;
+  b.onclick = () => { if (dragged) { dragged = false; return; } addItem(t.novo(), null, t.edit); };
+  b.addEventListener('pointerdown', (e) => {
+    if (e.button || e.pointerType !== 'mouse') return;   // no toque, a barra rola: use o clique
+    dragged = false;
+    let g;
+    track(e, (ev) => {
+      if (!g) {
+        if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 6) return;
+        g = el('div', 'ghost'); const c = pic.cloneNode(true); g.append(c); g.classList.add('tile'); document.body.append(g); dragged = true;
+      }
+      g.style.left = ev.clientX + 'px'; g.style.top = ev.clientY + 'px';
+    }, (ev) => {
+      if (!g) return;
+      g.remove(); setTimeout(() => { dragged = false; });
+      if (ev.type === 'pointerup' && overStage(ev)) addItem(t.novo(), boardPoint(ev), t.edit);
+    });
+  });
+  return b;
+}
+function renderIcons() {
+  const own = icons.map((i) => {
+    const box = el('div', 'tile-box');
+    const x = el('button', 'tile-x', '×'); x.type = 'button'; x.setAttribute('aria-label', `Tirar ${i.nome} da lista`);
+    x.onclick = () => { icons = icons.filter((k) => k !== i); store(ICONS, icons); renderIcons(); };
+    box.append(tile({ nome: i.nome, pic: () => picture(i.img), novo: () => ({ type: 'icon', img: i.img }) }), x);
+    return box;
+  });
+  $('icons').replaceChildren(...['faca', 'pistola', 'drogas', 'celular', 'veiculo', 'local'].map((k) => tile(artTile(k))), ...own);
+}
+
+/* ---------- arquivos ---------- */
+function chooseFile(accept, then) {
+  const f = $('file'); f.value = ''; f.accept = accept;
+  f.onchange = () => f.files[0] && then(f.files[0]);
+  f.click();
+}
+/* Reduz a imagem para caber no localStorage (limite de uns 5 MB por navegador) */
+async function shrink(file, max, type) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) { toast('Envie uma imagem PNG, JPG ou JPEG.'); return null; }
+  const url = URL.createObjectURL(file);
+  try {
+    const m = new Image(); m.src = url; await m.decode();
+    const k = Math.min(1, max / Math.max(m.naturalWidth, m.naturalHeight));
+    const c = el('canvas'); c.width = Math.max(1, Math.round(m.naturalWidth * k)); c.height = Math.max(1, Math.round(m.naturalHeight * k));
+    const x = c.getContext('2d');
+    if (type === 'image/jpeg') { x.fillStyle = '#333'; x.fillRect(0, 0, c.width, c.height); }
+    x.drawImage(m, 0, 0, c.width, c.height);
+    return c.toDataURL(type, .82);
+  } catch { toast('Não foi possível abrir essa imagem.'); return null; }
+  finally { URL.revokeObjectURL(url); }
+}
+async function addPhoto(file, p) {
+  const img = await shrink(file, 480, 'image/jpeg');
+  if (img) addItem({ type: 'photo', text: 'Nome', color: CORES.vermelho, fita: 'ab', rot: tilt(), img, av: AV.m }, p);
+}
+const IMG = '.png,.jpg,.jpeg,.webp';
+$('sendPhoto').onclick = () => chooseFile(IMG, (f) => addPhoto(f));
+$('sendIcon').onclick = () => chooseFile(IMG, async (f) => {
+  const img = await shrink(f, 220, 'image/png');
+  if (!img) return;
+  icons.push({ id: uid(), nome: f.name.replace(/\.[^.]+$/, '').slice(0, 24), img });
+  if (!store(ICONS, icons)) icons.pop();
+  renderIcons();
+});
+async function setPhoto(id, file) {
+  const c = cur, img = await shrink(file, 480, 'image/jpeg');
+  if (img && cur === c && byId(id)) change(() => { byId(id).img = img; sel = { item: id }; });
+}
+const swapPhoto = (id) => chooseFile(IMG, (f) => setPhoto(id, f));
+$('swapPhoto').onclick = () => { if (selected()?.type === 'photo') swapPhoto(sel.item); };
+$('stage').addEventListener('dragover', (e) => e.preventDefault());
+$('stage').addEventListener('drop', (e) => { e.preventDefault(); 
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  // solta em cima de uma foto: troca a imagem dela; fora: cria uma foto nova
+  const on = document.elementsFromPoint(e.clientX, e.clientY).map((n) => n.closest('#board .polaroid .photo')).find(Boolean);
+  on ? setPhoto(on.closest('.item').dataset.id, f) : addPhoto(f, boardPoint(e));
+});
+
+$('exportBtn').onclick = () => {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(cur)], { type: 'application/json' }));
+  a.download = 'die-' + (nameOf(cur).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'investigacao') + '.json';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('importBtn').onclick = () => chooseFile('.json', async (f) => {
+  let c = null;
+  try { c = clean(JSON.parse(await f.text())); } catch { /* tratado abaixo */ }
+  if (!c) return toast('Esse arquivo não é uma investigação exportada por este site.');
+  c.id = uid();
+  if (addCase(c)) toast('Investigação importada.');
+});
+
+/* ---------- investigações ---------- */
+function addCase(c) {
+  if (!store(CASE + c.id, c)) return false;
+  cases[c.id] = c; ids.unshift(c.id); store(INDEX, ids); openCase(c.id);
+  return true;
+}
+$('newCase').onclick = async () => {
+  const r = await ask({ title: 'Nova investigação', fields: [{ id: 'nome', label: 'Nome da investigação', max: 40 }], ok: 'Criar' });
+  if (r?.nome) { addCase(newCase(r.nome)); closeSide(); }
+};
+$('delCase').onclick = async () => {
+  if (!me.admin || !await ask({ title: 'Excluir investigação?', text: `"${nameOf(cur)}" será apagada deste navegador. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+  clearTimeout(saveTimer); saveTimer = null;
+  localStorage.removeItem(CASE + cur.id); delete cases[cur.id];
+  ids = ids.filter((i) => i !== cur.id); store(INDEX, ids);
+  if (ids.length) openCase(ids[0]); else addCase(newCase('Nova investigação'));
+};
+$('clearBtn').onclick = async () => {
+  if (me.admin && await ask({ title: 'Limpar quadro?', text: 'Todos os itens saem do quadro, menos o título. Dá para voltar atrás em "Desfazer".', ok: 'Limpar', danger: true }))
+    change(() => { cur.items = cur.items.filter((i) => i.type === 'title'); cur.links = []; sel = null; from = null; });
+};
+
+/* ---------- controles ---------- */
+for (const [id, set] of [['size', (i, v) => { i.s = v / 100; }], ['rot', (i, v) => { i.rot = +v; }]]) {
+  let live = false;
+  $(id).oninput = (e) => { const i = selected(); if (!i) return; if (!live) { snapshot(); live = true; } set(i, e.target.value); moveNodes(); save(); };
+  $(id).onchange = () => { live = false; syncSelection(); };
+}
+for (const [nome, c] of Object.entries(CORES)) {
+  const b = el('button', 'swatch'); b.type = 'button'; b.dataset.c = c; b.style.background = c; b.setAttribute('aria-label', 'Cor ' + nome);
+  b.onclick = () => { const i = selected(); if (mode === 'caneta') { penColor = c; syncSelection(); } else if (i) change(() => { i.color = c; }); };
+  $('colors').append(b);
+}
+$('editText').onclick = () => { closeSide(); editText(sel.item); };
+$('dup').onclick = duplicate;
+$('del').onclick = removeSelected;
+$('undo').onclick = undo;
+const reorder = (front) => { const i = selected(); if (i) change(() => { cur.items = cur.items.filter((k) => k !== i); front ? cur.items.push(i) : cur.items.unshift(i); }); };
+$('toFront').onclick = () => reorder(true);
+$('toBack').onclick = () => reorder(false);
+
+addEventListener('keydown', (e) => {
+  if ($('app').hidden || $('dlg').open || e.target.isContentEditable) return;
+  if (e.key === 'Escape') { setMode(null); select(null); return closeSide(); }
+  if (busy) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeSelected(); }
+});
+
+function fit() {
+  const s = $('stage');
+  scale = Math.min((s.offsetWidth - 32) / W, (s.offsetHeight - 32) / H) * zoom;
+  $('board').style.transform = `scale(${scale})`;
+  $('sizer').style.width = W * scale + 'px'; $('sizer').style.height = H * scale + 'px';
+  $('zoomFit').textContent = Math.round(zoom * 100) + '%';
+}
+function setZoom(z) {
+  const c = viewCenter();
+  zoom = clamp(z, 1, 5); fit();
+  const s = $('stage'), g = $('sizer');
+  s.scrollLeft = g.offsetLeft + c.x * scale - s.clientWidth / 2; s.scrollTop = g.offsetTop + c.y * scale - s.clientHeight / 2;
+}
+$('zoomIn').onclick = () => setZoom(zoom * 1.25);
+$('zoomOut').onclick = () => setZoom(zoom / 1.25);
+$('zoomFit').onclick = () => setZoom(1);
+$('stage').addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
+new ResizeObserver(() => { if (!$('app').hidden) fit(); }).observe($('stage'));
+
+function closeSide() { $('side').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); }
+$('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', $('side').classList.toggle('open'));
+
+/* ---------- contas e entrada ---------- */
+$('accountsBtn').onclick = async () => {
+  if (!me.admin) return;
+  const r = await ask({ title: 'Contas', text: 'Preencha só a senha que quer trocar. Vale para este navegador.', ok: 'Salvar',
+    fields: [{ id: 'admin', label: 'Nova senha do admin', type: 'password', optional: true }, { id: 'membrodie', label: 'Nova senha do membrodie', type: 'password', optional: true }] });
+  if (!r) return;
+  const set = Object.entries(r).filter(([, v]) => v);
+  for (const [u, v] of set) Auth.setPassword(u, v);
+  if (set.length) toast('Senha alterada: ' + set.map(([u]) => u).join(' e ') + '.');
+};
+$('logoutBtn').onclick = () => { flush(); Auth.logout(); location.reload(); };
+$('loginForm').onsubmit = (e) => {
+  e.preventDefault();
+  if (Auth.login($('user').value, $('pass').value.trim())) { $('pass').value = ''; $('loginError').textContent = ''; start(); }
+  else { $('loginError').textContent = 'Usuário ou senha incorretos.'; $('pass').select(); }
+};
+
+function loadAll() {
+  cases = {};
+  const list = load(INDEX, []);
+  ids = (Array.isArray(list) ? list : []).filter((id) => { const c = clean(load(CASE + id, null)); if (c) cases[id] = c; return !!c; });
+  const k = load(ICONS, []);
+  icons = (Array.isArray(k) ? k : []).filter((i) => i && typeof i.nome === 'string' && /^data:image\//.test(i.img));
+}
+
+function start() {
+  me = Auth.current();
+  $('login').hidden = !!me; $('app').hidden = !me;
+  if (!me) return $('user').focus();
+  $('whoName').textContent = me.user;
+  for (const n of document.querySelectorAll('.admin-only')) n.hidden = !me.admin;
+  loadAll();
+  $('tools').replaceChildren(...TOOLS.map(tile));
+  renderIcons(); fit();
+  const last = sessionStorage.getItem('die.aberta');
+  if (ids.length) openCase(ids.includes(last) ? last : ids[0]);
+  else addCase(exampleCase());
+}
+
+/* Outra aba do mesmo navegador alterou os dados */
+addEventListener('storage', (e) => {
+  if (!me || busy || !e.key?.startsWith('die.inv')) return;
+  const open = cur?.id;
+  loadAll();
+  if (!ids.length) return;
+  cur = cases[open] || cases[ids[0]]; history = []; from = null;
+  render(); renderCases();
+});
+
+start();

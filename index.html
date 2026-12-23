@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOPE - DIE</title>
+<link rel="icon" href="img/logo.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- LOGIN -->
+<main id="login" class="login" hidden>
+  <form id="loginForm" class="login-box" autocomplete="on">
+    <img src="img/logo.png" alt="Brasão do BOPE" class="login-logo">
+    <h1>BOPE</h1>
+    <p class="sub">Quadro de investigações - DIE</p>
+    <label for="user">Usuário</label>
+    <input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="pass">Senha</label>
+    <input id="pass" name="password" type="password" autocomplete="current-password" required>
+    <p id="loginError" class="error" role="alert"></p>
+    <button class="btn red" type="submit">Entrar</button>
+  </form>
+  <p class="login-foot">Corporação de MTA (roleplay)</p>
+</main>
+
+<!-- BOARD -->
+<div id="app" class="app" hidden>
+  <header class="top">
+    <button id="menuBtn" class="btn menu-btn" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+    <img src="img/logo.png" alt="Brasão do BOPE">
+    <div class="brand">
+      <strong>BOPE</strong>
+      <span>Quadro de investigações - DIE</span>
+    </div>
+    <div class="who">
+      <span id="whoName"></span>
+      <button id="accountsBtn" class="btn admin-only" type="button">Contas</button>
+      <button id="logoutBtn" class="btn" type="button">Sair</button>
+    </div>
+  </header>
+
+  <aside id="side" class="side">
+    <section>
+      <h2>Investigações</h2>
+      <button id="newCase" class="btn red" type="button">+ Nova investigação</button>
+      <div id="cases" class="cases"></div>
+    </section>
+
+    <section>
+      <h2>Elementos</h2>
+      <p class="hint">Clique ou arraste para o quadro.</p>
+      <div id="tools" class="grid"></div>
+      <button id="sendPhoto" class="btn dashed" type="button">+ Enviar foto (png, jpg, jpeg)</button>
+    </section>
+
+    <section>
+      <h2>Evidências</h2>
+      <div id="icons" class="grid"></div>
+      <button id="sendIcon" class="btn dashed" type="button">+ Enviar ícone</button>
+    </section>
+
+    <section id="selSection">
+      <h2>Item selecionado</h2>
+      <label class="range">Tamanho <input id="size" type="range" min="30" max="300"></label>
+      <label class="range">Rotação <input id="rot" type="range" min="-180" max="180"></label>
+      <div class="colors" id="colors" role="group" aria-label="Cor"></div>
+      <div class="two">
+        <button id="editText" class="btn" type="button">Editar texto</button>
+        <button id="swapPhoto" class="btn" type="button">Trocar foto</button>
+        <button id="toFront" class="btn" type="button">Para frente</button>
+        <button id="toBack" class="btn" type="button">Para trás</button>
+        <button id="dup" class="btn" type="button">Duplicar</button>
+        <button id="del" class="btn danger" type="button">Remover</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Quadro</h2>
+      <div class="two">
+        <button id="undo" class="btn" type="button">Desfazer</button>
+        <button id="exportBtn" class="btn" type="button">Exportar</button>
+      </div>
+      <button id="importBtn" class="btn" type="button">Importar investigação</button>
+      <button id="clearBtn" class="btn admin-only" type="button">Limpar quadro</button>
+      <button id="delCase" class="btn danger admin-only" type="button">Excluir investigação</button>
+    </section>
+  </aside>
+
+  <div class="stage-wrap">
+    <div id="stage" class="stage"><div id="sizer"><div id="board" class="board"></div></div></div>
+    <p id="modeHint" class="mode-hint" role="status" hidden></p>
+    <div class="zoom">
+      <button id="zoomOut" class="btn" type="button" aria-label="Diminuir zoom">−</button>
+      <button id="zoomFit" class="btn" type="button" title="Ajustar à tela">100%</button>
+      <button id="zoomIn" class="btn" type="button" aria-label="Aumentar zoom">+</button>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
+<div id="toast" class="toast" role="status"></div>
+<input id="file" type="file" hidden>
+
+<script src="js/auth.js"></script>
+<script src="js/art.js"></script>
+<script src="js/board.js"></script>
+</body>
+</html>
