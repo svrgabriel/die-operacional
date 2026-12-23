@@ -201,13 +201,13 @@ const loadImage = (src) => new Promise((res, rej) => {
   i.src = src;
 });
 
-$('download').onclick = async () => {
-  const fmt = $('format').value;
-  const base = await loadImage(currentMap.src);
+/* Desenha o mapa com os ícones e a faixa de texto */
+async function compose(map) {
+  const base = await loadImage(map.src);
   const W = base.naturalWidth || 1600, H = base.naturalHeight || 1000;
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const text = caption.value.trim();
+  const text = (map.text || '').trim();
   const fs = W * FONT_K, font = `600 ${fs}px Arial, Helvetica, sans-serif`;
   ctx.font = font;
   const lines = text ? wrapText(ctx, text, W - 1.6 * fs) : [];
@@ -216,7 +216,7 @@ $('download').onclick = async () => {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, W, H);
   ctx.drawImage(base, 0, 0, W, H);
-  for (const m of markers()) {
+  for (const m of markersByMap.get(map) || []) {
     const img = await loadImage(m.src);
     const w = (m.size / 100) * W;
     const h = w * (img.naturalHeight / img.naturalWidth || 1);
@@ -234,17 +234,28 @@ $('download').onclick = async () => {
     ctx.textBaseline = 'middle';
     lines.forEach((l, i) => ctx.fillText(l, 0.8 * fs, H + 0.5 * fs + (i + 0.5) * fs * 1.3));
   }
-  try { ctx.getImageData(0, 0, 1, 1); } catch (e) {
+  return c;
+}
+const toBlob = (c, type) => new Promise((ok) => c.toBlob(ok, type, 0.92));
+
+$('download').onclick = async () => {
+  const fmt = $('format').value, map = currentMap;
+  let blob;
+  try { blob = await toBlob(await compose(map), 'image/' + fmt); } catch (e) {
     if (e.name !== 'SecurityError') throw e;   // aberto direto do arquivo, o navegador bloqueia o download
     return alert('Para baixar a imagem, abra o site pelo endereço online. Direto do arquivo, o navegador não permite.');
   }
-  c.toBlob((blob) => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `mapa-${currentMap.name.replace(/\.[^.]+$/, '')}.${fmt === 'jpeg' ? 'jpg' : fmt}`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }, 'image/' + fmt, 0.92);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mapa-${map.name.replace(/\.[^.]+$/, '')}.${fmt === 'jpeg' ? 'jpg' : fmt}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+/* Usado pela aba Relatórios para pegar os mapas já marcados */
+window.MapasDIE = {
+  lista: () => maps.map((m, n) => ({ n, nome: m.name, texto: m.text || '', src: m.src })),
+  imagem: async (n) => toBlob(await compose(maps[n]), 'image/png'),
 };
 
 renderIcons();

@@ -1,0 +1,325 @@
+/* Área "Relatórios": operações, investigações e planos.
+   Ficam no IndexedDB deste navegador, que aguenta bem mais imagens que o localStorage. */
+const Relatorios = (() => {
+  const TIPOS = {
+    operacao: { nome: 'Operação', titulo: 'Relatório de operação', secoes: ['Objetivo', 'Desenvolvimento', 'Resultado', 'Observações'] },
+    investigacao: { nome: 'Investigação', titulo: 'Relatório de investigação', secoes: ['Resumo do caso', 'Suspeitos', 'Provas', 'Conclusão'] },
+    plano: { nome: 'Plano', titulo: 'Plano de operação', secoes: ['Objetivo', 'Alvo e local', 'Etapas do plano', 'Riscos e plano B'] },
+  };
+  const CAMPOS_REL = [['data', 'Data'], ['local', 'Local'], ['responsavel', 'Responsável'], ['equipe', 'Equipe']];
+  const TAMANHOS = [['p', 'P', 'Pequeno'], ['m', 'M', 'Médio'], ['g', 'G', 'Grande']];
+
+  let db, lista = [], rel = null, ativo = null, removidos = [], timer = null, pronto = false;
+
+  /* ---------- armazenamento ---------- */
+  const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  async function abrirBanco() {
+    const r = indexedDB.open('die', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('relatorios', { keyPath: 'id' });
+    db = await req(r);
+  }
+  const loja = (modo) => db.transaction('relatorios', modo).objectStore('relatorios');
+  async function gravar(r) {
+    try { await req(loja('readwrite').put(r)); return true; }
+    catch { toast('Não foi possível salvar o relatório neste navegador. Exporte o arquivo para não perder.'); return false; }
+  }
+  function salvar() { rel.mudou = Date.now(); clearTimeout(timer); timer = setTimeout(flush, 300); }
+  async function flush() {
+    if (!timer) return;
+    clearTimeout(timer); timer = null;
+    if (rel) { const r = rel; renderLista(); await gravar(r); }
+  }
+
+  /* Só aceita o formato esperado: o arquivo importado pode vir de qualquer lugar */
+  function limpar(raw) {
+    if (!raw || !Object.hasOwn(TIPOS, raw.tipo) || !Array.isArray(raw.blocos)) return null;
+    const t = (v, n = 20000) => (typeof v === 'string' ? v.slice(0, n) : '');
+    const r = { id: uid(), tipo: raw.tipo, titulo: t(raw.titulo, 200), mudou: Date.now(), blocos: [] };
+    for (const [k] of CAMPOS_REL) r[k] = t(raw[k], 500);
+    for (const b of raw.blocos) {
+      const tam = ['p', 'm', 'g'].includes(b?.tam) ? b.tam : 'g';
+      if (b?.tipo === 'secao') r.blocos.push({ id: uid(), tipo: 'secao', titulo: t(b.titulo, 200), texto: t(b.texto) });
+      else if (b?.tipo === 'imagem' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img)) r.blocos.push({ id: uid(), tipo: 'imagem', img: b.img, legenda: t(b.legenda, 2000), tam });
+      else if (b?.tipo === 'video' && link(b.url)) r.blocos.push({ id: uid(), tipo: 'video', url: link(b.url).href, legenda: t(b.legenda, 2000), tam });
+    }
+    return r;
+  }
+
+  /* ---------- vídeos ---------- */
+  function link(texto) {
+    try {
+      const u = new URL(/^https?:\/\//i.test(texto) ? texto : 'https://' + texto);
+      return /^https?:$/.test(u.protocol) && u.hostname.includes('.') ? u : null;
+    } catch { return null; }
+  }
+  function youtube(url) {
+    const u = link(url);
+    if (!u) return null;
+    const host = u.hostname.replace(/^(www|m|music)\./, '');
+    let id = null;
+    if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+    else if (host === 'youtube.com' || host === 'youtube-nocookie.com') id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/) || [])[1];
+    if (!/^[\w-]{11}$/.test(id || '')) return null;
+    const t = (u.searchParams.get('t') || u.searchParams.get('start') || '').match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+    return { id, inicio: t ? (+t[1] || 0) * 3600 + (+t[2] || 0) * 60 + (+t[3] || 0) : 0 };
+  }
+
+  /* ---------- texto editável ---------- */
+  function campo(classe, rotulo, valor, aoMudar, umaLinha, vazio = rotulo) {
+    const d = el('div', 'edita ' + classe, valor);
+    d.contentEditable = 'true'; d.dataset.vazio = vazio;
+    d.setAttribute('role', 'textbox'); d.setAttribute('aria-label', rotulo); if (!umaLinha) d.setAttribute('aria-multiline', 'true');
+    d.onkeydown = (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      if (umaLinha) d.blur(); else document.execCommand('insertLineBreak');
+    };
+    d.onpaste = (e) => {
+      if ([...e.clipboardData.files].some((f) => f.type.startsWith('image/'))) return;   // imagem: tratada em colar()
+      e.preventDefault(); e.stopPropagation();
+      const t = e.clipboardData.getData('text/plain');
+      document.execCommand('insertText', false, umaLinha ? t.replace(/\s+/g, ' ') : t);
+    };
+    d.oninput = () => {
+      const t = d.innerText.replace(/\u00a0/g, ' ');
+      if (!t.trim()) d.textContent = '';
+      aoMudar(t.trim() ? t.replace(/\n$/, '') : ''); salvar();
+    };
+    return d;
+  }
+
+  /* ---------- folha ---------- */
+  const botao = (texto, rotulo, fn, on) => {
+    const b = el('button', on ? 'on' : '', texto); b.type = 'button'; b.title = rotulo; b.setAttribute('aria-label', rotulo); b.onclick = fn;
+    if (on != null) b.setAttribute('aria-pressed', on);
+    return b;
+  };
+
+  function video(b) {
+    const q = el('div', 'quadro-video'), y = youtube(b.url);
+    if (y) {
+      const p = el('button', 'capa'); p.type = 'button'; p.setAttribute('aria-label', 'Assistir ao vídeo');
+      const m = el('img'); m.alt = ''; m.src = `https://i.ytimg.com/vi/${y.id}/hqdefault.jpg`; m.onerror = () => m.remove();
+      p.append(m, el('span', 'play'));
+      p.onclick = () => {
+        const f = el('iframe');
+        f.src = `https://www.youtube-nocookie.com/embed/${y.id}?autoplay=1&start=${y.inicio}`;
+        f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen = true;
+        f.referrerPolicy = 'strict-origin-when-cross-origin'; f.title = b.legenda || 'Vídeo do YouTube';
+        q.replaceChildren(f);
+      };
+      q.append(p);
+    } else q.append(el('span', 'sem-capa', 'Este link abre em outra página'));
+    const a = el('a', 'link-video', b.url); a.href = b.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    return [q, a];
+  }
+
+  function blocoNode(b, n) {
+    const d = el('section', `bloco ${b.tipo} ${b.tam || 'g'}`); d.dataset.id = b.id;
+    d.addEventListener('focusin', () => { ativo = b.id; }); d.addEventListener('pointerdown', () => { ativo = b.id; });
+    if (b.tipo === 'secao') d.append(campo('b-titulo', 'Título da seção', b.titulo, (v) => { b.titulo = v; }, true), campo('b-texto', 'Escreva aqui', b.texto, (v) => { b.texto = v; }));
+    else {
+      if (b.tipo === 'imagem') { const m = el('img', 'foto'); m.src = b.img; m.alt = b.legenda || 'Imagem do relatório'; d.append(m); } else d.append(...video(b));
+      d.append(campo('b-legenda', 'Legenda', b.legenda, (v) => { b.legenda = v; }));
+    }
+    const f = el('div', 'ferramentas');
+    if (b.tam) for (const [k, t, nome] of TAMANHOS) f.append(botao(t, nome, () => { b.tam = k; salvar(); renderFolha(); }, b.tam === k));
+    if (b.tipo === 'video') f.append(botao('Link', 'Trocar o link', () => pedirVideo(b)));
+    const cima = botao('↑', 'Mover para cima', () => mover(b, -1)), baixo = botao('↓', 'Mover para baixo', () => mover(b, 1));
+    cima.disabled = n === 0; baixo.disabled = n === rel.blocos.length - 1;
+    f.append(cima, baixo, botao('×', 'Remover', () => {
+      removidos.push({ b, n: rel.blocos.indexOf(b) }); rel.blocos = rel.blocos.filter((x) => x !== b); ativo = null; salvar(); renderFolha();
+    }));
+    d.append(f);
+    return d;
+  }
+
+  function mover(b, d) {
+    const i = rel.blocos.indexOf(b), j = i + d;
+    [rel.blocos[i], rel.blocos[j]] = [rel.blocos[j], rel.blocos[i]];
+    salvar(); renderFolha(); mostrar(b.id);
+  }
+  const mostrar = (id) => $('folha').querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
+
+  function renderFolha() {
+    $('folha').hidden = !rel; $('semRel').hidden = !!rel;
+    for (const b of $('relSide').querySelectorAll('.precisa-rel')) b.disabled = !rel;
+    $('relVolta').disabled = !removidos.length;
+    if (!rel) return;
+    const topo = el('header', 'f-topo'), marca = el('div'), logo = el('img');
+    logo.src = 'img/logo.png'; logo.alt = 'Brasão do BOPE';
+    marca.append(el('strong', '', 'BOPE - DIE'), el('span', '', TIPOS[rel.tipo].titulo)); topo.append(logo, marca);
+    const dados = el('div', 'f-dados');
+    for (const [k, nome] of CAMPOS_REL) { const l = el('div'); l.append(el('span', '', nome), campo('', nome, rel[k], (v) => { rel[k] = v; }, k !== 'equipe', 'Preencher')); dados.append(l); }
+    const corpo = el('div', 'f-corpo'); corpo.append(...rel.blocos.map(blocoNode));
+    $('folha').replaceChildren(topo, campo('f-titulo', 'Título do relatório', rel.titulo, (v) => { rel.titulo = v; }, true), dados, corpo);
+  }
+
+  function renderLista() {
+    lista.sort((a, b) => b.criado - a.criado);
+    $('relLista').replaceChildren(...lista.map((r) => {
+      const b = el('button', 'rel' + (r === rel ? ' on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', r === rel);
+      b.append(el('span', 'tipo', TIPOS[r.tipo].nome), el('strong', '', r.titulo || 'Sem título'), el('span', 'data', r.data));
+      b.onclick = () => { abrirRel(r); closeSide(); };
+      return b;
+    }));
+  }
+
+  async function abrirRel(r) {
+    await flush();
+    rel = r; ativo = null; removidos = [];
+    if (r) sessionStorage.setItem('die.relatorio', r.id);
+    renderLista(); renderFolha(); $('relStage').scrollTop = 0;
+  }
+
+  /* ---------- ações ---------- */
+  async function novo(tipo) {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    const r = { id: uid(), tipo, titulo: '', criado: +d, mudou: +d, data: `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`, local: '', responsavel: '', equipe: '',
+      blocos: TIPOS[tipo].secoes.map((s) => ({ id: uid(), tipo: 'secao', titulo: s, texto: '' })) };
+    if (!await gravar(r)) return;
+    lista.push(r); await abrirRel(r); closeSide();
+    $('folha').querySelector('.f-titulo').focus();
+  }
+
+  /* Entra depois do bloco em que a pessoa estava, ou no fim */
+  function inserir(novos) {
+    const i = rel.blocos.findIndex((b) => b.id === ativo);
+    rel.blocos.splice(i < 0 ? rel.blocos.length : i + 1, 0, ...novos);
+    ativo = novos[novos.length - 1].id;
+    salvar(); renderFolha(); closeSide(); mostrar(novos[0].id);
+  }
+
+  async function pedirVideo(b) {
+    const r = await ask({ title: b ? 'Trocar o link do vídeo' : 'Adicionar vídeo', text: 'Cole o link do YouTube. Links de outros sites aparecem como botão para abrir.', fields: [{ id: 'url', label: 'Link do vídeo', max: 500 }], ok: b ? 'Trocar' : 'Adicionar' });
+    if (!r) return;
+    const u = link(r.url);
+    if (!u) return toast('Esse link não é válido. Copie o endereço do vídeo e tente de novo.');
+    if (b) { b.url = u.href; salvar(); renderFolha(); } else inserir([{ id: uid(), tipo: 'video', url: u.href, legenda: '', tam: 'g' }]);
+  }
+
+  const imagem = (img, legenda, tam) => ({ id: uid(), tipo: 'imagem', img, legenda, tam });
+  async function doArquivo(f) {
+    const r = rel, img = await shrink(f, 1400, 'image/jpeg');
+    if (img && rel === r) inserir([imagem(img, '', 'm')]);
+  }
+
+  /* ---------- escolher imagens do quadro e dos mapas ---------- */
+  function mapasAbertos() {
+    try { return $('mapas').contentWindow?.MapasDIE || null; } catch { return null; }   // direto do arquivo, o navegador isola as páginas
+  }
+  function legendaDe(i) {
+    if (i.ficha) return CAMPOS.filter(([k]) => i.ficha[k]).map(([k, n]) => `${n}: ${i.ficha[k]}`).join('\n');
+    return i.semDescricao ? '' : i.text || '';
+  }
+
+  function escolher() {
+    const d = $('picker'), corpo = $('pickCorpo'), marcados = new Map(), r = rel;
+    const conta = () => { $('pickOk').disabled = !marcados.size; $('pickOk').textContent = marcados.size ? `Adicionar (${marcados.size})` : 'Adicionar'; };
+    const opcao = (visual, nome, gerar) => {
+      const b = el('button', 'pick'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+      const v = el('span', 'pick-img'); v.append(visual); b.append(v, el('span', 'name', nome));
+      b.onclick = () => { if (!marcados.delete(b)) marcados.set(b, gerar); b.setAttribute('aria-pressed', marcados.has(b)); conta(); };
+      return b;
+    };
+    const grupo = (titulo, itens, vazio) => {
+      const s = el('section'); s.append(el('h4', '', titulo));
+      if (itens.length) { const g = el('div', 'picks'); g.append(...itens); s.append(g); } else s.append(el('p', '', vazio));
+      return s;
+    };
+    const grupos = ids.map((id) => {
+      const c = cases[id];
+      return grupo('Quadro: ' + nameOf(c), [
+        opcao(miniBoard(c, .1), 'Quadro inteiro', async () => imagem(await boardImage(c), 'Quadro: ' + nameOf(c), 'g')),
+        ...c.items.filter((i) => i.img && isFoto(i)).map((i) => opcao(picture(i.img), i.ficha?.nome || i.text || 'Foto', () => imagem(i.img, legendaDe(i), 'p'))),
+      ]);
+    });
+    const api = mapasAbertos(), mapas = api ? api.lista() : [];
+    grupos.push(grupo('Marcador de mapas', mapas.map((m) => opcao(picture(m.src), m.nome, async () => imagem(await shrink(await api.imagem(m.n), 1600, 'image/jpeg'), m.texto || '', 'g'))),
+      location.protocol === 'file:' ? 'Para usar os mapas aqui, abra o site pelo endereço online.' : 'Nenhum mapa aberto. Envie e marque um mapa na aba Mapas e volte aqui: ele aparece nesta lista.'));
+    corpo.replaceChildren(...grupos); conta();
+    $('pickOk').onclick = async () => {
+      $('pickOk').disabled = true; $('pickOk').textContent = 'Adicionando...';
+      const novos = [];
+      let falhou = false;
+      for (const gerar of marcados.values()) {
+        try { const b = await gerar(); if (b.img) novos.push(b); else falhou = true; } catch { falhou = true; }
+      }
+      d.close();
+      if (novos.length && rel === r) inserir(novos);
+      if (falhou) toast(location.protocol === 'file:' ? 'O navegador não gera a imagem do quadro direto do arquivo. Use o site online.' : 'Uma das imagens não pôde ser gerada.');
+    };
+    d.showModal();
+  }
+
+  function exportar() {
+    const a = el('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(rel)], { type: 'application/json' }));
+    a.download = 'relatorio-' + (slug(rel.titulo) || rel.tipo) + '.json';
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  function importar() {
+    chooseFile('.json', async (f) => {
+      let r = null;
+      try { r = limpar(JSON.parse(await f.text())); } catch { /* tratado abaixo */ }
+      if (!r) return toast('Esse arquivo não é um relatório exportado por este site.');
+      r.criado = Date.now();
+      if (await gravar(r)) { lista.push(r); await abrirRel(r); toast('Relatório importado.'); }
+    });
+  }
+  async function excluir() {
+    if (!me.admin || !await ask({ title: 'Excluir relatório?', text: `"${rel.titulo || 'Sem título'}" será apagado deste navegador. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+    clearTimeout(timer); timer = null;
+    await req(loja('readwrite').delete(rel.id));
+    lista = lista.filter((r) => r !== rel); rel = null;
+    abrirRel(lista[0] || null);
+  }
+  async function baixarPDF() {
+    const b = $('relPdf'), r = rel, nome = b.textContent;
+    if (b.disabled) return;
+    await flush();
+    b.disabled = true; b.textContent = 'Gerando o PDF...';
+    try {
+      const blob = await RelatorioPDF.gerar({ titulo: r.titulo, tipo: TIPOS[r.tipo].titulo, dados: CAMPOS_REL.map(([k, n]) => [n, r[k]]), blocos: r.blocos,
+        capaDe: (url) => { const y = youtube(url); return y && `https://i.ytimg.com/vi/${y.id}/hqdefault.jpg`; } });
+      const a = el('a'); a.href = URL.createObjectURL(blob); a.download = (slug(r.titulo) || 'relatorio-' + r.tipo) + '.pdf';
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    } catch (e) { console.error(e); toast('Não foi possível gerar o PDF. Use "Imprimir" e escolha salvar como PDF.'); }
+    b.textContent = nome; b.disabled = !rel;
+  }
+  async function imprimir() {
+    await flush();
+    const antes = document.title;
+    document.title = rel.titulo || TIPOS[rel.tipo].titulo;   // vira o nome do PDF
+    window.print();
+    document.title = antes;
+  }
+
+  function colar(e) {
+    if (!me || area !== 'relatorios' || !rel || $('dlg').open || $('picker').open) return;
+    const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
+    if (f) { e.preventDefault(); doArquivo(f); }
+  }
+
+  /* Chamado sempre que a aba é aberta; só monta uma vez */
+  async function abrir() {
+    if (pronto) return;
+    pronto = true;
+    for (const alvo of [$('relNovos'), $('semRelNovos')]) alvo.replaceChildren(...Object.entries(TIPOS).map(([k, t]) => { const b = el('button', 'btn red', '+ ' + t.nome); b.type = 'button'; b.onclick = () => novo(k); return b; }));
+    $('relTexto').onclick = () => { inserir([{ id: uid(), tipo: 'secao', titulo: '', texto: '' }]); $('folha').querySelector(`[data-id="${ativo}"] .b-titulo`).focus(); };
+    $('relPicker').onclick = escolher;
+    $('relArquivo').onclick = () => chooseFile(IMG, doArquivo);
+    $('relVideo').onclick = () => pedirVideo();
+    $('relVolta').onclick = () => { const { b, n } = removidos.pop(); rel.blocos.splice(n, 0, b); salvar(); renderFolha(); mostrar(b.id); };
+    $('relPdf').onclick = baixarPDF; $('relImprimir').onclick = imprimir; $('relExportar').onclick = exportar; $('relImportar').onclick = importar; $('relExcluir').onclick = excluir;
+    $('pickNo').onclick = () => $('picker').close();
+    document.addEventListener('paste', colar);
+    addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+    try { await abrirBanco(); lista = await req(loja('readonly').getAll()); }
+    catch { pronto = false; return toast('Este navegador não deixou abrir os relatórios. Janelas anônimas podem bloquear isso.'); }
+    const ultimo = sessionStorage.getItem('die.relatorio');
+    abrirRel(lista.find((r) => r.id === ultimo) || lista.sort((a, b) => b.criado - a.criado)[0] || null);
+  }
+
+  return { abrir, flush };
+})();

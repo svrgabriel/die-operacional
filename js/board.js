@@ -29,6 +29,8 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const NS = 'http://www.w3.org/2000/svg';
 const svgEl = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 
+const slug = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 function toast(msg) {
   const t = $('toast');
   t.textContent = msg; t.classList.add('show');
@@ -281,16 +283,42 @@ function moveNodes() {   // atualiza posições sem recriar os elementos
   drawStrings($('board').querySelector('.strings'), cur);
 }
 
+function boardCopy(c) {   // cópia do quadro sem nada selecionado
+  const bd = el('span', 'board'), keep = sel;
+  sel = null; paint(bd, c); sel = keep;
+  return bd;
+}
+function miniBoard(c, k) {
+  const m = el('span', 'mini'), bd = boardCopy(c);
+  bd.style.transform = `scale(${k})`;
+  m.append(bd);
+  return m;
+}
+
+/* Quadro inteiro como imagem: o navegador desenha a cópia dentro de um SVG com o CSS e as fontes embutidos */
+async function boardImage(c) {
+  const dataURL = async (url) => { const b = await (await fetch(url)).blob(); return new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }); };
+  const href = document.querySelector('link[rel=stylesheet]').href;
+  let css = await (await fetch(href)).text();
+  for (const [all, u] of css.matchAll(/url\((\.\.\/fonts\/[^)]+)\)/g)) css = css.replace(all, `url(${await dataURL(new URL(u, href))})`);
+  const bd = boardCopy(c);
+  bd.style.display = 'block';
+  const xml = `<svg xmlns="${NS}" width="${W}" height="${H}"><style><![CDATA[${css}]]></style><foreignObject width="${W}" height="${H}">${new XMLSerializer().serializeToString(bd)}</foreignObject></svg>`;
+  const m = new Image();
+  m.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+  await m.decode();
+  await new Promise((ok) => setTimeout(ok, 150));   // fontes e fotos embutidas terminam de carregar
+  const k = el('canvas'); k.width = W; k.height = H;
+  k.getContext('2d').drawImage(m, 0, 0);
+  return k.toDataURL('image/jpeg', .88);
+}
+
 function renderCases() {
   $('cases').replaceChildren(...ids.map((id) => {
     const c = cases[id];
     const b = el('button', 'case' + (c === cur ? ' on' : '')); b.type = 'button'; b.title = nameOf(c);
     b.setAttribute('aria-pressed', c === cur);
-    const m = el('span', 'mini'), bd = el('span', 'board');
-    bd.style.transform = 'scale(.078)';
-    const keep = sel; sel = null; paint(bd, c); sel = keep;
-    m.append(bd);
-    b.append(m, el('span', 'name', nameOf(c)));
+    b.append(miniBoard(c, .078), el('span', 'name', nameOf(c)));
     b.onclick = () => openCase(id);
     return b;
   }));
@@ -680,7 +708,7 @@ $('pastePhoto').onclick = async () => {
 $('exportBtn').onclick = () => {
   const a = el('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(cur)], { type: 'application/json' }));
-  a.download = 'die-' + (nameOf(cur).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'investigacao') + '.json';
+  a.download = 'die-' + (slug(nameOf(cur)) || 'investigacao') + '.json';
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 $('importBtn').onclick = () => chooseFile('.json', async (f) => {
@@ -775,21 +803,24 @@ $('zoomFit').onclick = () => setZoom(1);
 $('stage').addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
 new ResizeObserver(() => { if (!$('app').hidden) fit(); }).observe($('stage'));
 
-function closeSide() { $('side').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); }
-$('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', $('side').classList.toggle('open'));
+function closeSide() { for (const s of document.querySelectorAll('.side')) s.classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); }
+$('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', document.querySelector('.side:not([hidden])').classList.toggle('open'));
 
-/* ---------- áreas: investigações e mapas ---------- */
+/* ---------- áreas: investigações, mapas e relatórios ---------- */
 let area = 'quadro';
-const AREAS = { quadro: 'Quadro de investigações - DIE', mapas: 'Marcador de perímetro para operações - DIE' };
+const AREAS = { quadro: 'Quadro de investigações - DIE', mapas: 'Marcador de perímetro para operações - DIE', relatorios: 'Relatórios - DIE' };
 function openArea(a) {
   if (!Object.hasOwn(AREAS, a)) a = 'quadro';
   if (busy) document.activeElement.blur();   // termina um texto em edição
   if (cur) { setMode(null); select(null); flush(); }
   area = a; sessionStorage.setItem('die.area', a); closeSide();
   const m = $('mapas');
-  if (a === 'mapas' && !m.getAttribute('src')) m.src = 'mapas/index.html?v=9';
+  if (a === 'mapas' && !m.getAttribute('src')) m.src = 'mapas/index.html?v=10';
   m.hidden = a !== 'mapas';
-  $('side').hidden = $('menuBtn').hidden = document.querySelector('.stage-wrap').hidden = a !== 'quadro';
+  $('side').hidden = document.querySelector('.stage-wrap').hidden = a !== 'quadro';
+  $('relSide').hidden = $('relStage').hidden = a !== 'relatorios';
+  $('menuBtn').hidden = a === 'mapas';
+  if (a === 'relatorios') Relatorios.abrir(); else Relatorios.flush();
   $('areaName').textContent = AREAS[a];
   for (const b of document.querySelectorAll('.tabs button')) { if (b.dataset.area === a) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
 }
@@ -806,7 +837,7 @@ $('accountsBtn').onclick = async () => {
   for (const [u, v] of set) await Auth.setPassword(u, v);
   if (set.length) toast('Senha alterada: ' + set.map(([u]) => u).join(' e ') + '.');
 };
-$('logoutBtn').onclick = () => { flush(); Auth.logout(); sessionStorage.removeItem('die.area'); location.reload(); };
+$('logoutBtn').onclick = async () => { flush(); await Relatorios.flush(); Auth.logout(); sessionStorage.removeItem('die.area'); location.reload(); };
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault();
   const b = $('loginForm').querySelector('button');

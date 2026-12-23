@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOPE - DIE</title>
 <link rel="icon" href="img/logo.png">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
 <!-- BOARD -->
 <div id="app" class="app" hidden>
   <header class="top">
-    <button id="menuBtn" class="btn menu-btn" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+    <button id="menuBtn" class="btn menu-btn" type="button" aria-expanded="false">Menu</button>
     <img src="img/logo.png" alt="Brasão do BOPE">
     <div class="brand">
       <strong>BOPE</strong>
@@ -37,6 +37,7 @@
     <nav class="tabs" aria-label="Áreas do site">
       <button type="button" data-area="quadro">Investigações</button>
       <button type="button" data-area="mapas">Mapas</button>
+      <button type="button" data-area="relatorios">Relatórios</button>
     </nav>
     <div class="who">
       <span id="whoName"></span>
@@ -107,14 +108,59 @@
 
   <!-- Marcador de mapas (pasta mapas/): só carrega quando a área é aberta -->
   <iframe id="mapas" title="Marcador de perímetro para operações" hidden></iframe>
+
+  <!-- RELATÓRIOS -->
+  <aside id="relSide" class="side" hidden>
+    <section>
+      <h2>Novo relatório</h2>
+      <div id="relNovos" class="novos"></div>
+    </section>
+    <section>
+      <h2>Relatórios</h2>
+      <div id="relLista" class="rels"></div>
+    </section>
+    <section>
+      <h2>Adicionar ao relatório</h2>
+      <button id="relTexto" class="btn precisa-rel" type="button">+ Seção de texto</button>
+      <button id="relPicker" class="btn precisa-rel" type="button">+ Imagem do quadro ou dos mapas</button>
+      <button id="relArquivo" class="btn precisa-rel" type="button">+ Imagem do computador</button>
+      <button id="relVideo" class="btn precisa-rel" type="button">+ Vídeo do YouTube</button>
+      <button id="relVolta" class="btn" type="button">Restaurar o que removi</button>
+    </section>
+    <section>
+      <h2>Arquivo</h2>
+      <button id="relPdf" class="btn red precisa-rel" type="button">Baixar em PDF</button>
+      <button id="relImprimir" class="btn precisa-rel" type="button">Imprimir</button>
+      <div class="two">
+        <button id="relExportar" class="btn precisa-rel" type="button">Exportar</button>
+        <button id="relImportar" class="btn" type="button">Importar</button>
+      </div>
+      <button id="relExcluir" class="btn danger admin-only precisa-rel" type="button">Excluir relatório</button>
+    </section>
+  </aside>
+  <main id="relStage" class="rel-stage" hidden>
+    <article id="folha" class="folha" hidden></article>
+    <div id="semRel" class="sem-rel" hidden>
+      <p>Nenhum relatório ainda. Escolha o tipo para começar:</p>
+      <div id="semRelNovos" class="novos"></div>
+    </div>
+  </main>
 </div>
 
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
+<dialog id="picker" class="picker" aria-labelledby="pickTit">
+  <h3 id="pickTit">Escolher imagens</h3>
+  <p>Marque quantas quiser. O relatório guarda uma cópia, então mudanças futuras no quadro ou no mapa não alteram o que já foi adicionado.</p>
+  <div id="pickCorpo" class="pick-corpo"></div>
+  <div class="two"><button id="pickNo" class="btn" type="button">Cancelar</button><button id="pickOk" class="btn red" type="button">Adicionar</button></div>
+</dialog>
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=9"></script>
-<script src="js/art.js?v=9"></script>
-<script src="js/board.js?v=9"></script>
+<script src="js/auth.js?v=10"></script>
+<script src="js/art.js?v=10"></script>
+<script src="js/relatorio-pdf.js?v=10"></script>
+<script src="js/relatorios.js?v=10"></script>
+<script src="js/board.js?v=10"></script>
 </body>
 </html>
