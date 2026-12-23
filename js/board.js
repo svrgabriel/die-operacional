@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const W = 1600, H = 1000;
+const MIN = .2, MAX = 5;   // limites de tamanho dos itens
 const CORES = { preto: '#2b2b2d', vermelho: '#b3202a', azul: '#1b84b8', branco: '#ffffff' };
 const INDEX = 'die.investigacoes', CASE = 'die.investigacao.', ICONS = 'die.icones';
 
@@ -94,10 +95,10 @@ function clean(raw) {
   for (const r of raw.items) {
     if (!r || !id(r.id) || !['title', 'photo', 'note', 'art', 'icon', 'draw', 'pin'].includes(r.type)) continue;
     if (r.type === 'title') { if (title) continue; title = true; }
-    const i = { id: r.id, type: r.type, x: num(r.x, W / 2, 0, W), y: num(r.y, H / 2, 0, H), s: num(r.s, 1, .3, 3), rot: num(r.rot, 0, -180, 180), color: hex(r.color, CORES.preto) };
+    const i = { id: r.id, type: r.type, x: num(r.x, W / 2, 0, W), y: num(r.y, H / 2, 0, H), s: num(r.s, 1, MIN, MAX), rot: num(r.rot, 0, -180, 180), color: hex(r.color, CORES.preto) };
     if (typeof r.text === 'string') i.text = r.text.slice(0, 2000);
     if (typeof r.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(r.img)) i.img = r.img;
-    if (r.type === 'icon' && !i.img) continue;
+    if (r.type === 'icon') { if (!i.img) continue; if (r.avulsa) i.avulsa = true; }
     if (r.type === 'art') { if (!Object.hasOwn(ART, r.art)) continue; i.art = r.art; }
     if (r.type === 'draw') { if (typeof r.d !== 'string' || !/^[MQL\d\s.,-]+$/.test(r.d)) continue; i.d = r.d; i.w = num(r.w, 10, 1, W); i.h = num(r.h, 10, 1, H); }
     if (r.type === 'photo') {
@@ -115,7 +116,7 @@ function clean(raw) {
   if (!title) items.unshift(make('title', W / 2, 80, { text: 'Investigação' }));
   const has = new Set(items.map((i) => i.id)), pins = new Set(items.filter((i) => i.type === 'pin').map((i) => i.id));
   for (const i of items) if (i.on && !has.has(i.on)) delete i.on;
-  const links = (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && id(l.id) && pins.has(l.a) && pins.has(l.b) && l.a !== l.b).map(({ id, a, b }) => ({ id, a, b }));
+  const links = (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && id(l.id) && pins.has(l.a) && pins.has(l.b) && l.a !== l.b).map(({ id, a, b, s }) => ({ id, a, b, s: num(s, 1, MIN, MAX) }));
   return { id: id(raw.id) || uid(), items, links };
 }
 
@@ -140,7 +141,7 @@ function addFichas(c) {
     const presos = c.items.filter((p) => p.on === i.id).map((p) => [p, pos(p, c)]);
     const alturaAntes = 283 * i.s, texto = (i.text || '').trim(), a = i.rot * Math.PI / 180;
     i.ficha = novaFicha(texto === 'Nome' ? '' : texto);
-    i.s = Math.max(.3, i.s * .9);
+    i.s = Math.max(MIN, i.s * .9);
     const altura = 450 * i.s, d = (altura - alturaAntes) / 2;
     i.x -= Math.sin(a) * d;
     i.y = Math.max(altura / 2, Math.min(i.y + Math.cos(a) * d, H - altura / 2 - 10));
@@ -180,8 +181,17 @@ function attach(pin, x, y) {
 function place(n, i, c) {
   const p = pos(i, c);
   n.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%) rotate(${i.rot}deg) scale(${i.s})`;
+  n.style.setProperty('--k', 1 / i.s);   // mantém as alças do mesmo tamanho
 }
 function picture(src) { const m = el('img'); m.src = src; m.alt = ''; m.draggable = false; return m; }
+/* A imagem só tem tamanho depois de carregar: guarda a medida para a moldura já nascer certa */
+const medidas = new Map();
+function loosePicture(i) {
+  const m = picture(i.img), key = (i.avulsa ? 'a' : 'i') + i.img, d = medidas.get(key);
+  if (d) { m.style.width = d[0] + 'px'; m.style.height = d[1] + 'px'; }
+  else m.onload = () => { if (!m.offsetWidth) return; medidas.set(key, [m.offsetWidth, m.offsetHeight]); if (!busy) syncSelection(); };
+  return m;
+}
 function fromMarkup(svg) { const t = el('template'); t.innerHTML = svg; return t.content.firstElementChild; }
 
 function fichaNode(i) {
@@ -220,7 +230,7 @@ function node(i, c) {
   else if (i.type === 'title') {
     n.append(txt(), fromMarkup('<svg viewBox="0 0 600 18" preserveAspectRatio="none"><path d="M4 13Q180 6 596 4L594 9Q240 9 5 17Z" fill="currentColor"/></svg>'));
     n.style.color = i.color;
-  } else if (i.type === 'icon') n.append(picture(i.img));
+  } else if (i.type === 'icon') { n.classList.toggle('avulsa', !!i.avulsa); n.append(loosePicture(i)); }
   else if (i.type === 'art') {
     const a = ART[i.art];
     n.classList.add(a.stroke ? 'stroke' : 'solid');
@@ -238,19 +248,19 @@ function node(i, c) {
 
 function drawStrings(svg, c) {
   svg.replaceChildren();
-  const used = new Set();
+  const used = new Map();   // alfinete -> grossura da linha
   const line = (a, b, dx, dy, attrs) => svg.append(svgEl('line', { x1: a.x + dx, y1: a.y + dy, x2: b.x + dx, y2: b.y + dy, ...attrs }));
   for (const l of c.links) {
-    const a = pos(byId(l.a, c), c), b = pos(byId(l.b, c), c);
-    used.add(l.a).add(l.b);
-    line(a, b, 5, 9, { stroke: '#4d5d6655', 'stroke-width': 4 });
-    line(a, b, 0, 0, { stroke: '#b02a33', 'stroke-width': 4.5 });
-    line(a, b, 0, 0, { stroke: '#dc7a80', 'stroke-width': 1, 'stroke-dasharray': '7 4' });
+    const a = pos(byId(l.a, c), c), b = pos(byId(l.b, c), c), g = l.s || 1;
+    for (const k of [l.a, l.b]) used.set(k, Math.max(g, used.get(k) || 0));
+    line(a, b, 5, 9, { stroke: '#4d5d6655', 'stroke-width': 4 * g });
+    line(a, b, 0, 0, { stroke: '#b02a33', 'stroke-width': 4.5 * g });
+    line(a, b, 0, 0, { stroke: '#dc7a80', 'stroke-width': g, 'stroke-dasharray': '7 4' });
     line(a, b, 0, 0, { class: 'hit' + (sel?.link === l.id ? ' sel' : ''), 'data-link': l.id });
   }
-  for (const id of used) {
+  for (const [id, g] of used) {
     const p = pos(byId(id, c), c);
-    svg.append(svgEl('path', { d: `M${p.x} ${p.y + 8}q-16 22 -4 34t2 32M${p.x + 2} ${p.y + 8}q24 14 12 30t14 28`, fill: 'none', stroke: '#b02a33', 'stroke-width': 3.5, 'stroke-linecap': 'round' }));
+    svg.append(svgEl('path', { d: `M${p.x} ${p.y + 8}q-16 22 -4 34t2 32M${p.x + 2} ${p.y + 8}q24 14 12 30t14 28`, fill: 'none', stroke: '#b02a33', 'stroke-width': 3.5 * g, 'stroke-linecap': 'round' }));
   }
 }
 
@@ -295,6 +305,7 @@ function openCase(id) {
 
 /* ---------- seleção ---------- */
 const selected = () => (sel?.item ? byId(sel.item) : null);
+const isFoto = (i) => i?.type === 'photo' || !!i?.avulsa;
 const hasText = (i) => ['note', 'title', 'photo'].includes(i.type);
 const hasColor = (i) => hasText(i) || i.type === 'draw' || (i.type === 'art' && ART[i.art].stroke);
 
@@ -306,18 +317,23 @@ function syncSelection() {
     n.classList.toggle('sel', n.dataset.id === sel?.item);
     n.classList.toggle('from', n.dataset.id === from);
   }
-  $('board').querySelector('.swap')?.remove();
-  if (i?.type === 'photo' && !mode) {
-    const b = el('button', 'swap', 'Trocar foto'); b.type = 'button'; b.onclick = () => swapPhoto(i.id);
-    $('board').querySelector('.item.sel').append(b);
+  // moldura por cima de tudo, para as alças nunca ficarem cobertas por outro item
+  $('board').querySelector('.box')?.remove();
+  if (i && !mode) {
+    const n = $('board').querySelector('.item.sel'), box = el('div', 'item sel box' + (i.avulsa ? ' solta' : ''));
+    box.dataset.id = i.id; box.style.width = n.offsetWidth + 'px'; box.style.height = n.offsetHeight + 'px';
+    for (const k of i.type === 'pin' ? ['se'] : ['nw', 'ne', 'sw', 'se']) box.append(el('span', 'grip ' + k));
+    if (isFoto(i)) { const b = el('button', 'swap', 'Trocar foto'); b.type = 'button'; b.onclick = () => swapPhoto(i.id); box.append(b); }
+    place(box, i, cur); $('board').append(box);
   }
   for (const n of $('board').querySelectorAll('.strings .hit')) n.classList.toggle('sel', n.dataset.link === sel?.link);
   const free = i && i.type !== 'pin';
-  $('size').disabled = $('rot').disabled = !free;
-  $('size').value = free ? i.s * 100 : 100;
+  const link = sel?.link && cur.links.find((l) => l.id === sel.link);
+  $('size').disabled = !i && !link; $('rot').disabled = !free;
+  $('size').value = ((i || link)?.s || 1) * 100;
   $('rot').value = free ? i.rot : 0;
   $('editText').disabled = !(i && hasText(i));
-  $('swapPhoto').disabled = i?.type !== 'photo';
+  $('swapPhoto').disabled = !isFoto(i);
   $('fichaBtn').disabled = i?.type !== 'photo';
   $('fichaBtn').textContent = i?.ficha ? 'Tirar ficha' : 'Pôr ficha';
   $('toFront').disabled = $('toBack').disabled = !free;
@@ -361,6 +377,7 @@ function editText(id, campo) {
   const t = $('board').querySelector(`.item[data-id="${id}"] ${campo ? `[data-campo="${campo}"] ` : ''}.txt`);
   const next = (d) => { const k = CAMPOS[CAMPOS.findIndex(([c]) => c === campo) + d]; t.blur(); if (k) editText(id, k[0]); };
   busy = true;
+  $('board').querySelector('.box')?.remove();
   t.classList.add('editing'); t.contentEditable = 'true'; t.focus({ preventScroll: true });
   getSelection().selectAllChildren(t);
   t.onpaste = (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
@@ -448,6 +465,20 @@ function track(e, move, end) {
   addEventListener('pointermove', m); addEventListener('pointerup', u); addEventListener('pointercancel', u);
 }
 
+/* Alça nos cantos: arrastar para longe do centro aumenta, para perto diminui */
+function resize(e) {
+  e.preventDefault();
+  const i = selected(), c = pos(i), s0 = i.s;
+  const dist = (ev) => { const r = $('board').getBoundingClientRect(); return Math.hypot((ev.clientX - r.left) / scale - c.x, (ev.clientY - r.top) / scale - c.y); };
+  const d0 = Math.max(8, dist(e));
+  let live = false;
+  track(e, (ev) => {
+    if (!live) { live = busy = true; snapshot(); }
+    i.s = clamp(s0 * dist(ev) / d0, MIN, MAX);
+    moveNodes(); $('size').value = i.s * 100;
+  }, () => { if (live) { busy = false; render(); save(); } });
+}
+
 /* ---------- ponteiro no quadro ---------- */
 $('board').addEventListener('pointerdown', (e) => {
   if (e.button || e.target.closest('.editing, .swap')) return;
@@ -456,6 +487,7 @@ $('board').addEventListener('pointerdown', (e) => {
   if (mode === 'linha') return stringClick(e);
   if (mode === 'caneta') return penStart(e);
 
+  if (e.target.closest('.grip')) return resize(e);
   const link = e.target.dataset.link;
   if (link) return select({ link });
   const n = e.target.closest('.item');
@@ -489,10 +521,10 @@ $('board').addEventListener('pointerdown', (e) => {
 });
 $('board').addEventListener('dblclick', (e) => {
   // um círculo, seta ou traço por cima não atrapalha: vale a foto ou texto de baixo
-  const t = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.closest('#board .polaroid .photo, #board .campo, #board .txt'));
+  const t = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.closest('#board .polaroid .photo, #board .avulsa, #board .campo, #board .txt'));
   const n = t?.closest('.item');
-  if (!n || mode || e.target.closest('.editing, .swap')) return;
-  t.closest('.polaroid .photo') ? swapPhoto(n.dataset.id) : editText(n.dataset.id, t.closest('.campo')?.dataset.campo);
+  if (!n || mode || e.target.closest('.editing, .swap, .grip')) return;
+  t.closest('.polaroid .photo, .avulsa') ? swapPhoto(n.dataset.id) : editText(n.dataset.id, t.closest('.campo')?.dataset.campo);
 });
 
 /* ---------- itens da barra lateral ---------- */
@@ -591,8 +623,14 @@ async function addPhoto(file, p) {
   const img = await shrink(file, 480, 'image/jpeg');
   if (img) addItem({ type: 'photo', ficha: novaFicha(), s: .9, color: CORES.vermelho, fita: 'ab', rot: tilt(), img, av: AV.m }, p);
 }
+/* Foto avulsa: imagem solta no quadro, sem ficha */
+async function addAvulsa(file, p) {
+  const img = await shrink(file, 640, 'image/jpeg');
+  if (img) addItem({ type: 'icon', avulsa: true, img }, p);
+}
 const IMG = '.png,.jpg,.jpeg,.webp';
 $('sendPhoto').onclick = () => chooseFile(IMG, (f) => addPhoto(f));
+$('sendAvulsa').onclick = () => chooseFile(IMG, (f) => addAvulsa(f));
 $('sendIcon').onclick = () => chooseFile(IMG, async (f) => {
   const img = await shrink(f, 220, 'image/png');
   if (!img) return;
@@ -601,24 +639,24 @@ $('sendIcon').onclick = () => chooseFile(IMG, async (f) => {
   renderIcons();
 });
 async function setPhoto(id, file) {
-  const c = cur, img = await shrink(file, 480, 'image/jpeg');
+  const c = cur, img = await shrink(file, byId(id).avulsa ? 640 : 480, 'image/jpeg');
   if (img && cur === c && byId(id)) change(() => { byId(id).img = img; sel = { item: id }; });
 }
 const swapPhoto = (id) => chooseFile(IMG, (f) => setPhoto(id, f));
-$('swapPhoto').onclick = () => { if (selected()?.type === 'photo') swapPhoto(sel.item); };
+$('swapPhoto').onclick = () => { if (isFoto(selected())) swapPhoto(sel.item); };
 $('stage').addEventListener('dragover', (e) => e.preventDefault());
 $('stage').addEventListener('drop', (e) => { e.preventDefault(); 
   const f = e.dataTransfer.files[0];
   if (!f) return;
-  // solta em cima de uma foto: troca a imagem dela; fora: cria uma foto nova
-  const on = document.elementsFromPoint(e.clientX, e.clientY).map((n) => n.closest('#board .polaroid .photo')).find(Boolean);
-  on ? setPhoto(on.closest('.item').dataset.id, f) : addPhoto(f, boardPoint(e));
+  // solta em cima de uma foto: troca a imagem dela; fora: cria uma foto avulsa
+  const on = document.elementsFromPoint(e.clientX, e.clientY).map((n) => n.closest('#board .polaroid .photo, #board .avulsa')).find(Boolean);
+  on ? setPhoto(on.closest('.item').dataset.id, f) : addAvulsa(f, boardPoint(e));
 });
 
-/* Área de transferência: com uma foto selecionada, troca a imagem dela; sem seleção, cria uma foto nova */
+/* Área de transferência: com uma foto selecionada, troca a imagem dela; sem seleção, cria uma foto avulsa */
 async function pastePhoto(file) {
-  if (selected()?.type === 'photo') return setPhoto(sel.item, file);
-  await addPhoto(file);
+  if (isFoto(selected())) return setPhoto(sel.item, file);
+  await addAvulsa(file);
   select(null);   // assim o próximo Ctrl+V cria outra foto em vez de trocar esta
 }
 const SEM_IMAGEM = 'Não há imagem copiada. Copie uma imagem e tente de novo.';
@@ -676,9 +714,10 @@ $('clearBtn').onclick = async () => {
 };
 
 /* ---------- controles ---------- */
+const sized = () => selected() || (sel?.link && cur.links.find((l) => l.id === sel.link));
 for (const [id, set] of [['size', (i, v) => { i.s = v / 100; }], ['rot', (i, v) => { i.rot = +v; }]]) {
   let live = false;
-  $(id).oninput = (e) => { const i = selected(); if (!i) return; if (!live) { snapshot(); live = true; } set(i, e.target.value); moveNodes(); save(); };
+  $(id).oninput = (e) => { const i = id === 'size' ? sized() : selected(); if (!i) return; if (!live) { snapshot(); live = true; } set(i, e.target.value); moveNodes(); save(); };
   $(id).onchange = () => { live = false; syncSelection(); };
 }
 for (const [nome, c] of Object.entries(CORES)) {

@@ -90,7 +90,8 @@ input:not([type=range]):focus{border-color:var(--red);outline:none}
 /* quadro */
 .board{position:relative;width:1600px;height:1000px;transform-origin:0 0;background:radial-gradient(ellipse at 45% 40%,#c3cdd3,#b7c3ca);color:var(--ink);overflow:hidden;box-shadow:0 10px 40px #000;user-select:none;-webkit-user-select:none;font-family:"Mao","Segoe Print",cursive;color-scheme:light}
 .item{position:absolute;left:0;top:0;cursor:grab;touch-action:none}
-.item.sel{outline:3px dashed #ff2f2f;outline-offset:5px}
+.box{pointer-events:none;outline:calc(3px*var(--k)) dashed #ff2f2f;outline-offset:calc(5px*var(--k))}
+.box>*{pointer-events:auto}
 .board.mode{cursor:crosshair;touch-action:none}
 .board.mode *{cursor:crosshair}
 .txt{white-space:pre;outline:none;min-width:12px;line-height:1.02}
@@ -100,8 +101,13 @@ input:not([type=range]):focus{border-color:var(--red);outline:none}
 .polaroid .photo{height:210px;background:radial-gradient(circle at 60% 40%,#4b4b4d,#262628);overflow:hidden}
 .polaroid .photo>*{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .polaroid .txt{min-height:58px;padding:9px 0 8px;font-size:42px;text-align:center;white-space:pre-wrap;overflow-wrap:break-word;line-height:.95}
-.swap{position:absolute;left:50%;top:172px;transform:translateX(-50%);padding:8px 16px;background:#1f0f0fee;color:#fff;border:1px solid #c40000;border-radius:4px;font:600 20px "Segoe UI",system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+.swap{position:absolute;left:50%;top:172px;transform:translateX(-50%) scale(min(1,var(--k)));padding:8px 16px;background:#1f0f0fee;color:#fff;border:1px solid #c40000;border-radius:4px;font:600 20px "Segoe UI",system-ui,sans-serif;white-space:nowrap;cursor:pointer}
 .swap:hover{background:#4a1212}
+.grip{position:absolute;width:24px;height:24px;background:#fff;border:4px solid #c40000;border-radius:50%;transform:scale(var(--k));touch-action:none;pointer-events:auto;z-index:2}
+.grip.nw{left:-18px;top:-18px;cursor:nwse-resize}
+.grip.se{right:-18px;bottom:-18px;cursor:nwse-resize}
+.grip.ne{right:-18px;top:-18px;cursor:nesw-resize}
+.grip.sw{left:-18px;bottom:-18px;cursor:nesw-resize}
 .tape{position:absolute;width:74px;height:32px;background:#dfdcc3cc;box-shadow:0 1px 2px #0002;pointer-events:none}
 .tape.a{left:-34px;top:-14px;transform:rotate(-42deg)}
 .tape.b{right:-34px;bottom:-12px;transform:rotate(-38deg)}
@@ -120,11 +126,12 @@ input:not([type=range]):focus{border-color:var(--red);outline:none}
 .title .txt{font-family:"Titulo","Segoe Print",cursive;font-size:112px;line-height:.95;text-transform:uppercase;padding:0 10px}
 .title svg{display:block;width:100%;height:18px;pointer-events:none}
 .icon img{display:block;max-width:220px;max-height:220px;pointer-events:none;filter:drop-shadow(3px 5px 3px #26323a66)}
+.avulsa img{max-width:320px;max-height:320px;border:9px solid #fbfaf7;filter:none;box-shadow:3px 6px 9px #26323a66}
+.solta .swap{top:auto;bottom:20px}
 .art svg{display:block;overflow:visible}
 .art.solid svg{filter:drop-shadow(3px 5px 3px #26323a55)}
 .stroke{pointer-events:none}
 .stroke .hit{pointer-events:stroke;stroke:transparent;stroke-width:26;fill:none}
-.stroke.sel{outline:none}
 .stroke.sel .hit{stroke:#ff2f2f44}
 
 .strings{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
