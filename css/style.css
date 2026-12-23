@@ -77,6 +77,7 @@ input:not([type=range]):focus{border-color:var(--red);outline:none}
 
 .range{display:flex;align-items:center;gap:10px;margin-bottom:9px;font-size:13px;color:#ccc}
 .range input{flex:1;min-width:0;accent-color:var(--red);height:20px}
+.range select{flex:1;min-width:0;padding:7px 8px;background:#161616;color:#fff;border:1px solid #2c2c2c;border-radius:4px;font:inherit;font-weight:600}
 .colors{display:flex;gap:8px;margin:4px 0 12px}
 .swatch{width:28px;height:28px;border-radius:50%;border:2px solid #444;cursor:pointer;padding:0}
 .swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--red)}

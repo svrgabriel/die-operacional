@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOPE - DIE</title>
 <link rel="icon" href="img/logo.png">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 
@@ -85,6 +85,18 @@
     </section>
 
     <section>
+      <h2>Baixar imagem</h2>
+      <label class="range">Formato
+        <select id="boardFormat">
+          <option value="png">.png</option>
+          <option value="jpeg">.jpg</option>
+          <option value="webp">.webp</option>
+        </select>
+      </label>
+      <button id="boardDownload" class="btn red" type="button">Baixar quadro</button>
+    </section>
+
+    <section>
       <h2>Quadro</h2>
       <div class="two">
         <button id="undo" class="btn" type="button">Desfazer</button>
@@ -157,10 +169,10 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=10"></script>
-<script src="js/art.js?v=10"></script>
-<script src="js/relatorio-pdf.js?v=10"></script>
-<script src="js/relatorios.js?v=10"></script>
-<script src="js/board.js?v=10"></script>
+<script src="js/auth.js?v=11"></script>
+<script src="js/art.js?v=11"></script>
+<script src="js/relatorio-pdf.js?v=11"></script>
+<script src="js/relatorios.js?v=11"></script>
+<script src="js/board.js?v=11"></script>
 </body>
 </html>

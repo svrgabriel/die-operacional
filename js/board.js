@@ -296,22 +296,23 @@ function miniBoard(c, k) {
 }
 
 /* Quadro inteiro como imagem: o navegador desenha a cópia dentro de um SVG com o CSS e as fontes embutidos */
-async function boardImage(c) {
+async function boardCanvas(c, k = 1) {   // k: 2 dobra a resolução
   const dataURL = async (url) => { const b = await (await fetch(url)).blob(); return new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }); };
   const href = document.querySelector('link[rel=stylesheet]').href;
   let css = await (await fetch(href)).text();
   for (const [all, u] of css.matchAll(/url\((\.\.\/fonts\/[^)]+)\)/g)) css = css.replace(all, `url(${await dataURL(new URL(u, href))})`);
   const bd = boardCopy(c);
   bd.style.display = 'block';
-  const xml = `<svg xmlns="${NS}" width="${W}" height="${H}"><style><![CDATA[${css}]]></style><foreignObject width="${W}" height="${H}">${new XMLSerializer().serializeToString(bd)}</foreignObject></svg>`;
+  const xml = `<svg xmlns="${NS}" width="${W * k}" height="${H * k}" viewBox="0 0 ${W} ${H}"><style><![CDATA[${css}]]></style><foreignObject width="${W}" height="${H}">${new XMLSerializer().serializeToString(bd)}</foreignObject></svg>`;
   const m = new Image();
   m.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
   await m.decode();
   await new Promise((ok) => setTimeout(ok, 150));   // fontes e fotos embutidas terminam de carregar
-  const k = el('canvas'); k.width = W; k.height = H;
-  k.getContext('2d').drawImage(m, 0, 0);
-  return k.toDataURL('image/jpeg', .88);
+  const t = el('canvas'); t.width = W * k; t.height = H * k;
+  t.getContext('2d').drawImage(m, 0, 0, t.width, t.height);
+  return t;
 }
+const boardImage = async (c) => (await boardCanvas(c)).toDataURL('image/jpeg', .88);
 
 function renderCases() {
   $('cases').replaceChildren(...ids.map((id) => {
@@ -710,6 +711,22 @@ $('exportBtn').onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(cur)], { type: 'application/json' }));
   a.download = 'die-' + (slug(nameOf(cur)) || 'investigacao') + '.json';
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('boardDownload').onclick = async () => {
+  const b = $('boardDownload'), tipo = $('boardFormat').value, nome = slug(nameOf(cur)) || 'investigacao', antes = b.textContent;
+  b.disabled = true; b.textContent = 'Gerando a imagem...';
+  try {
+    const t = await boardCanvas(cur, 2);
+    const blob = await new Promise((ok) => t.toBlob(ok, 'image/' + tipo, .92));
+    if (blob.type !== 'image/' + tipo) toast('Este navegador não gera esse formato. A imagem saiu em PNG.');
+    const a = el('a'); a.href = URL.createObjectURL(blob);
+    a.download = `quadro-${nome}.${{ 'image/jpeg': 'jpg', 'image/webp': 'webp' }[blob.type] || 'png'}`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) {
+    console.error(e);
+    toast(location.protocol === 'file:' ? 'Para baixar a imagem, abra o site pelo endereço online. Direto do arquivo, o navegador não permite.' : 'Não foi possível gerar a imagem do quadro.');
+  }
+  b.textContent = antes; b.disabled = false;
 };
 $('importBtn').onclick = () => chooseFile('.json', async (f) => {
   let c = null;
