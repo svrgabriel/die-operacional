@@ -98,7 +98,7 @@ function clean(raw) {
     const i = { id: r.id, type: r.type, x: num(r.x, W / 2, 0, W), y: num(r.y, H / 2, 0, H), s: num(r.s, 1, MIN, MAX), rot: num(r.rot, 0, -180, 180), color: hex(r.color, CORES.preto) };
     if (typeof r.text === 'string') i.text = r.text.slice(0, 2000);
     if (typeof r.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(r.img)) i.img = r.img;
-    if (r.type === 'icon') { if (!i.img) continue; if (r.avulsa) i.avulsa = true; }
+    if (r.type === 'icon') { if (!i.img) continue; if (r.avulsa) i.avulsa = true; if (r.semDescricao) i.semDescricao = true; }
     if (r.type === 'art') { if (!Object.hasOwn(ART, r.art)) continue; i.art = r.art; }
     if (r.type === 'draw') { if (typeof r.d !== 'string' || !/^[MQL\d\s.,-]+$/.test(r.d)) continue; i.d = r.d; i.w = num(r.w, 10, 1, W); i.h = num(r.h, 10, 1, H); }
     if (r.type === 'photo') {
@@ -230,7 +230,7 @@ function node(i, c) {
   else if (i.type === 'title') {
     n.append(txt(), fromMarkup('<svg viewBox="0 0 600 18" preserveAspectRatio="none"><path d="M4 13Q180 6 596 4L594 9Q240 9 5 17Z" fill="currentColor"/></svg>'));
     n.style.color = i.color;
-  } else if (i.type === 'icon') { n.classList.toggle('avulsa', !!i.avulsa); n.append(loosePicture(i)); if (i.avulsa) n.append(txt()); }
+  } else if (i.type === 'icon') { n.classList.toggle('avulsa', !!i.avulsa); n.append(loosePicture(i)); if (i.avulsa && !i.semDescricao) n.append(txt()); n.classList.toggle('sem-descricao', !!i.semDescricao); }
   else if (i.type === 'art') {
     const a = ART[i.art];
     n.classList.add(a.stroke ? 'stroke' : 'solid');
@@ -306,7 +306,7 @@ function openCase(id) {
 /* ---------- seleção ---------- */
 const selected = () => (sel?.item ? byId(sel.item) : null);
 const isFoto = (i) => i?.type === 'photo' || !!i?.avulsa;
-const hasText = (i) => ['note', 'title', 'photo'].includes(i.type) || !!i.avulsa;
+const hasText = (i) => ['note', 'title', 'photo'].includes(i.type) || (!!i.avulsa && !i.semDescricao);
 const hasColor = (i) => hasText(i) || i.type === 'draw' || (i.type === 'art' && ART[i.art].stroke);
 
 function select(s) { sel = s; syncSelection(); }
@@ -334,8 +334,8 @@ function syncSelection() {
   $('rot').value = free ? i.rot : 0;
   $('editText').disabled = !(i && hasText(i));
   $('swapPhoto').disabled = !isFoto(i);
-  $('fichaBtn').disabled = i?.type !== 'photo';
-  $('fichaBtn').textContent = i?.ficha ? 'Tirar ficha' : 'Pôr ficha';
+  $('fichaBtn').disabled = !isFoto(i);
+  $('fichaBtn').textContent = i?.avulsa ? (i.semDescricao ? 'Pôr descrição' : 'Tirar descrição') : i?.ficha ? 'Tirar ficha' : 'Pôr ficha';
   $('toFront').disabled = $('toBack').disabled = !free;
   $('dup').disabled = !free || i.type === 'title';
   $('del').disabled = !sel || i?.type === 'title';
@@ -728,8 +728,14 @@ for (const [nome, c] of Object.entries(CORES)) {
 $('editText').onclick = () => { closeSide(); editText(sel.item); };
 $('fichaBtn').onclick = () => {
   const i = selected();
-  if (i?.type !== 'photo') return;
+  if (!isFoto(i)) return;
   snapshot();
+  if (i.avulsa) {   // o texto fica guardado e volta quando a descrição volta
+    keepTop(i, () => { if (i.semDescricao) delete i.semDescricao; else i.semDescricao = true; });
+    save();
+    if (!i.semDescricao && !i.text) { closeSide(); editText(i.id); }
+    return;
+  }
   keepTop(i, () => { if (i.ficha) { i.text = i.ficha.nome; i.guardada = i.ficha; delete i.ficha; } else i.ficha = { ...(i.guardada || novaFicha()), nome: i.text || '' }; });
   save();
 };
