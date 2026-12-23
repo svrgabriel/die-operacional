@@ -131,6 +131,26 @@ function isOldExample(c) {
   return EXEMPLOS.includes(h);
 }
 
+/* Fotos de suspeito feitas antes da ficha existir ganham os campos; a legenda vira o Nome.
+   O topo da foto e os alfinetes presos nela ficam onde estavam. */
+function addFichas(c) {
+  let mudou = false;
+  for (const i of c.items) {
+    if (i.type !== 'photo' || i.vitima || i.ficha || i.guardada) continue;
+    const presos = c.items.filter((p) => p.on === i.id).map((p) => [p, pos(p, c)]);
+    const alturaAntes = 283 * i.s, texto = (i.text || '').trim(), a = i.rot * Math.PI / 180;
+    i.ficha = novaFicha(texto === 'Nome' ? '' : texto);
+    i.s = Math.max(.3, i.s * .9);
+    const altura = 450 * i.s, d = (altura - alturaAntes) / 2;
+    i.x -= Math.sin(a) * d;
+    i.y = Math.max(altura / 2, Math.min(i.y + Math.cos(a) * d, H - altura / 2 - 10));
+    if (altura > H) i.y = H / 2;
+    for (const [p, w] of presos) Object.assign(p, toLocal(i, w.x, w.y));
+    mudou = true;
+  }
+  return mudou;
+}
+
 /* ---------- geometria ---------- */
 const byId = (id, c = cur) => c.items.find((i) => i.id === id);
 function toLocal(i, x, y) {
@@ -629,7 +649,7 @@ $('importBtn').onclick = () => chooseFile('.json', async (f) => {
   let c = null;
   try { c = clean(JSON.parse(await f.text())); } catch { /* tratado abaixo */ }
   if (!c) return toast('Esse arquivo não é uma investigação exportada por este site.');
-  c.id = uid();
+  c.id = uid(); addFichas(c);
   if (addCase(c)) toast('Investigação importada.');
 });
 
@@ -743,6 +763,7 @@ function loadAll() {
   ids = (Array.isArray(list) ? list : []).filter((id) => { const c = clean(load(CASE + id, null)); if (c) cases[id] = c; return !!c; });
   for (const id of ids.filter((id) => isOldExample(cases[id]))) { localStorage.removeItem(CASE + id); delete cases[id]; }
   if (ids.some((id) => !cases[id])) { ids = ids.filter((id) => cases[id]); store(INDEX, ids); }
+  for (const id of ids) if (addFichas(cases[id])) store(CASE + id, cases[id]);
   const k = load(ICONS, []);
   icons = (Array.isArray(k) ? k : []).filter((i) => i && typeof i.nome === 'string' && /^data:image\//.test(i.img));
 }
