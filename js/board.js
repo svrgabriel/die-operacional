@@ -585,6 +585,30 @@ $('stage').addEventListener('drop', (e) => { e.preventDefault();
   on ? setPhoto(on.closest('.item').dataset.id, f) : addPhoto(f, boardPoint(e));
 });
 
+/* Área de transferência: com uma foto selecionada, troca a imagem dela; sem seleção, cria uma foto nova */
+async function pastePhoto(file) {
+  if (selected()?.type === 'photo') return setPhoto(sel.item, file);
+  await addPhoto(file);
+  select(null);   // assim o próximo Ctrl+V cria outra foto em vez de trocar esta
+}
+const SEM_IMAGEM = 'Não há imagem copiada. Copie uma imagem e tente de novo.';
+document.addEventListener('paste', (e) => {
+  if (!me || busy || $('dlg').open || e.target.closest?.('input, .editing')) return;
+  e.preventDefault();
+  const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
+  f ? pastePhoto(f) : toast(SEM_IMAGEM);
+});
+$('pastePhoto').onclick = async () => {
+  let itens;
+  try { itens = await navigator.clipboard.read(); }
+  catch { return toast('O navegador não liberou a área de transferência. Use Ctrl+V no quadro.'); }
+  for (const i of itens) {
+    const t = i.types.find((x) => /^image\/(png|jpeg|webp)$/.test(x));
+    if (t) return pastePhoto(await i.getType(t));
+  }
+  toast(SEM_IMAGEM);
+};
+
 $('exportBtn').onclick = () => {
   const a = el('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(cur)], { type: 'application/json' }));
