@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOPE - DIE</title>
 <link rel="icon" href="img/logo.png">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 
@@ -32,8 +32,12 @@
     <img src="img/logo.png" alt="Brasão do BOPE">
     <div class="brand">
       <strong>BOPE</strong>
-      <span>Quadro de investigações - DIE</span>
+      <span id="areaName">Quadro de investigações - DIE</span>
     </div>
+    <nav class="tabs" aria-label="Áreas do site">
+      <button type="button" data-area="quadro">Investigações</button>
+      <button type="button" data-area="mapas">Mapas</button>
+    </nav>
     <div class="who">
       <span id="whoName"></span>
       <button id="accountsBtn" class="btn admin-only" type="button">Contas</button>
@@ -100,14 +104,17 @@
       <button id="zoomIn" class="btn" type="button" aria-label="Aumentar zoom">+</button>
     </div>
   </div>
+
+  <!-- Marcador de mapas (pasta mapas/): só carrega quando a área é aberta -->
+  <iframe id="mapas" title="Marcador de perímetro para operações" hidden></iframe>
 </div>
 
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=8"></script>
-<script src="js/art.js?v=8"></script>
-<script src="js/board.js?v=8"></script>
+<script src="js/auth.js?v=9"></script>
+<script src="js/art.js?v=9"></script>
+<script src="js/board.js?v=9"></script>
 </body>
 </html>

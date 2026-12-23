@@ -1,0 +1,56 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: #e8e8e8; background: #0a0a0a; display: flex; flex-direction: column; }
+h2 { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; color: #9a9a9a; margin: 0 0 10px; }
+main { flex: 1; display: flex; min-height: 0; }
+aside { width: 284px; flex-shrink: 0; overflow-y: auto; background: #111; border-right: 1px solid #262626; border-top: 3px solid #c40000; padding: 18px 16px; scrollbar-color: #333 #111; }
+section { margin-bottom: 24px; }
+.hint { font-size: 12px; color: #8a8a8a; margin: -4px 0 10px; }
+.grid { display: grid; gap: 8px; margin-bottom: 8px; }
+.grid.maps { grid-template-columns: repeat(2, 1fr); }
+.grid.icons { grid-template-columns: repeat(3, 1fr); }
+.grid button { padding: 4px; background: #0c0c0c; border: 1px solid #2a2a2a; border-radius: 6px; cursor: pointer; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.grid.maps button { aspect-ratio: 16 / 10; padding: 0; overflow: hidden; }
+.grid button:hover { border-color: #555; background: #161616; }
+.grid button.active { border-color: #c40000; box-shadow: 0 0 0 1px #c40000; }
+.grid img { max-width: 100%; max-height: 100%; pointer-events: none; }
+.grid.maps img { width: 100%; height: 100%; object-fit: cover; }
+.grid.icons button { aspect-ratio: auto; flex-direction: column; gap: 6px; padding: 8px 4px; touch-action: none; cursor: grab; }
+.grid.icons img { width: 100%; height: 60px; padding: 5px; object-fit: contain; background: #cfd3d6; border-radius: 4px; }
+.grid.icons span { font-size: 11px; line-height: 1.2; color: #c9c9c9; pointer-events: none; }
+button, select, .upload { font: inherit; font-size: 13px; font-weight: 600; color: #e8e8e8; }
+button, .upload { padding: 8px 12px; border: 1px solid #2a2a2a; border-radius: 4px; background: #161616; cursor: pointer; }
+button:hover, .upload:hover { background: #1f1f1f; border-color: #444; }
+.upload { display: block; text-align: center; border-style: dashed; color: #b5b5b5; }
+.upload.strong { border-style: solid; border-color: #5a1a1a; background: #1f0f0f; color: #fff; margin-bottom: 8px; }
+.upload.strong:hover { border-color: #c40000; background: #2a1010; }
+button.primary { background: #c40000; border-color: #c40000; color: #fff; }
+button.primary:hover { background: #e00000; border-color: #e00000; }
+button.danger { color: #ff6b6b; border-color: #5a1a1a; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+select { padding: 7px 8px; border: 1px solid #2a2a2a; border-radius: 4px; background: #161616; }
+.row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #c9c9c9; margin-bottom: 10px; }
+.row input[type=range] { flex: 1; accent-color: #c40000; }
+.row button { flex: 1; }
+#clear, #download { width: 100%; }
+.row select { flex: 1; }
+#workspace { flex: 1; min-width: 0; display: flex; padding: 16px; overflow: auto; }
+#board, #empty { margin: auto; }
+#board { display: flex; flex-direction: column; box-shadow: 0 4px 30px rgba(0, 0, 0, .6); }
+#caption { display: block; width: 0; min-width: 100%; margin: 0; padding: .5em .8em; border: 0; border-radius: 0; outline: 0; resize: none; overflow: hidden; background: #d92b2b; color: #000; font: 600 16px/1.3 Arial, Helvetica, sans-serif; }
+#caption::placeholder { color: rgba(0, 0, 0, .55); }
+#caption:focus { box-shadow: inset 0 0 0 2px #000; }
+#stage { position: relative; line-height: 0; border: 1px solid #262626; background: #fff; user-select: none; }
+#map { display: block; max-width: calc(100vw - 284px - 34px); max-height: calc(100vh - 34px - 120px); }
+#empty { padding: 60px 40px; border: 1px dashed #3a3a3a; border-top: 2px solid #c40000; border-radius: 6px; background: #111; color: #b5b5b5; cursor: pointer; text-align: center; }
+#empty:hover { border-color: #c40000; color: #fff; }
+.marker { position: absolute; transform-origin: center; cursor: grab; touch-action: none; -webkit-user-drag: none; }
+.marker.selected { outline: 2px dashed #ff2a2a; outline-offset: 3px; }
+.marker:active { cursor: grabbing; }
+.ghost { position: fixed; width: 48px; pointer-events: none; transform: translate(-50%, -50%); opacity: .85; z-index: 10; }
+[hidden] { display: none !important; }
+@media (max-width: 720px) {
+  main { flex-direction: column-reverse; }
+  aside { width: 100%; max-height: 42vh; border-right: 0; }
+  #map { max-width: calc(100vw - 34px); max-height: 38vh; }
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOPE · Marcador de perímetro para operações - DIE</title>
+<link rel="icon" href="../img/logo.png">
+<!-- Esta página abre dentro do site da DIE, depois do login. Aberta sozinha, volta para a entrada. -->
+<script>if (top === self) location.replace("../index.html");</script>
+<link rel="stylesheet" href="style.css?v=9">
+</head>
+<body>
+<main>
+  <aside>
+    <section>
+      <h2>Mapas</h2>
+      <label class="upload strong">+ Enviar mapa (png, jpg, jpeg)<input id="mapUpload" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" multiple hidden></label>
+      <div id="maps" class="grid maps"></div>
+    </section>
+    <section>
+      <h2>Ícones</h2>
+      <p class="hint">Clique ou arraste para o mapa.</p>
+      <div id="icons" class="grid icons"></div>
+      <label class="upload">+ Enviar ícone<input id="iconUpload" type="file" accept="image/*" multiple hidden></label>
+    </section>
+    <section id="selPanel" hidden>
+      <h2>Ícone selecionado</h2>
+      <label class="row">Tamanho <input id="size" type="range" min="0.5" max="40" step="0.5"></label>
+      <label class="row">Rotação <input id="rot" type="range" min="-180" max="180" step="1"></label>
+      <div class="row">
+        <button id="dup">Duplicar</button>
+        <button id="del" class="danger">Remover</button>
+      </div>
+    </section>
+    <section>
+      <h2>Baixar</h2>
+      <label class="row">Formato
+        <select id="format">
+          <option value="png">.png</option>
+          <option value="jpeg">.jpg</option>
+          <option value="webp">.webp</option>
+        </select>
+      </label>
+      <button id="download" class="primary" disabled>Baixar imagem</button>
+    </section>
+    <section>
+      <button id="clear">Limpar ícones do mapa</button>
+    </section>
+  </aside>
+  <div id="workspace">
+    <label id="empty" for="mapUpload">Envie um mapa (png, jpg, jpeg) para começar</label>
+    <div id="board" hidden>
+      <div id="stage"><img id="map" alt="Mapa" draggable="false"></div>
+      <textarea id="caption" rows="2" placeholder="Digite aqui o texto que aparece abaixo do mapa"></textarea>
+    </div>
+  </div>
+</main>
+<script src="app.js?v=9"></script>
+</body>
+</html>

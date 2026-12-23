@@ -661,7 +661,7 @@ async function pastePhoto(file) {
 }
 const SEM_IMAGEM = 'Não há imagem copiada. Copie uma imagem e tente de novo.';
 document.addEventListener('paste', (e) => {
-  if (!me || busy || $('dlg').open || e.target.closest?.('input, .editing')) return;
+  if (!me || area !== 'quadro' || busy || $('dlg').open || e.target.closest?.('input, .editing')) return;
   e.preventDefault();
   const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
   f ? pastePhoto(f) : toast(SEM_IMAGEM);
@@ -747,7 +747,7 @@ $('toFront').onclick = () => reorder(true);
 $('toBack').onclick = () => reorder(false);
 
 addEventListener('keydown', (e) => {
-  if ($('app').hidden || $('dlg').open || e.target.isContentEditable) return;
+  if ($('app').hidden || area !== 'quadro' || $('dlg').open || e.target.isContentEditable) return;
   if (e.key === 'Escape') { setMode(null); select(null); return closeSide(); }
   if (busy) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
@@ -757,6 +757,7 @@ addEventListener('keydown', (e) => {
 
 function fit() {
   const s = $('stage');
+  if (!s.offsetWidth) return;   // quadro escondido pela área de mapas
   scale = Math.min((s.offsetWidth - 32) / W, (s.offsetHeight - 32) / H) * zoom;
   $('board').style.transform = `scale(${scale})`;
   $('sizer').style.width = W * scale + 'px'; $('sizer').style.height = H * scale + 'px';
@@ -777,6 +778,23 @@ new ResizeObserver(() => { if (!$('app').hidden) fit(); }).observe($('stage'));
 function closeSide() { $('side').classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); }
 $('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', $('side').classList.toggle('open'));
 
+/* ---------- áreas: investigações e mapas ---------- */
+let area = 'quadro';
+const AREAS = { quadro: 'Quadro de investigações - DIE', mapas: 'Marcador de perímetro para operações - DIE' };
+function openArea(a) {
+  if (!Object.hasOwn(AREAS, a)) a = 'quadro';
+  if (busy) document.activeElement.blur();   // termina um texto em edição
+  if (cur) { setMode(null); select(null); flush(); }
+  area = a; sessionStorage.setItem('die.area', a); closeSide();
+  const m = $('mapas');
+  if (a === 'mapas' && !m.getAttribute('src')) m.src = 'mapas/index.html?v=9';
+  m.hidden = a !== 'mapas';
+  $('side').hidden = $('menuBtn').hidden = document.querySelector('.stage-wrap').hidden = a !== 'quadro';
+  $('areaName').textContent = AREAS[a];
+  for (const b of document.querySelectorAll('.tabs button')) { if (b.dataset.area === a) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+}
+for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => openArea(b.dataset.area);
+
 /* ---------- contas e entrada ---------- */
 $('accountsBtn').onclick = async () => {
   if (!me.admin) return;
@@ -788,7 +806,7 @@ $('accountsBtn').onclick = async () => {
   for (const [u, v] of set) await Auth.setPassword(u, v);
   if (set.length) toast('Senha alterada: ' + set.map(([u]) => u).join(' e ') + '.');
 };
-$('logoutBtn').onclick = () => { flush(); Auth.logout(); location.reload(); };
+$('logoutBtn').onclick = () => { flush(); Auth.logout(); sessionStorage.removeItem('die.area'); location.reload(); };
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault();
   const b = $('loginForm').querySelector('button');
@@ -825,6 +843,7 @@ function start() {
   const last = sessionStorage.getItem('die.aberta');
   if (ids.length) openCase(ids.includes(last) ? last : ids[0]);
   else addCase(newCase('Nova investigação'));
+  openArea(sessionStorage.getItem('die.area'));
 }
 
 /* Outra aba do mesmo navegador alterou os dados */
