@@ -75,6 +75,7 @@ input:not([type=range]):focus{border-color:var(--red);outline:none}
 .colors{display:flex;gap:8px;margin:4px 0 12px}
 .swatch{width:28px;height:28px;border-radius:50%;border:2px solid #444;cursor:pointer;padding:0}
 .swatch.on{border-color:#fff;box-shadow:0 0 0 2px var(--red)}
+.two .wide{grid-column:1/-1}
 .swatch:disabled{opacity:.35;cursor:default}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 
@@ -106,6 +107,14 @@ input:not([type=range]):focus{border-color:var(--red);outline:none}
 .tape.b{right:-34px;bottom:-12px;transform:rotate(-38deg)}
 .tape.c{left:50%;top:-20px;transform:translateX(-50%) rotate(-2deg)}
 .polaroid.vitima .txt{font-size:34px;padding-top:13px}
+.com-ficha{width:290px}
+.com-ficha .photo{height:200px}
+.ficha{padding:8px 0 14px}
+.campo{cursor:text;font-size:32px;line-height:1;min-height:34px;padding-top:2px;border-bottom:1.5px dotted #9aa3a8;overflow-wrap:anywhere}
+.campo span{color:var(--ink);margin-right:7px}
+.polaroid .campo .txt{display:inline;padding:0;font-size:inherit;line-height:inherit;text-align:left}
+.campo .txt.editing{box-shadow:none;background:#ffe9a8}
+.campo .txt.editing:empty{display:inline-block;min-width:12px;min-height:28px;vertical-align:bottom}
 .note .txt{font-size:42px}
 .title{text-align:center}
 .title .txt{font-family:"Titulo","Segoe Print",cursive;font-size:112px;line-height:.95;text-transform:uppercase;padding:0 10px}

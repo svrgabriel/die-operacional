@@ -3,6 +3,10 @@ const W = 1600, H = 1000;
 const CORES = { preto: '#2b2b2d', vermelho: '#b3202a', azul: '#1b84b8', branco: '#ffffff' };
 const INDEX = 'die.investigacoes', CASE = 'die.investigacao.', ICONS = 'die.icones';
 
+const CAMPOS = [['nome', 'Nome'], ['rg', 'RG'], ['celular', 'Celular'], ['veiculos', 'Veículo(s)'], ['afiliacao', 'Afiliação'], ['descricao', 'Descrição']];
+const novaFicha = (nome = '') => ({ ...Object.fromEntries(CAMPOS.map(([k]) => [k, ''])), nome });
+const EXEMPLOS = [992991239];
+
 let me = null;
 let ids = [];            // ordem das investigações
 let cases = {};          // id -> { id, items, links }
@@ -98,6 +102,10 @@ function clean(raw) {
     if (r.type === 'draw') { if (typeof r.d !== 'string' || !/^[MQL\d\s.,-]+$/.test(r.d)) continue; i.d = r.d; i.w = num(r.w, 10, 1, W); i.h = num(r.h, 10, 1, H); }
     if (r.type === 'photo') {
       i.vitima = !!r.vitima; i.fita = r.fita === 'c' ? 'c' : 'ab';
+      for (const f of ['ficha', 'guardada']) if (r[f] && typeof r[f] === 'object') {   // guardada: ficha escondida pelo botão
+        i[f] = novaFicha();
+        for (const [k] of CAMPOS) if (typeof r[f][k] === 'string') i[f][k] = r[f][k].slice(0, 2000);
+      }
       const a = r.av || {};
       i.av = { g: a.g === 'f' ? 'f' : 'm', pele: hex(a.pele, PELES[0]), cabelo: hex(a.cabelo, CABELOS[0]), roupa: hex(a.roupa, ROUPAS[0]) };
     }
@@ -114,44 +122,13 @@ function clean(raw) {
 const make = (type, x, y, extra) => ({ id: uid(), type, x, y, s: 1, rot: 0, color: CORES.preto, ...extra });
 const nameOf = (c) => c.items.find((i) => i.type === 'title')?.text.trim().replace(/\s+/g, ' ') || 'Sem título';
 
-function newCase(name) {
-  const now = new Date();
-  const p = (n) => String(n).padStart(2, '0');
-  return { id: uid(), links: [], items: [
-    make('title', W / 2, 92, { text: name }),
-    make('note', W / 2, 205, { text: `${p(now.getDate())}/${p(now.getMonth() + 1)}/${now.getFullYear()}\n${p(now.getHours())}:${p(now.getMinutes())}` }),
-  ] };
-}
+const newCase = (name) => ({ id: uid(), links: [], items: [make('title', W / 2, 92, { text: name })] });
 
-function exampleCase() {
-  const P = (x, y, rot, text, g, cabelo, roupa, more) => make('photo', x, y, { rot, text, color: CORES.vermelho, fita: 'ab', av: { g, pele: PELES[0], cabelo, roupa }, ...more });
-  const N = (x, y, text, rot = 0, more) => make('note', x, y, { text, rot, ...more });
-  const jack = P(235, 180, -4, 'Jack Doe', 'm', CABELOS[0], ROUPAS[0]);
-  const jane = P(1330, 185, 3, 'Jane Ipsum', 'f', CABELOS[2], ROUPAS[1]);
-  const vic = P(800, 430, 1, 'vítima: Nick Lorem', 'm', CABELOS[0], ROUPAS[0], { vitima: true, color: CORES.azul, fita: 'c' });
-  const vicky = P(235, 740, -2, 'Vicky Dolor', 'f', CABELOS[3], ROUPAS[2], { fita: 'c' });
-  const monty = P(1330, 725, 3, 'Monty Amet', 'm', CABELOS[1], ROUPAS[3]);
-  const pins = [[1015, 190], [70, 325], [1130, 560], [745, 625], [500, 800]].map(([x, y]) => make('pin', x, y));
-  const link = (a, b) => ({ id: uid(), a: pins[a].id, b: pins[b].id });
-  return { id: uid(), items: [
-    make('title', W / 2, 78, { text: 'Murder Board', rot: -2 }),
-    N(800, 195, '01 05 2018\n23:49'),
-    jack, jane, vic, vicky, monty,
-    N(320, 366, '* colega de quarto\n* brigaram há dois dias!!', -1),
-    make('art', 200, 487, { art: 'local', s: .82 }),
-    N(200, 487, 'Quinta Avenida', -2, { s: .6 }),
-    N(1330, 380, 'namorada\n* em casa - tem testemunha'),
-    make('art', 1000, 385, { art: 'seta', s: .7, rot: 5 }),
-    N(1120, 470, '* drogas no bolso', -1),
-    N(965, 672, '* universitário\n* morto com objeto pontiagudo'),
-    make('art', 735, 775, { art: 'faca', rot: 42, s: 1.15 }),
-    N(850, 925, '* arma do crime\npertence a Monty Amet'),
-    N(180, 940, '* ex-namorada', -1),
-    N(475, 935, '* diz que viajou\n* checar passaporte'),
-    N(1325, 933, '* traficante   * sumiu há 4 dias\n* ficha criminal extensa'),
-    make('art', 1330, 725, { art: 'circulo', s: 1.42, color: '#a8232c' }),
-    ...pins,
-  ], links: [link(0, 3), link(1, 2), link(1, 3), link(3, 2), link(3, 4)] };
+/* As primeiras versões criavam um quadro de exemplo. Se ele nunca foi mexido, sai sozinho. */
+function isOldExample(c) {
+  let h = 0;
+  for (const ch of JSON.stringify(c.items.map((i) => [i.type, i.x, i.y, i.s, i.rot, i.text, !!i.img]))) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return EXEMPLOS.includes(h);
 }
 
 /* ---------- geometria ---------- */
@@ -187,6 +164,28 @@ function place(n, i, c) {
 function picture(src) { const m = el('img'); m.src = src; m.alt = ''; m.draggable = false; return m; }
 function fromMarkup(svg) { const t = el('template'); t.innerHTML = svg; return t.content.firstElementChild; }
 
+function fichaNode(i) {
+  const f = el('div', 'ficha');
+  for (const [k, nome] of CAMPOS) {
+    const row = el('div', 'campo'), v = el('div', 'txt', i.ficha[k]);
+    row.dataset.campo = k; v.style.color = i.color;
+    row.append(el('span', '', nome + ':'), v); f.append(row);
+  }
+  return f;
+}
+
+/* Muda o conteúdo de um item sem deixar o topo dele (nem os alfinetes presos) sair do lugar */
+function keepTop(i, fn) {
+  const h = () => $('board').querySelector(`.item[data-id="${i.id}"]`).offsetHeight;
+  const before = h();
+  fn(); render();
+  const d = (h() - before) / 2, a = i.rot * Math.PI / 180;
+  if (!d) return;
+  i.x -= Math.sin(a) * d * i.s; i.y += Math.cos(a) * d * i.s;
+  for (const p of cur.items) if (p.on === i.id) p.ly -= d;
+  moveNodes();
+}
+
 function node(i, c) {
   const n = el('div', 'item ' + i.type);
   n.dataset.id = i.id;
@@ -195,7 +194,8 @@ function node(i, c) {
     n.classList.add('polaroid'); n.classList.toggle('vitima', !!i.vitima);
     const ph = el('div', 'photo');
     ph.append(i.img ? picture(i.img) : fromMarkup(i.vitima ? CHALK : avatarSVG(i.av)));
-    n.append(ph, txt(), ...[...i.fita].map((f) => el('span', 'tape ' + f)));
+    n.classList.toggle('com-ficha', !!i.ficha);
+    n.append(ph, i.ficha ? fichaNode(i) : txt(), ...[...i.fita].map((f) => el('span', 'tape ' + f)));
   } else if (i.type === 'note') n.append(txt());
   else if (i.type === 'title') {
     n.append(txt(), fromMarkup('<svg viewBox="0 0 600 18" preserveAspectRatio="none"><path d="M4 13Q180 6 596 4L594 9Q240 9 5 17Z" fill="currentColor"/></svg>'));
@@ -298,6 +298,8 @@ function syncSelection() {
   $('rot').value = free ? i.rot : 0;
   $('editText').disabled = !(i && hasText(i));
   $('swapPhoto').disabled = i?.type !== 'photo';
+  $('fichaBtn').disabled = i?.type !== 'photo';
+  $('fichaBtn').textContent = i?.ficha ? 'Tirar ficha' : 'Pôr ficha';
   $('toFront').disabled = $('toBack').disabled = !free;
   $('dup').disabled = !free || i.type === 'title';
   $('del').disabled = !sel || i?.type === 'title';
@@ -331,25 +333,32 @@ function duplicate() {
 }
 
 /* ---------- edição de texto direto no quadro ---------- */
-function editText(id) {
+function editText(id, campo) {
   const i = byId(id);
   if (!i || !hasText(i)) return;
+  if (i.ficha) campo ||= 'nome'; else campo = null;
   select({ item: id });
-  const t = $('board').querySelector(`.item[data-id="${id}"] .txt`);
+  const t = $('board').querySelector(`.item[data-id="${id}"] ${campo ? `[data-campo="${campo}"] ` : ''}.txt`);
+  const next = (d) => { const k = CAMPOS[CAMPOS.findIndex(([c]) => c === campo) + d]; t.blur(); if (k) editText(id, k[0]); };
   busy = true;
   t.classList.add('editing'); t.contentEditable = 'true'; t.focus({ preventScroll: true });
   getSelection().selectAllChildren(t);
   t.onpaste = (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); };
   t.onkeydown = (e) => {
     e.stopPropagation();
-    if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || i.type !== 'note'))) { e.preventDefault(); t.blur(); }
+    if (campo && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) { e.preventDefault(); return next(e.key === 'Tab' && e.shiftKey ? -1 : 1); }
+    if (e.key === 'Escape' || (e.key === 'Enter' && !campo && (e.ctrlKey || i.type !== 'note'))) { e.preventDefault(); t.blur(); }
   };
   t.onblur = () => {
     busy = false;
+    const old = campo ? i.ficha[campo] : i.text;
     const v = t.innerText.replace(/\u00a0/g, ' ').replace(/\n+$/, '').slice(0, 2000);
-    const text = v.trim() ? v : i.type === 'photo' ? '' : i.text;
-    if (text !== i.text) { snapshot(); i.text = text; save(); }
-    render();
+    const text = v.trim() ? v : i.type === 'photo' ? '' : old;
+    t.textContent = old;   // a altura "antes" é a do texto antigo
+    if (text === old) return render();
+    snapshot();
+    keepTop(i, () => { if (campo) i.ficha = { ...i.ficha, [campo]: text }; else i.text = text; });
+    save();
   };
 }
 
@@ -440,6 +449,7 @@ $('board').addEventListener('pointerdown', (e) => {
   document.activeElement?.blur?.();
   const i = byId(n.dataset.id), a = boardPoint(e), o = pos(i);
   select({ item: i.id });
+  const campo = e.target.closest('.campo')?.dataset.campo;
   let moved = false;
   track(e, (ev) => {
     if (!moved) {
@@ -451,7 +461,7 @@ $('board').addEventListener('pointerdown', (e) => {
     i.x = clamp(o.x + p.x - a.x, 0, W); i.y = clamp(o.y + p.y - a.y, 0, H);
     moveNodes();
   }, () => {
-    if (!moved) return;
+    if (!moved) { if (campo) editText(i.id, campo); return; }
     busy = false;
     if (i.type === 'pin') attach(i, i.x, i.y);
     render(); save();
@@ -459,10 +469,10 @@ $('board').addEventListener('pointerdown', (e) => {
 });
 $('board').addEventListener('dblclick', (e) => {
   // um círculo, seta ou traço por cima não atrapalha: vale a foto ou texto de baixo
-  const t = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.closest('#board .polaroid .photo, #board .txt'));
+  const t = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.closest('#board .polaroid .photo, #board .campo, #board .txt'));
   const n = t?.closest('.item');
   if (!n || mode || e.target.closest('.editing, .swap')) return;
-  t.closest('.polaroid .photo') ? swapPhoto(n.dataset.id) : editText(n.dataset.id);
+  t.closest('.polaroid .photo') ? swapPhoto(n.dataset.id) : editText(n.dataset.id, t.closest('.campo')?.dataset.campo);
 });
 
 /* ---------- itens da barra lateral ---------- */
@@ -475,8 +485,8 @@ const artPic = (k) => { const a = ART[k]; const s = fromMarkup(`<svg viewBox="0 
 const artTile = (k) => ({ nome: ART[k].nome, pic: () => artPic(k), novo: () => ({ type: 'art', art: k, color: ART[k].cor || CORES.preto }) });
 
 const TOOLS = [
-  { nome: 'Suspeito', pic: () => dark(avatarSVG(AV.m)), novo: () => ({ type: 'photo', text: 'Nome', color: CORES.vermelho, fita: 'ab', rot: tilt(), av: novoAvatar('m') }) },
-  { nome: 'Suspeita', pic: () => dark(avatarSVG(AV.f)), novo: () => ({ type: 'photo', text: 'Nome', color: CORES.vermelho, fita: 'ab', rot: tilt(), av: novoAvatar('f') }) },
+  { nome: 'Suspeito', pic: () => dark(avatarSVG(AV.m)), novo: () => ({ type: 'photo', ficha: novaFicha(), s: .9, color: CORES.vermelho, fita: 'ab', rot: tilt(), av: novoAvatar('m') }) },
+  { nome: 'Suspeita', pic: () => dark(avatarSVG(AV.f)), novo: () => ({ type: 'photo', ficha: novaFicha(), s: .9, color: CORES.vermelho, fita: 'ab', rot: tilt(), av: novoAvatar('f') }) },
   { nome: 'Vítima', pic: () => dark(CHALK), novo: () => ({ type: 'photo', text: 'vítima: Nome', color: CORES.azul, fita: 'c', vitima: true, rot: tilt(), av: AV.m }) },
   { nome: 'Anotação', pic: () => small('<path d="M8 14H42M8 24H36M8 34H28" stroke="#2b2b2d" stroke-width="3" stroke-linecap="round"/>'), novo: () => ({ type: 'note', text: '* anotação' }), edit: true },
   { nome: 'Alfinete', pic: () => small('<circle cx="28" cy="30" r="13" fill="#0003"/><circle cx="25" cy="24" r="13" fill="#fff"/>'), novo: () => ({ type: 'pin' }) },
@@ -559,7 +569,7 @@ async function shrink(file, max, type) {
 }
 async function addPhoto(file, p) {
   const img = await shrink(file, 480, 'image/jpeg');
-  if (img) addItem({ type: 'photo', text: 'Nome', color: CORES.vermelho, fita: 'ab', rot: tilt(), img, av: AV.m }, p);
+  if (img) addItem({ type: 'photo', ficha: novaFicha(), s: .9, color: CORES.vermelho, fita: 'ab', rot: tilt(), img, av: AV.m }, p);
 }
 const IMG = '.png,.jpg,.jpeg,.webp';
 $('sendPhoto').onclick = () => chooseFile(IMG, (f) => addPhoto(f));
@@ -657,6 +667,13 @@ for (const [nome, c] of Object.entries(CORES)) {
   $('colors').append(b);
 }
 $('editText').onclick = () => { closeSide(); editText(sel.item); };
+$('fichaBtn').onclick = () => {
+  const i = selected();
+  if (i?.type !== 'photo') return;
+  snapshot();
+  keepTop(i, () => { if (i.ficha) { i.text = i.ficha.nome; i.guardada = i.ficha; delete i.ficha; } else i.ficha = { ...(i.guardada || novaFicha()), nome: i.text || '' }; });
+  save();
+};
 $('dup').onclick = duplicate;
 $('del').onclick = removeSelected;
 $('undo').onclick = undo;
@@ -724,6 +741,8 @@ function loadAll() {
   cases = {};
   const list = load(INDEX, []);
   ids = (Array.isArray(list) ? list : []).filter((id) => { const c = clean(load(CASE + id, null)); if (c) cases[id] = c; return !!c; });
+  for (const id of ids.filter((id) => isOldExample(cases[id]))) { localStorage.removeItem(CASE + id); delete cases[id]; }
+  if (ids.some((id) => !cases[id])) { ids = ids.filter((id) => cases[id]); store(INDEX, ids); }
   const k = load(ICONS, []);
   icons = (Array.isArray(k) ? k : []).filter((i) => i && typeof i.nome === 'string' && /^data:image\//.test(i.img));
 }
@@ -739,7 +758,7 @@ function start() {
   renderIcons(); fit();
   const last = sessionStorage.getItem('die.aberta');
   if (ids.length) openCase(ids.includes(last) ? last : ids[0]);
-  else addCase(exampleCase());
+  else addCase(newCase('Nova investigação'));
 }
 
 /* Outra aba do mesmo navegador alterou os dados */
