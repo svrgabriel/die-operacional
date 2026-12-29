@@ -4,7 +4,7 @@ const MIN = .2, MAX = 5;   // limites de tamanho dos itens
 const CORES = { preto: '#2b2b2d', vermelho: '#b3202a', azul: '#1b84b8', branco: '#ffffff' };
 const INDEX = 'die.investigacoes', CASE = 'die.investigacao.', ICONS = 'die.icones';
 
-const CAMPOS = [['nome', 'Nome'], ['rg', 'RG'], ['celular', 'Celular'], ['veiculos', 'Veículo(s)'], ['afiliacao', 'Afiliação'], ['descricao', 'Descrição']];
+const CAMPOS = [['nome', 'Nome'], ['rg', 'RG'], ['celular', 'Celular'], ['veiculos', 'Veículo(s)'], ['placas', 'Placas'], ['afiliacao', 'Afiliação'], ['descricao', 'Descrição']];
 const novaFicha = (nome = '') => ({ ...Object.fromEntries(CAMPOS.map(([k]) => [k, ''])), nome });
 const EXEMPLOS = [992991239];
 
@@ -199,7 +199,7 @@ function fromMarkup(svg) { const t = el('template'); t.innerHTML = svg; return t
 function fichaNode(i) {
   const f = el('div', 'ficha');
   for (const [k, nome] of CAMPOS) {
-    const row = el('div', 'campo'), v = el('div', 'txt', i.ficha[k]);
+    const row = el('div', 'campo'), v = el('div', 'txt', i.ficha[k] || '');
     row.dataset.campo = k; v.style.color = i.color;
     row.append(el('span', '', nome + ':'), v); f.append(row);
   }
