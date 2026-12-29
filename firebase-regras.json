@@ -5,19 +5,66 @@
         ".read": "$id.length >= 20",
         ".write": "$id.length >= 20 && ((!root.child('chaves/' + $id).exists() && newData.exists() && newData.parent().parent().child('chaves/' + $id + '/nova').isString()) || (root.child('chaves/' + $id + '/nova').isString() && newData.parent().parent().child('chaves/' + $id + '/velha').val() === root.child('chaves/' + $id + '/nova').val()))",
         ".validate": "newData.hasChildren(['sal', 'iv', 'dados'])",
-        "sal": { ".validate": "newData.isString() && newData.val().length <= 40" },
-        "iv": { ".validate": "newData.isString() && newData.val().length <= 40" },
-        "dados": { ".validate": "newData.isString() && newData.val().length <= 9500000" },
-        "$outro": { ".validate": false }
+        "sal": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "iv": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "dados": {
+          ".validate": "newData.isString() && newData.val().length <= 9500000"
+        },
+        "$outro": {
+          ".validate": false
+        }
       }
     },
     "chaves": {
       "$id": {
         ".write": "$id.length >= 20 && newData.exists() && (!data.exists() || newData.child('velha').val() === data.child('nova').val())",
         ".validate": "newData.child('nova').isString() && newData.child('nova').val().length >= 20 && newData.child('nova').val().length <= 60 && newData.child('nova').val() !== newData.child('velha').val()",
-        "nova": { ".validate": true },
-        "velha": { ".validate": "newData.isString() && newData.val().length <= 60" },
-        "$outro": { ".validate": false }
+        "nova": {
+          ".validate": true
+        },
+        "velha": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        },
+        "$outro": {
+          ".validate": false
+        }
+      }
+    },
+    "equipe": {
+      ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || auth.token.email === 'membrodie@die-operacional.example.com')",
+      "base": {
+        ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com' && !data.exists()",
+        ".validate": "newData.isNumber()"
+      },
+      "docs": {
+        "investigacoes": {
+          "$id": {
+            ".write": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (auth.token.email === 'membrodie@die-operacional.example.com' && root.child('equipe/base').exists())) && $id.length <= 40 && (newData.hasChild('criado') || (!newData.exists() && auth.token.email === 'admin@die-operacional.example.com'))",
+            ".validate": "newData.child('criado').isNumber()"
+          }
+        },
+        "relatorios": {
+          "$id": {
+            ".write": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (auth.token.email === 'membrodie@die-operacional.example.com' && root.child('equipe/base').exists())) && $id.length <= 40 && (newData.hasChild('criado') || (!newData.exists() && auth.token.email === 'admin@die-operacional.example.com'))",
+            ".validate": "newData.child('criado').isNumber()"
+          }
+        },
+        "icones": {
+          "$id": {
+            ".write": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (auth.token.email === 'membrodie@die-operacional.example.com' && root.child('equipe/base').exists())) && $id.length <= 40 && (newData.hasChild('criado') || (!newData.exists() && true))",
+            ".validate": "newData.child('criado').isNumber()"
+          }
+        }
+      },
+      "img": {
+        "$id": {
+          ".write": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (auth.token.email === 'membrodie@die-operacional.example.com' && root.child('equipe/base').exists())) && ((newData.exists() && (!data.exists() || newData.val() === data.val())) || (!newData.exists() && auth.token.email === 'admin@die-operacional.example.com'))",
+          ".validate": "$id.length === 40 && newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 9500000"
+        }
       }
     }
   }

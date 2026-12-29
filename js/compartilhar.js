@@ -2,7 +2,7 @@
    o banco só guarda o texto embaralhado e nunca recebe o código. */
 const Compartilhar = (() => {
   const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAX = 9500000;   // sem 0/O e 1/I/L; MAX igual ao das regras
-  const base = () => (BANCO_COMPARTILHAR || '').trim().replace(/\/+$/, '');
+  const base = () => BANCO.trim().replace(/\/+$/, '');
   const aleatorio = (n) => crypto.getRandomValues(new Uint8Array(n));
   const segredo = () => hex(aleatorio(16));
 

@@ -1,5 +1,5 @@
 /* Área "Relatórios": operações, investigações e planos.
-   Ficam no IndexedDB deste navegador, que aguenta bem mais imagens que o localStorage. */
+   Ficam no banco da equipe (js/equipe.js), iguais em todos os computadores. */
 const Relatorios = (() => {
   const TIPOS = {
     operacao: { nome: 'Operação', titulo: 'Relatório de operação', secoes: ['Objetivo', 'Desenvolvimento', 'Resultado', 'Observações'] },
@@ -9,20 +9,57 @@ const Relatorios = (() => {
   const CAMPOS_REL = [['data', 'Data'], ['local', 'Local'], ['responsavel', 'Responsável'], ['equipe', 'Equipe']];
   const TAMANHOS = [['p', 'P', 'Pequeno'], ['m', 'M', 'Médio'], ['g', 'G', 'Grande'], ['f', 'Página', 'Página inteira']];
 
-  let db, lista = [], rel = null, ativo = null, removidos = [], timer = null, pronto = false, leitura = false;
+  let lista = [], rel = null, ativo = null, removidos = [], timer = null, pronto = false, leitura = false;
 
   /* ---------- armazenamento ---------- */
   const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  async function abrirBanco() {
-    const r = indexedDB.open('die', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('relatorios', { keyPath: 'id' });
-    db = await req(r);
+  /* Relatórios que este navegador guardava antes de tudo ser compartilhado. Só leitura, para o primeiro envio. */
+  async function antigos() {
+    try {
+      const a = indexedDB.open('die', 1);
+      a.onupgradeneeded = () => a.result.createObjectStore('relatorios', { keyPath: 'id' });
+      const db = await req(a), todos = await req(db.transaction('relatorios').objectStore('relatorios').getAll());
+      db.close();
+      return todos.map((x) => { const r = limpar(x); return r && Object.assign(r, { id: /^[\w-]{1,40}$/.test(x.id) ? x.id : r.id, criado: +x.criado || Date.now(), mudou: +x.mudou || Date.now() }, partilhaValida(x.partilha) && { partilha: x.partilha }); }).filter(Boolean);
+    } catch (e) { console.error(e); throw new Error('Os relatórios deste navegador não puderam ser lidos.'); }
   }
-  const loja = (modo) => db.transaction('relatorios', modo).objectStore('relatorios');
-  async function gravar(r) {
-    try { await req(loja('readwrite').put(r)); return true; }
-    catch { toast('Não foi possível salvar o relatório neste navegador. Exporte o arquivo para não perder.'); return false; }
-  }
+  const partilhaValida = (p) => p && /^[a-f0-9]{24}$/.test(p.id) && typeof p.codigo === 'string' && Array.isArray(p.segredos);
+  const gravar = (r) => Equipe.salvar('relatorios', r.id);
+
+  Equipe.colecoes.relatorios = {
+    pegar: (id) => lista.find((r) => r.id === id),
+    // escrevendo na folha ou com uma janela aberta: espera para não tirar o cursor do lugar
+    ocupado: (id) => rel?.id === id && (!!document.activeElement?.closest('#folha .edita') || $('recorte').open || $('partilha').open || $('picker').open),
+    escrever(r) {
+      const { id, blocos, ...campos } = r, ordem = Equipe.emObjeto(blocos);
+      for (const b of Object.values(ordem)) if (b.img) b.img = Equipe.refDe(b.img);
+      return { ...campos, blocos: ordem };
+    },
+    ler(id, a) {
+      const r = limpar({ ...a, blocos: Equipe.emLista(a.blocos) }, true);
+      if (!r) return null;
+      r.id = id; r.criado = +a.criado || 0; r.mudou = +a.mudou || 0;
+      if (partilhaValida(a.partilha)) r.partilha = a.partilha;
+      for (const b of r.blocos) if (b.img) b.img = Equipe.comImagem(b.img);
+      return r;
+    },
+    colocar(id, r) {
+      const n = lista.findIndex((x) => x.id === id), aberto = rel?.id === id;
+      if (!r) {
+        if (n < 0) return;
+        lista.splice(n, 1);
+        if (aberto) { clearTimeout(timer); timer = null; rel = null; abrirRel(lista[0] || null); if (pronto && area === 'relatorios') toast('Este relatório foi excluído pelo admin.'); } else if (pronto) renderLista();
+        return;
+      }
+      if (n < 0) lista.push(r);
+      else { if (!r.partilha) delete lista[n].partilha; Object.assign(lista[n], r); }
+      if (!pronto) return;
+      renderLista();
+      if (aberto) { removidos = []; renderFolha(); completar(rel); } else if (!rel && !leitura) abrirRel(r);
+    },
+  };
+  /* As imagens de um relatório só são baixadas quando ele é aberto */
+  async function completar(r) { if (await Equipe.resolver(r) && rel === r && !document.activeElement?.closest('#folha .edita')) renderFolha(); }
   function salvar() { rel.mudou = Date.now(); clearTimeout(timer); timer = setTimeout(flush, 300); }
   async function flush() {
     if (!timer) return;
@@ -31,16 +68,17 @@ const Relatorios = (() => {
   }
 
   /* Só aceita o formato esperado: o arquivo importado pode vir de qualquer lugar */
-  function limpar(raw) {
+  function limpar(raw, daEquipe) {
     if (!raw || !Object.hasOwn(TIPOS, raw.tipo) || !Array.isArray(raw.blocos)) return null;
     const t = (v, n = 20000) => (typeof v === 'string' ? v.slice(0, n) : '');
     const r = { id: uid(), tipo: raw.tipo, titulo: t(raw.titulo, 1000), mudou: Date.now(), blocos: [] };
     for (const [k] of CAMPOS_REL) r[k] = t(raw[k], 5000);
     for (const b of raw.blocos) {
+      const fixo = daEquipe && b ? { id: b.id, ...(Number.isFinite(b.o) && { o: b.o }) } : { id: uid() };
       const tam = ['p', 'm', 'g', 'f'].includes(b?.tam) ? b.tam : 'g';
-      if (b?.tipo === 'secao') r.blocos.push({ id: uid(), tipo: 'secao', titulo: t(b.titulo, 1000), texto: t(b.texto, 200000) });
-      else if (b?.tipo === 'imagem' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img)) r.blocos.push({ id: uid(), tipo: 'imagem', img: b.img, legenda: t(b.legenda, 2000), tam, corte: corteValido(b.corte) });
-      else if (b?.tipo === 'video' && link(b.url)) r.blocos.push({ id: uid(), tipo: 'video', url: link(b.url).href, legenda: t(b.legenda, 2000), tam });
+      if (b?.tipo === 'secao') r.blocos.push({ ...fixo, tipo: 'secao', titulo: t(b.titulo, 1000), texto: t(b.texto, 200000) });
+      else if (b?.tipo === 'imagem' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img) || (daEquipe && b?.tipo === 'imagem' && Equipe.REF.test(b.img))) r.blocos.push({ ...fixo, tipo: 'imagem', img: b.img, legenda: t(b.legenda, 2000), tam, corte: corteValido(b.corte) });
+      else if (b?.tipo === 'video' && link(b.url)) r.blocos.push({ ...fixo, tipo: 'video', url: link(b.url).href, legenda: t(b.legenda, 2000), tam });
     }
     return r;
   }
@@ -52,7 +90,7 @@ const Relatorios = (() => {
     return c && n(c.x) && n(c.y) && c.w > .01 && c.h > .01 && c.x + c.w <= 1.001 && c.y + c.h <= 1.001 && c.r > .01 && c.r < 100 ? { x: c.x, y: c.y, w: c.w, h: c.h, r: c.r } : undefined;
   }
   function foto(b) {
-    const m = el('img', 'foto'), c = b.corte; m.src = b.img; m.alt = b.legenda || 'Imagem do relatório';
+    const m = el('img', 'foto'), c = b.corte; m.src = b.img.startsWith('ref:') ? VAZIA : b.img; m.alt = b.legenda || 'Imagem do relatório';
     if (!c) return m;
     const j = el('div', 'foto janela');
     j.style.aspectRatio = c.w * c.r / c.h; j.style.setProperty('--r', c.w * c.r / c.h);
@@ -216,6 +254,7 @@ const Relatorios = (() => {
     rel = r; ativo = null; removidos = [];
     if (r) sessionStorage.setItem('die.relatorio', r.id);
     renderLista(); renderFolha(); $('relStage').scrollTop = 0;
+    if (r) completar(r);
   }
 
   /* ---------- ações ---------- */
@@ -223,8 +262,7 @@ const Relatorios = (() => {
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
     const r = { id: uid(), tipo, titulo: '', criado: +d, mudou: +d, data: `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`, local: '', responsavel: '', equipe: '',
       blocos: TIPOS[tipo].secoes.map((s) => ({ id: uid(), tipo: 'secao', titulo: s, texto: '' })) };
-    if (!await gravar(r)) return;
-    lista.push(r); await abrirRel(r); closeSide();
+    lista.push(r); gravar(r); await abrirRel(r); closeSide();
     $('folha').querySelector('.f-titulo').focus();
   }
 
@@ -233,7 +271,7 @@ const Relatorios = (() => {
     const i = rel.blocos.findIndex((b) => b.id === ativo);
     rel.blocos.splice(i < 0 ? rel.blocos.length : i + 1, 0, ...novos);
     ativo = novos[novos.length - 1].id;
-    salvar(); renderFolha(); closeSide(); mostrar(novos[0].id);
+    salvar(); renderFolha(); closeSide(); mostrar(novos[0].id); completar(rel);
   }
 
   async function pedirVideo(b) {
@@ -303,8 +341,11 @@ const Relatorios = (() => {
   async function copiar(texto, aviso) {
     try { await navigator.clipboard.writeText(texto); toast(aviso); } catch { toast('O navegador não deixou copiar. Selecione o texto e copie com Ctrl+C.'); }
   }
+  /* Os segredos do link precisam estar no banco antes de valer: outro membro pode ser quem vai desligar */
+  async function guardarPartilha(r) { gravar(r); if (!await Equipe.esperar(20000)) throw new Error('rede'); }
   async function compartilhar() {
-    const d = $('partilha'), r = rel, anotar = (p) => { if (p) r.partilha = p; else delete r.partilha; return gravar(r); };
+    await Equipe.resolver(rel);
+    const d = $('partilha'), r = rel, anotar = (p) => { if (p) r.partilha = p; else delete r.partilha; return guardarPartilha(r); };
     await flush();
     const pinta = () => {
       const p = r.partilha;
@@ -353,7 +394,8 @@ const Relatorios = (() => {
     return true;
   }
 
-  function exportar() {
+  async function exportar() {
+    await Equipe.resolver(rel);
     const a = el('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(semPartilha(rel))], { type: 'application/json' }));
     a.download = 'relatorio-' + (slug(rel.titulo) || rel.tipo) + '.json';
@@ -365,19 +407,20 @@ const Relatorios = (() => {
       try { r = limpar(JSON.parse(await f.text())); } catch { /* tratado abaixo */ }
       if (!r) return toast('Esse arquivo não é um relatório exportado por este site.');
       r.criado = Date.now();
-      if (await gravar(r)) { lista.push(r); await abrirRel(r); toast('Relatório importado.'); }
+      lista.push(r); gravar(r); await abrirRel(r); toast('Relatório importado.');
     });
   }
   async function excluir() {
-    if (!me.admin || !await ask({ title: 'Excluir relatório?', text: `"${rel.titulo || 'Sem título'}" será apagado deste navegador${rel.partilha ? ' e o link compartilhado vai parar de funcionar' : ''}. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+    if (!me.admin || !await ask({ title: 'Excluir relatório?', text: `"${rel.titulo || 'Sem título'}" será apagado para toda a equipe${rel.partilha ? ' e o link compartilhado vai parar de funcionar' : ''}. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
     if (rel.partilha) {
       const r = rel;
-      try { await Compartilhar.desligar(r, (p) => { r.partilha = p; return gravar(r); }); }
+      try { await Compartilhar.desligar(r, (p) => { r.partilha = p; return guardarPartilha(r); }); }
       catch { return toast('Não foi possível desligar o link compartilhado, então o relatório não foi excluído. Confira sua internet e tente de novo.'); }
     }
     clearTimeout(timer); timer = null;
-    await req(loja('readwrite').delete(rel.id));
-    lista = lista.filter((r) => r !== rel); rel = null;
+    const id = rel.id;
+    try { await Equipe.excluir('relatorios', id); } catch { return toast(SEM_BANCO); }
+    lista = lista.filter((r) => r.id !== id); rel = null;
     abrirRel(lista[0] || null);
   }
   async function baixarPDF() {
@@ -386,6 +429,7 @@ const Relatorios = (() => {
     await flush();
     b.disabled = true; b.textContent = 'Gerando o PDF...';
     try {
+      await Equipe.resolver(r);
       const blob = await RelatorioPDF.gerar({ titulo: r.titulo, tipo: TIPOS[r.tipo].titulo, dados: CAMPOS_REL.map(([k, n]) => [n, r[k]]), blocos: r.blocos,
         capaDe: (url) => { const y = youtube(url); return y && `https://i.ytimg.com/vi/${y.id}/hqdefault.jpg`; } });
       const a = el('a'); a.href = URL.createObjectURL(blob); a.download = (slug(r.titulo) || 'relatorio-' + r.tipo) + '.pdf';
@@ -427,11 +471,9 @@ const Relatorios = (() => {
     $('pickNo').onclick = () => $('picker').close();
     document.addEventListener('paste', colar);
     addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
-    try { await abrirBanco(); lista = await req(loja('readonly').getAll()); }
-    catch { pronto = false; return toast('Este navegador não deixou abrir os relatórios. Janelas anônimas podem bloquear isso.'); }
     const ultimo = sessionStorage.getItem('die.relatorio');
     abrirRel(lista.find((r) => r.id === ultimo) || lista.sort((a, b) => b.criado - a.criado)[0] || null);
   }
 
-  return { abrir, flush, mostrarCopia };
+  return { abrir, flush, mostrarCopia, antigos };
 })();

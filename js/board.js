@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const W = 1600, H = 1000;
 const MIN = .2, MAX = 5;   // limites de tamanho dos itens
 const CORES = { preto: '#2b2b2d', vermelho: '#b3202a', azul: '#1b84b8', branco: '#ffffff' };
-const INDEX = 'die.investigacoes', CASE = 'die.investigacao.', ICONS = 'die.icones';
+const INDEX = 'die.investigacoes', CASE = 'die.investigacao.', ICONS = 'die.icones';   // dados de antes do compartilhamento, só para o primeiro envio
 
 const CAMPOS = [['nome', 'Nome'], ['rg', 'RG'], ['celular', 'Celular'], ['veiculos', 'Veículo(s)'], ['placas', 'Placas'], ['afiliacao', 'Afiliação'], ['descricao', 'Descrição']];
 const novaFicha = (nome = '') => ({ ...Object.fromEntries(CAMPOS.map(([k]) => [k, ''])), nome });
@@ -10,7 +10,7 @@ const EXEMPLOS = [992991239];
 
 let me = null;
 let ids = [];            // ordem das investigações
-let cases = {};          // id -> { id, items, links }
+let cases = {};          // id -> { id, criado, items, links }
 let icons = [];          // ícones enviados: { id, nome, img }
 let cur = null;          // investigação aberta
 let sel = null;          // { item } ou { link }
@@ -60,10 +60,6 @@ function ask({ title, text, fields = [], ok = 'Confirmar', danger }) {
 }
 
 /* ---------- armazenamento ---------- */
-function store(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
-  catch { toast('O armazenamento do navegador está cheio. Esta alteração não foi salva: remova fotos ou exporte e exclua investigações antigas.'); return false; }
-}
 function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
 }
@@ -72,9 +68,13 @@ function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 250); }
 function flush() {
   if (!saveTimer) return;
   clearTimeout(saveTimer); saveTimer = null;
-  if (cur) { store(CASE + cur.id, cur); renderCases(); }
+  if (cur) { Equipe.salvar('investigacoes', cur.id); renderCases(); }
 }
 addEventListener('pagehide', flush);
+addEventListener('beforeunload', (e) => {   // fechar com mudança a caminho: o navegador pergunta antes
+  flush(); Relatorios.flush();
+  if (Equipe.pendente()) { Equipe.enviar(); e.preventDefault(); }
+});
 
 function snapshot() {
   history.push({ items: cur.items.map((i) => ({ ...i })), links: cur.links.map((l) => ({ ...l })) });
@@ -87,7 +87,7 @@ function undo() {
 }
 
 /* Aceita só o formato esperado: um arquivo importado pode vir de qualquer lugar. */
-function clean(raw) {
+function clean(raw, daEquipe) {
   if (!raw || !Array.isArray(raw.items)) return null;
   const num = (v, d, a, b) => (Number.isFinite(v) ? clamp(v, a, b) : d);
   const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
@@ -98,8 +98,9 @@ function clean(raw) {
     if (!r || !id(r.id) || !['title', 'photo', 'note', 'art', 'icon', 'draw', 'pin'].includes(r.type)) continue;
     if (r.type === 'title') { if (title) continue; title = true; }
     const i = { id: r.id, type: r.type, x: num(r.x, W / 2, 0, W), y: num(r.y, H / 2, 0, H), s: num(r.s, 1, MIN, MAX), rot: num(r.rot, 0, -180, 180), color: hex(r.color, CORES.preto) };
+    if (Number.isFinite(r.o)) i.o = r.o;
     if (typeof r.text === 'string') i.text = r.text.slice(0, 2000);
-    if (typeof r.img === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(r.img)) i.img = r.img;
+    if (typeof r.img !== 'string') { /* sem imagem */ } else if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(r.img) || (daEquipe && Equipe.REF.test(r.img))) i.img = r.img;
     if (r.type === 'icon') { if (!i.img) continue; if (r.avulsa) i.avulsa = true; if (r.semDescricao) i.semDescricao = true; }
     if (r.type === 'art') { if (!Object.hasOwn(ART, r.art)) continue; i.art = r.art; }
     if (r.type === 'draw') { if (typeof r.d !== 'string' || !/^[MQL\d\s.,-]+$/.test(r.d)) continue; i.d = r.d; i.w = num(r.w, 10, 1, W); i.h = num(r.h, 10, 1, H); }
@@ -118,7 +119,7 @@ function clean(raw) {
   if (!title) items.unshift(make('title', W / 2, 80, { text: 'Investigação' }));
   const has = new Set(items.map((i) => i.id)), pins = new Set(items.filter((i) => i.type === 'pin').map((i) => i.id));
   for (const i of items) if (i.on && !has.has(i.on)) delete i.on;
-  const links = (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && id(l.id) && pins.has(l.a) && pins.has(l.b) && l.a !== l.b).map(({ id, a, b, s }) => ({ id, a, b, s: num(s, 1, MIN, MAX) }));
+  const links = (Array.isArray(raw.links) ? raw.links : []).filter((l) => l && id(l.id) && pins.has(l.a) && pins.has(l.b) && l.a !== l.b).map(({ id, a, b, s, o }) => ({ id, a, b, s: num(s, 1, MIN, MAX), ...(Number.isFinite(o) && { o }) }));
   return { id: id(raw.id) || uid(), items, links };
 }
 
@@ -185,13 +186,14 @@ function place(n, i, c) {
   n.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%) rotate(${i.rot}deg) scale(${i.s})`;
   n.style.setProperty('--k', 1 / i.s);   // mantém as alças do mesmo tamanho
 }
-function picture(src) { const m = el('img'); m.src = src; m.alt = ''; m.draggable = false; return m; }
+const VAZIA = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';   // enquanto a imagem não chega
+function picture(src) { const m = el('img'); m.src = src.startsWith('ref:') ? VAZIA : src; m.alt = ''; m.draggable = false; return m; }
 /* A imagem só tem tamanho depois de carregar: guarda a medida para a moldura já nascer certa */
 const medidas = new Map();
 function loosePicture(i) {
   const m = picture(i.img), key = (i.avulsa ? 'a' : 'i') + i.img, d = medidas.get(key);
   if (d) { m.style.width = d[0] + 'px'; m.style.height = d[1] + 'px'; }
-  else m.onload = () => { if (!m.offsetWidth) return; medidas.set(key, [m.offsetWidth, m.offsetHeight]); if (!busy) syncSelection(); };
+  else m.onload = () => { if (!m.offsetWidth || i.img.startsWith('ref:')) return; medidas.set(key, [m.offsetWidth, m.offsetHeight]); if (!busy) syncSelection(); };
   return m;
 }
 function fromMarkup(svg) { const t = el('template'); t.innerHTML = svg; return t.content.firstElementChild; }
@@ -301,6 +303,7 @@ async function boardCanvas(c, k = 1) {   // k: 2 dobra a resolução
   const href = document.querySelector('link[rel=stylesheet]').href;
   let css = await (await fetch(href)).text();
   for (const [all, u] of css.matchAll(/url\((\.\.\/(?:fonts|img)\/[^)]+)\)/g)) css = css.replace(all, `url(${await dataURL(new URL(u, href))})`);
+  await Equipe.resolver(c);
   const bd = boardCopy(c);
   bd.style.display = 'block';
   const xml = `<svg xmlns="${NS}" width="${W * k}" height="${H * k}" viewBox="0 0 ${W} ${H}"><style><![CDATA[${css}]]></style><foreignObject width="${W}" height="${H}">${new XMLSerializer().serializeToString(bd)}</foreignObject></svg>`;
@@ -646,7 +649,10 @@ function renderIcons() {
   const own = icons.map((i) => {
     const box = el('div', 'tile-box');
     const x = el('button', 'tile-x', '×'); x.type = 'button'; x.setAttribute('aria-label', `Tirar ${i.nome} da lista`);
-    x.onclick = () => { icons = icons.filter((k) => k !== i); store(ICONS, icons); renderIcons(); };
+    x.onclick = async () => {
+      if (!await ask({ title: 'Remover ícone?', text: `"${i.nome}" sai da lista de toda a equipe. Quem já está no quadro continua.`, ok: 'Remover', danger: true })) return;
+      try { await Equipe.excluir('icones', i.id); icons = icons.filter((k) => k.id !== i.id); renderIcons(); } catch { toast(SEM_BANCO); }
+    };
     box.append(tile({ nome: i.nome, pic: () => picture(i.img), novo: () => ({ type: 'icon', img: i.img }) }), x);
     return box;
   });
@@ -689,8 +695,8 @@ $('sendAvulsa').onclick = () => chooseFile(IMG, (f) => addAvulsa(f));
 $('sendIcon').onclick = () => chooseFile(IMG, async (f) => {
   const img = await shrink(f, 220, 'image/png');
   if (!img) return;
-  icons.push({ id: uid(), nome: f.name.replace(/\.[^.]+$/, '').slice(0, 24), img });
-  if (!store(ICONS, icons)) icons.pop();
+  const i = { id: uid(), criado: Date.now(), nome: f.name.replace(/\.[^.]+$/, '').slice(0, 24), img };
+  icons.push(i); Equipe.salvar('icones', i.id);
   renderIcons();
 });
 async function setPhoto(id, file) {
@@ -759,25 +765,31 @@ $('importBtn').onclick = () => chooseFile('.json', async (f) => {
   try { c = clean(JSON.parse(await f.text())); } catch { /* tratado abaixo */ }
   if (!c) return toast('Esse arquivo não é uma investigação exportada por este site.');
   c.id = uid(); addFichas(c);
-  if (addCase(c)) toast('Investigação importada.');
+  addCase(c); toast('Investigação importada.');
 });
 
 /* ---------- investigações ---------- */
 function addCase(c) {
-  if (!store(CASE + c.id, c)) return false;
-  cases[c.id] = c; ids.unshift(c.id); store(INDEX, ids); openCase(c.id);
-  return true;
+  c.criado = Date.now(); cases[c.id] = c; ids.unshift(c.id);
+  Equipe.salvar('investigacoes', c.id); openCase(c.id);
+}
+const SEM_BANCO = 'Não foi possível falar com o banco. Confira sua internet e tente de novo.';
+function tirarCase(id) {
+  delete cases[id]; ids = ids.filter((i) => i !== id);
+  if (cur?.id !== id) return renderCases();
+  clearTimeout(saveTimer); saveTimer = null; cur = null;
+  if (ids.length) openCase(ids[0]); else addCase(newCase('Nova investigação'));
 }
 $('newCase').onclick = async () => {
   const r = await ask({ title: 'Nova investigação', fields: [{ id: 'nome', label: 'Nome da investigação', max: 40 }], ok: 'Criar' });
   if (r?.nome) { addCase(newCase(r.nome)); closeSide(); }
 };
 $('delCase').onclick = async () => {
-  if (!me.admin || !await ask({ title: 'Excluir investigação?', text: `"${nameOf(cur)}" será apagada deste navegador. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+  if (!me.admin || !await ask({ title: 'Excluir investigação?', text: `"${nameOf(cur)}" será apagada para toda a equipe. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+  const id = cur.id;
   clearTimeout(saveTimer); saveTimer = null;
-  localStorage.removeItem(CASE + cur.id); delete cases[cur.id];
-  ids = ids.filter((i) => i !== cur.id); store(INDEX, ids);
-  if (ids.length) openCase(ids[0]); else addCase(newCase('Nova investigação'));
+  try { await Equipe.excluir('investigacoes', id); } catch { return toast(SEM_BANCO); }
+  tirarCase(id);
 };
 $('clearBtn').onclick = async () => {
   if (me.admin && await ask({ title: 'Limpar quadro?', text: 'Todos os itens saem do quadro, menos o título. Dá para voltar atrás em "Desfazer".', ok: 'Limpar', danger: true }))
@@ -872,15 +884,25 @@ for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => ope
 /* ---------- contas e entrada ---------- */
 $('accountsBtn').onclick = async () => {
   if (!me.admin) return;
-  const r = await ask({ title: 'Contas', text: 'Preencha só a senha que quer trocar. Vale para este navegador.', ok: 'Salvar',
-    fields: [{ id: 'admin', label: 'Nova senha do admin', type: 'password', optional: true }, { id: 'membrodie', label: 'Nova senha do membrodie', type: 'password', optional: true }] });
+  const r = await ask({ title: 'Contas', text: 'Preencha só a conta que quer trocar. Vale para toda a equipe, e quem estiver usando a conta precisa entrar de novo.', ok: 'Salvar',
+    fields: ['admin', 'membrodie'].flatMap((u) => [{ id: u + 'Atual', label: `Senha atual do ${u}`, type: 'password', optional: true }, { id: u, label: `Nova senha do ${u}`, type: 'password', optional: true }]) });
   if (!r) return;
-  const set = Object.entries(r).filter(([, v]) => v);
+  const set = ['admin', 'membrodie'].filter((u) => r[u]).map((u) => [u, r[u]]);
   if (set.some(([, v]) => v.length < 8)) return toast('Use pelo menos 8 caracteres. Nenhuma senha foi alterada.');
-  for (const [u, v] of set) await Auth.setPassword(u, v);
-  if (set.length) toast('Senha alterada: ' + set.map(([u]) => u).join(' e ') + '.');
+  if (set.some(([u]) => !r[u + 'Atual'])) return toast('Preencha também a senha atual. Nenhuma senha foi alterada.');
+  const feitas = [];
+  for (const [u, v] of set) {
+    try { await Auth.setPassword(u, r[u + 'Atual'], v); feitas.push(u); }
+    catch (e) { return toast((e.message === 'senha' ? `A senha atual do ${u} está errada.` : `Não foi possível trocar a senha do ${u}. Tente de novo.`) + (feitas.length ? ` A de ${feitas[0]} foi alterada.` : '')); }
+  }
+  if (feitas.length) toast('Senha alterada: ' + feitas.join(' e ') + '.');
 };
-$('logoutBtn').onclick = async () => { flush(); await Relatorios.flush(); Auth.logout(); sessionStorage.removeItem('die.area'); location.reload(); };
+$('logoutBtn').onclick = async () => {
+  if (busy) document.activeElement.blur();
+  flush(); await Relatorios.flush();
+  if (Equipe.pendente()) toast('Enviando as últimas mudanças...');
+  if (!await Equipe.esperar() && !await ask({ title: 'Sair sem enviar?', text: 'As últimas mudanças ainda não chegaram ao banco. Se sair agora, elas se perdem.', ok: 'Sair assim mesmo', danger: true })) return;
+  Auth.logout(); sessionStorage.removeItem('die.area'); location.reload(); };
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault();
   const b = $('loginForm').querySelector('button');
@@ -888,48 +910,137 @@ $('loginForm').onsubmit = async (e) => {
   b.disabled = true;
   let ok = false;
   try { ok = await Auth.login($('user').value, $('pass').value.trim()); }
-  catch { $('loginError').textContent = 'Este navegador não conseguiu verificar a senha. Abra o site por https ou direto pelo arquivo.'; return; }
+  catch (e) { console.error(e); $('loginError').textContent = e.message === 'rede' ? 'Sem conexão. Confira sua internet e tente de novo.' : e.message === 'muitas' ? 'Muitas tentativas seguidas. Espere alguns minutos.' : 'O login não respondeu como esperado. Tente de novo em instantes.'; return; }
   finally { b.disabled = false; }
   if (ok) { $('pass').value = ''; $('loginError').textContent = ''; start(); }
   else { $('loginError').textContent = 'Usuário ou senha incorretos.'; $('pass').select(); }
 };
 
-function loadAll() {
-  cases = {};
-  const list = load(INDEX, []);
-  ids = (Array.isArray(list) ? list : []).filter((id) => { const c = clean(load(CASE + id, null)); if (c) cases[id] = c; return !!c; });
-  for (const id of ids.filter((id) => isOldExample(cases[id]))) { localStorage.removeItem(CASE + id); delete cases[id]; }
-  if (ids.some((id) => !cases[id])) { ids = ids.filter((id) => cases[id]); store(INDEX, ids); }
-  for (const id of ids) if (addFichas(cases[id])) store(CASE + id, cases[id]);
-  const k = load(ICONS, []);
-  icons = (Array.isArray(k) ? k : []).filter((i) => i && typeof i.nome === 'string' && /^data:image\//.test(i.img));
+/* ---------- dados da equipe ---------- */
+/* O que este navegador guardava antes de tudo ser compartilhado. Só leitura: fica como cópia de segurança. */
+function antigos() {
+  const list = load(INDEX, []), k = load(ICONS, []), agora = Date.now(), inv = [];
+  for (const id of Array.isArray(list) ? list : []) {
+    const c = clean(load(CASE + id, null));
+    if (!c || isOldExample(c)) continue;
+    addFichas(c); c.criado = agora - inv.length; inv.push(c);   // a mais nova vem primeiro
+  }
+  const ic = (Array.isArray(k) ? k : []).filter((i) => i && typeof i.nome === 'string' && /^data:image\//.test(i.img)).map((i, n) => ({ id: /^[\w-]{1,40}$/.test(i.id) ? i.id : uid(), criado: agora + n, nome: i.nome, img: i.img }));
+  return { inv, ic };
 }
 
-function start() {
+Equipe.colecoes.investigacoes = {
+  pegar: (id) => cases[id],
+  ocupado: (id) => busy && cur?.id === id,
+  escrever(c) {
+    const items = Equipe.emObjeto(c.items);
+    for (const i of Object.values(items)) if (i.img) i.img = Equipe.refDe(i.img);
+    return { criado: c.criado, items, links: Equipe.emObjeto(c.links) };
+  },
+  ler(id, a) {
+    const c = clean({ id, items: Equipe.emLista(a.items), links: Equipe.emLista(a.links) }, true);
+    c.criado = Number.isFinite(a.criado) ? a.criado : 0;
+    for (const i of c.items) if (i.img) i.img = Equipe.comImagem(i.img);
+    return c;
+  },
+  colocar(id, c, mudancas) {
+    if (!c) { const aberta = cur?.id === id, nome = nameOf(cases[id]); tirarCase(id); if (aberta && pronto) toast(`"${nome}" foi excluída pelo admin.`); return; }
+    if (cases[id]) {
+      Object.assign(cases[id], c);
+      if (cur?.id === id) {   // o Desfazer volta só o que foi feito aqui, não o que outra pessoa mudou
+        for (const h of history) for (const l of ['items', 'links']) for (const [k, v] of mudancas || []) {
+          const [lista, i] = k.split('/');
+          if (lista !== l) continue;
+          const n = h[l].findIndex((x) => x.id === i), novo = v && c[l].find((x) => x.id === i);
+          if (n >= 0) h[l].splice(n, 1, ...(novo ? [{ ...novo }] : [])); else if (novo) h[l].push({ ...novo });
+        }
+        if (from && !byId(from)) from = null;
+      }
+    } else { cases[id] = c; }
+    ids = Object.keys(cases).sort((a, b) => cases[b].criado - cases[a].criado);
+    if (pronto) mostrarCases(id);
+    Equipe.resolver(cases[id]).then((m) => { if (m && pronto) mostrarCases(id); });
+  },
+};
+let pendura = null;
+function mostrarCases(id) {
+  if (cur?.id === id) { if (busy) { clearTimeout(pendura); pendura = setTimeout(() => mostrarCases(id), 400); } else { if (sel?.item && !byId(sel.item)) sel = null; render(); } }
+  renderCases();
+}
+Equipe.colecoes.icones = {
+  pegar: (id) => icons.find((i) => i.id === id),
+  ocupado: () => false,
+  escrever: ({ criado, nome, img }) => ({ criado, nome, img: Equipe.refDe(img) }),
+  ler: (id, a) => (typeof a.nome === 'string' && Equipe.REF.test(a.img) ? { id, criado: +a.criado || 0, nome: a.nome.slice(0, 24), img: Equipe.comImagem(a.img) } : null),
+  colocar(id, i) {
+    icons = icons.filter((k) => k.id !== id);
+    if (i) { icons.push(i); Equipe.resolver(i).then((m) => { if (m && pronto) renderIcons(); }); }
+    icons.sort((a, b) => a.criado - b.criado);
+    if (pronto) renderIcons();
+  },
+};
+
+/* Aviso de "Salvo" no topo */
+function mostrarSituacao(motivo) {
+  if (motivo === 'sessao') { Auth.logout(); $('sinc').textContent = 'Entre de novo'; return ask({ title: 'Entre de novo', text: 'Sua sessão terminou ou a senha foi trocada.', ok: 'Entrar' }).then(() => location.reload()); }
+  const s = $('sinc');
+  s.textContent = !Equipe.ligado() ? 'Sem conexão' : Equipe.pendente() || saveTimer ? 'Salvando...' : 'Salvo';
+  s.classList.toggle('ruim', !Equipe.ligado());
+}
+
+/* Primeira vez: o admin escolhe de qual computador saem os dados da equipe */
+async function primeiroEnvio() {
+  const { inv, ic } = antigos(), rels = await Relatorios.antigos();
+  const docs = [...inv.map((c) => ['investigacoes', c]), ...ic.map((i) => ['icones', i]), ...rels.map((r) => ['relatorios', r])];
+  const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
+  $('envioTxt').textContent = `Este computador tem ${n(inv.length, 'investigação', 'investigações')}, ${n(rels.length, 'relatório', 'relatórios')} e ${n(ic.length, 'ícone enviado', 'ícones enviados')}. Ao enviar, isso vira a base de toda a equipe. Só dá para fazer uma vez, então confirme que este é o computador certo.`;
+  $('envioLista').replaceChildren(...inv.map((c) => el('li', '', 'Investigação: ' + nameOf(c))), ...rels.map((r) => el('li', '', 'Relatório: ' + (r.titulo || 'Sem título'))));
+  $('envioOk').hidden = !docs.length;
+  if (!docs.length) $('envioTxt').textContent = 'Este navegador não tem nenhuma investigação nem relatório guardado. Saia e entre como admin no computador e no navegador em que você criou as investigações.';
+  $('carregando').hidden = true; $('envio').hidden = false;
+  await new Promise((ok) => {
+    $('envioOk').onclick = async () => {
+      const b = $('envioOk'); b.disabled = $('envioNao').disabled = true; $('envioErro').textContent = '';
+      try { await Equipe.enviarBase(docs, (i, t) => { b.textContent = `Enviando ${i} de ${t}...`; }); ok(); }
+      catch (e) { console.error(e); $('envioErro').textContent = (e.message === 'negado' ? 'O banco recusou o envio. Confira se as regras novas foram publicadas no Firebase.' : 'O envio parou no meio. Confira sua internet e tente de novo.') + ' Seus dados continuam neste computador.'; }
+      b.disabled = $('envioNao').disabled = false; b.textContent = 'Enviar para a equipe';
+    };
+    $('envioNao').onclick = () => { Auth.logout(); location.reload(); };
+  });
+  $('envio').hidden = true;
+}
+
+let pronto = false;
+async function start() {
   const id = Compartilhar.idDoLink();
   if (id) return Compartilhar.telaCodigo(id);   // link de relatório: não passa pelo login
   me = Auth.current();
-  $('login').hidden = !!me; $('app').hidden = !me;
+  $('login').hidden = !!me; $('app').hidden = true;
   if (!me) return $('user').focus();
+  $('carregando').hidden = false; $('carregandoTxt').textContent = 'Carregando os dados da equipe...'; $('carregandoSair').hidden = true;
+  try {
+    if (!await Equipe.entrar(mostrarSituacao)) {
+      if (!me.admin) { $('carregandoTxt').textContent = 'O admin ainda não enviou os dados da equipe. Tente de novo mais tarde.'; $('carregandoSair').hidden = false; return; }
+      await primeiroEnvio(); $('carregando').hidden = false;
+    }
+    await Equipe.ligar();
+  } catch (e) {
+    console.error(e);
+    if (e.message === 'sessao') { Auth.logout(); return location.reload(); }
+    $('carregandoTxt').textContent = e.message === 'negado' ? 'O banco recusou o acesso. O admin precisa conferir as regras no Firebase.' : 'Não foi possível carregar os dados. Confira sua internet e atualize a página.';
+    $('carregandoSair').hidden = false; return;
+  }
+  $('carregando').hidden = true; $('app').hidden = false;
   $('whoName').textContent = me.user;
   for (const n of document.querySelectorAll('.admin-only')) n.hidden = !me.admin;
-  loadAll();
+  pronto = true;
   $('tools').replaceChildren(...TOOLS.map(tile));
   renderIcons(); fit();
   const last = sessionStorage.getItem('die.aberta');
   if (ids.length) openCase(ids.includes(last) ? last : ids[0]);
   else addCase(newCase('Nova investigação'));
-  openArea(sessionStorage.getItem('die.area'));
+  openArea(sessionStorage.getItem('die.area')); mostrarSituacao();
 }
-
-/* Outra aba do mesmo navegador alterou os dados */
-addEventListener('storage', (e) => {
-  if (!me || busy || !e.key?.startsWith('die.inv')) return;
-  const open = cur?.id;
-  loadAll();
-  if (!ids.length) return;
-  cur = cases[open] || cases[ids[0]]; history = []; from = null;
-  render(); renderCases();
-});
+$('carregandoSair').onclick = () => { Auth.logout(); location.reload(); };
 
 start();

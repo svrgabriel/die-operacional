@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOPE - DIE</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="css/style.css?v=16">
+<link rel="stylesheet" href="css/style.css?v=17">
 </head>
 <body>
 
@@ -23,6 +23,23 @@
     <button class="btn red" type="submit">Entrar</button>
   </form>
   <p class="login-foot">Corporação de MTA (roleplay)</p>
+</main>
+
+<!-- ENTRADA: carregamento e primeiro envio dos dados -->
+<main id="carregando" class="login" hidden>
+  <img src="img/logo.png" alt="" class="login-logo">
+  <p id="carregandoTxt" role="status"></p>
+  <button id="carregandoSair" class="btn curto" type="button" hidden>Sair</button>
+</main>
+<main id="envio" class="login" hidden>
+  <div class="login-box envio">
+    <h1>Enviar os dados para a equipe</h1>
+    <p id="envioTxt"></p>
+    <ul id="envioLista"></ul>
+    <p id="envioErro" class="error" role="alert"></p>
+    <button id="envioOk" class="btn red" type="button">Enviar para a equipe</button>
+    <button id="envioNao" class="btn" type="button">Não é este computador, sair</button>
+  </div>
 </main>
 
 <!-- LINK DE RELATÓRIO: pede só o código -->
@@ -60,6 +77,7 @@
       <button id="verImprimir" class="btn" type="button">Imprimir</button>
     </div>
     <div class="who">
+      <span id="sinc" role="status"></span>
       <span id="whoName"></span>
       <button id="accountsBtn" class="btn admin-only" type="button">Contas</button>
       <button id="logoutBtn" class="btn" type="button">Sair</button>
@@ -219,12 +237,13 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=16"></script>
-<script src="js/art.js?v=16"></script>
-<script src="js/config.js?v=16"></script>
-<script src="js/compartilhar.js?v=16"></script>
-<script src="js/relatorio-pdf.js?v=16"></script>
-<script src="js/relatorios.js?v=16"></script>
-<script src="js/board.js?v=16"></script>
+<script src="js/auth.js?v=17"></script>
+<script src="js/art.js?v=17"></script>
+<script src="js/config.js?v=17"></script>
+<script src="js/compartilhar.js?v=17"></script>
+<script src="js/equipe.js?v=17"></script>
+<script src="js/relatorio-pdf.js?v=17"></script>
+<script src="js/relatorios.js?v=17"></script>
+<script src="js/board.js?v=17"></script>
 </body>
 </html>
