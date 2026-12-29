@@ -1,68 +1,91 @@
 const $ = (id) => document.getElementById(id);
 const stage = $('stage'), mapImg = $('map');
 
-const maps = [];
-const icons = [
+/* Os mapas ficam no banco: quem guarda e sincroniza é js/mapas.js, na página de fora */
+const M = parent.Mapas;
+const PRONTOS = [
   ['lombada', 'Lombada'], ['caveirao-bope', 'Caveirão do BOPE'], ['helicoptero', 'Helicóptero'],
   ['moto-rocam', 'Moto ROCAM'], ['vw-jetta', 'VW Jetta'], ['soldado-bope', 'Soldado do BOPE'],
-].map(([f, name]) => ({ src: `assets/icons/${f}.png`, name }));
+].map(([f, name]) => ({ fig: { icone: f }, name }));
+const mostra = (img) => (img.startsWith('ref:') ? M.VAZIA() : img);   // imagem que ainda não chegou
+const srcDe = (m) => (m.icone ? `assets/icons/${m.icone}.png` : mostra(m.img));
 
 let currentMap = null;
 let selected = null;
-let nextId = 1;
-const markersByMap = new Map();
-const markers = () => markersByMap.get(currentMap) || [];
+let mexendo = false;
+const markers = () => currentMap?.items || [];
+const pode = () => !!currentMap && M.podeEditar();
+const mudou = () => { if (pode()) M.salvar(currentMap.id); };
 
 function renderMaps() {
-  $('maps').replaceChildren(...maps.map((m) => {
+  $('maps').replaceChildren(...M.proprios().map((m) => {
     const b = document.createElement('button');
-    b.title = m.name;
+    b.title = m.nome;
     b.className = m === currentMap ? 'active' : '';
     const img = document.createElement('img');
-    img.src = m.src;
-    img.alt = m.name;
+    img.src = mostra(m.img);
+    img.alt = m.nome;
     b.append(img);
-    b.onclick = () => selectMap(m);
+    b.onclick = () => M.escolher(m.id);
     return b;
   }));
 }
 
-function selectMap(m) {
-  currentMap = m;
-  if (!markersByMap.has(m)) markersByMap.set(m, []);
-  selected = null;
-  mapImg.src = m.src;
-  $('board').hidden = false;
-  caption.value = m.text || '';
-  $('empty').hidden = true;
-  $('download').disabled = false;
+function abrirMapa() {
+  const antes = currentMap;
+  currentMap = M.atual();
+  if (antes !== currentMap) selected = null;
+  document.body.classList.toggle('so-ver', !M.podeEditar());
+  document.body.classList.toggle('fora', M.ehFora());
+  mostrarMapa();
+}
+function mostrarMapa() {
+  $('board').hidden = $('mapaAtual').hidden = $('download').disabled = !currentMap;
+  $('empty').hidden = !!currentMap;
+  $('download').disabled = !currentMap;
+  $('excluir').hidden = !M.podeExcluir(); $('compartilhar').hidden = !M.podeMover();
+  if (currentMap) {
+    const src = mostra(currentMap.img);
+    if (mapImg.getAttribute('src') !== src) mapImg.src = src;
+    if (document.activeElement !== caption) caption.value = currentMap.texto;
+    if (document.activeElement !== $('nome')) $('nome').value = currentMap.nome;
+    caption.readOnly = !pode(); caption.hidden = !pode() && !currentMap.texto;
+    fitCaption();
+  }
+  if (selected) selected = markers().find((m) => m.id === selected.id) || null;
   renderMaps();
   renderMarkers();
 }
 
 function renderIcons() {
-  $('icons').replaceChildren(...icons.map(({ src, name }) => {
+  const meus = M.meusIcones().map((i) => ({ fig: { img: i.img }, name: i.nome, id: i.id }));
+  $('icons').replaceChildren(...[...PRONTOS, ...meus].map(({ fig, name, id }) => {
     const b = document.createElement('button');
     b.title = name;
     const img = document.createElement('img');
-    img.src = src;
+    img.src = srcDe(fig);
     img.alt = name;
     const label = document.createElement('span');
     label.textContent = name;
     b.append(img, label);
-    b.addEventListener('pointerdown', (e) => startPaletteDrag(e, src));
-    return b;
+    b.addEventListener('pointerdown', (e) => startPaletteDrag(e, fig));
+    if (!id) return b;
+    const cx = document.createElement('div'), x = document.createElement('button');
+    cx.className = 'cx'; x.className = 'tirar'; x.textContent = '×'; x.setAttribute('aria-label', 'Tirar ' + name + ' da lista');
+    x.onclick = () => M.tirarIcone(id);
+    cx.append(b, x);
+    return cx;
   }));
 }
 
-function startPaletteDrag(e, src) {
+function startPaletteDrag(e, fig) {
   e.preventDefault();
   const x0 = e.clientX, y0 = e.clientY;
   let ghost = null;
   const move = (ev) => {
     if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 5) {
       ghost = document.createElement('img');
-      ghost.src = src;
+      ghost.src = srcDe(fig);
       ghost.className = 'ghost';
       document.body.append(ghost);
     }
@@ -71,23 +94,24 @@ function startPaletteDrag(e, src) {
   const up = (ev) => {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
-    if (!ghost) return addMarker(src, 0.5, 0.5);
+    if (!ghost) return addMarker(fig, 0.5, 0.5);
     ghost.remove();
     if (!currentMap) return;
     const r = stage.getBoundingClientRect();
     const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
-    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) addMarker(src, x, y);
+    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) addMarker(fig, x, y);
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
 }
 
-function addMarker(src, x, y, size = 8, rot = 0) {
-  if (!currentMap) return alert('Envie um mapa primeiro.');
-  const m = { id: nextId++, src, x, y, size, rot };
+function addMarker(fig, x, y, size = 8, rot = 0) {
+  if (!currentMap) return M.avisar('Envie um mapa primeiro.');
+  if (!pode()) return;
+  const m = { id: M.novoId(), ...fig, x, y, size, rot };
   markers().push(m);
   selected = m;
-  renderMarkers();
+  renderMarkers(); mudou();
 }
 
 function applyStyle(el, m) {
@@ -98,17 +122,21 @@ function applyStyle(el, m) {
   el.classList.toggle('selected', m === selected);
 }
 
+const elementos = new Map();
 function renderMarkers() {
+  elementos.clear();
   stage.querySelectorAll('.marker').forEach((n) => n.remove());
   for (const m of markers()) {
     const el = document.createElement('img');
-    el.src = m.src;
+    el.src = srcDe(m);
     el.className = 'marker';
     el.draggable = false;
     applyStyle(el, m);
     el.addEventListener('pointerdown', (e) => {
+      if (!pode()) return;
       e.preventDefault();
       e.stopPropagation();
+      mexendo = true;
       selected = m;
       stage.querySelectorAll('.marker').forEach((n) => n.classList.toggle('selected', n === el));
       updatePanel();
@@ -120,11 +148,10 @@ function renderMarkers() {
         m.y = Math.min(1, Math.max(0, (ev.clientY - dy - r.top) / r.height));
         applyStyle(el, m);
       };
-      const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
-      el.addEventListener('pointermove', move);
-      el.addEventListener('pointerup', up);
+      const up = () => { mexendo = false; for (const [n, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) el.removeEventListener(n, f); mudou(); };
+      for (const [n, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) el.addEventListener(n, f);
     });
-    m.el = el;
+    elementos.set(m.id, el);
     stage.append(el);
   }
   updatePanel();
@@ -140,36 +167,30 @@ function removeSelected() {
   const list = markers();
   list.splice(list.indexOf(selected), 1);
   selected = null;
-  renderMarkers();
+  renderMarkers(); mudou();
 }
 
-$('size').oninput = (e) => { selected.size = +e.target.value; applyStyle(selected.el, selected); };
-$('rot').oninput = (e) => { selected.rot = +e.target.value; applyStyle(selected.el, selected); };
+$('size').oninput = (e) => { selected.size = +e.target.value; applyStyle(elementos.get(selected.id), selected); mudou(); };
+$('rot').oninput = (e) => { selected.rot = +e.target.value; applyStyle(elementos.get(selected.id), selected); mudou(); };
 $('del').onclick = removeSelected;
 $('dup').onclick = () => {
   const s = selected;
-  addMarker(s.src, Math.min(1, s.x + 0.03), Math.min(1, s.y + 0.03), s.size, s.rot);
+  addMarker(s.icone ? { icone: s.icone } : { img: s.img }, Math.min(1, s.x + 0.03), Math.min(1, s.y + 0.03), s.size, s.rot);
 };
-$('clear').onclick = () => { markers().length = 0; selected = null; renderMarkers(); };
+$('clear').onclick = () => { if (!pode()) return; markers().length = 0; selected = null; renderMarkers(); mudou(); };
+$('nome').oninput = () => { currentMap.nome = $('nome').value.trim() || 'Mapa'; mudou(); };
+$('excluir').onclick = () => M.excluir();
+$('compartilhar').onclick = () => M.mover();
 stage.addEventListener('pointerdown', () => { selected = null; renderMarkers(); });
 window.addEventListener('keydown', (e) => {
   if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !/INPUT|TEXTAREA/.test(e.target.tagName)) removeSelected();
 });
 
 function readFiles(input, cb) {
-  input.onchange = () => {
-    for (const f of input.files) {
-      const fr = new FileReader();
-      fr.onload = () => cb(fr.result, f.name);
-      fr.readAsDataURL(f);
-    }
-    input.value = '';
-  };
+  input.onchange = async () => { const fs = [...input.files]; input.value = ''; for (const f of fs) await cb(f); };
 }
-readFiles($('mapUpload'), (src, name) => {
-  if (!/^data:image\/(png|jpeg)/.test(src)) return alert('Envie o mapa em png, jpg ou jpeg.');
-  const m = { src, name }; maps.push(m); selectMap(m); });
-readFiles($('iconUpload'), (src, name) => { icons.push({ src, name: name.replace(/\.[^.]+$/, '') }); renderIcons(); });
+readFiles($('mapUpload'), M.novo);
+readFiles($('iconUpload'), M.novoIcone);
 
 const caption = $('caption');
 const FONT_K = 0.024;
@@ -178,7 +199,7 @@ const fitCaption = () => {
   caption.style.height = 'auto';
   caption.style.height = caption.scrollHeight + 'px';
 };
-caption.addEventListener('input', () => { if (currentMap) currentMap.text = caption.value; fitCaption(); });
+caption.addEventListener('input', () => { if (pode()) { currentMap.texto = caption.value; mudou(); } fitCaption(); });
 new ResizeObserver(fitCaption).observe(stage);
 
 function wrapText(ctx, text, maxW) {
@@ -203,11 +224,11 @@ const loadImage = (src) => new Promise((res, rej) => {
 
 /* Desenha o mapa com os ícones e a faixa de texto */
 async function compose(map) {
-  const base = await loadImage(map.src);
+  const base = await loadImage(mostra(map.img));
   const W = base.naturalWidth || 1600, H = base.naturalHeight || 1000;
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const text = (map.text || '').trim();
+  const text = (map.texto || '').trim();
   const fs = W * FONT_K, font = `600 ${fs}px Arial, Helvetica, sans-serif`;
   ctx.font = font;
   const lines = text ? wrapText(ctx, text, W - 1.6 * fs) : [];
@@ -216,8 +237,8 @@ async function compose(map) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, W, H);
   ctx.drawImage(base, 0, 0, W, H);
-  for (const m of markersByMap.get(map) || []) {
-    const img = await loadImage(m.src);
+  for (const m of map.items) {
+    const img = await loadImage(srcDe(m));
     const w = (m.size / 100) * W;
     const h = w * (img.naturalHeight / img.naturalWidth || 1);
     ctx.save();
@@ -243,19 +264,20 @@ $('download').onclick = async () => {
   let blob;
   try { blob = await toBlob(await compose(map), 'image/' + fmt); } catch (e) {
     if (e.name !== 'SecurityError') throw e;   // aberto direto do arquivo, o navegador bloqueia o download
-    return alert('Para baixar a imagem, abra o site pelo endereço online. Direto do arquivo, o navegador não permite.');
+    return M.avisar('Para baixar a imagem, abra o site pelo endereço online. Direto do arquivo, o navegador não permite.');
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `mapa-${map.name.replace(/\.[^.]+$/, '')}.${fmt === 'jpeg' ? 'jpg' : fmt}`;
+  a.download = `mapa-${map.nome.replace(/[\\/:*?"<>|]+/g, '-')}.${fmt === 'jpeg' ? 'jpg' : fmt}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
-/* Usado pela aba Relatórios para pegar os mapas já marcados */
+/* Usado pela página de fora */
 window.MapasDIE = {
-  lista: () => maps.map((m, n) => ({ n, nome: m.name, texto: m.text || '', src: m.src })),
-  imagem: async (n) => toBlob(await compose(maps[n]), 'image/png'),
+  abrir: abrirMapa, atualizar: () => { currentMap = M.atual(); mostrarMapa(); }, listar: renderMaps, icones: renderIcons,
+  ocupado: () => mexendo || [caption, $('nome'), $('size'), $('rot')].includes(document.activeElement) && document.hasFocus(),
+  imagem: async (m) => toBlob(await compose(m), 'image/png'),
 };
 
 renderIcons();

@@ -12,17 +12,7 @@ const Relatorios = (() => {
   let lista = [], rel = null, ativo = null, removidos = [], timer = null, pronto = false, leitura = false;
 
   /* ---------- armazenamento ---------- */
-  const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-  /* Relatórios que este navegador guardava antes de tudo ser compartilhado. Só leitura, para o primeiro envio. */
-  async function antigos() {
-    try {
-      const a = indexedDB.open('die', 1);
-      a.onupgradeneeded = () => a.result.createObjectStore('relatorios', { keyPath: 'id' });
-      const db = await req(a), todos = await req(db.transaction('relatorios').objectStore('relatorios').getAll());
-      db.close();
-      return todos.map((x) => { const r = limpar(x); return r && Object.assign(r, { id: /^[\w-]{1,40}$/.test(x.id) ? x.id : r.id, criado: +x.criado || Date.now(), mudou: +x.mudou || Date.now() }, partilhaValida(x.partilha) && { partilha: x.partilha }); }).filter(Boolean);
-    } catch (e) { console.error(e); throw new Error('Os relatórios deste navegador não puderam ser lidos.'); }
-  }
+  const proprios = () => lista.filter((r) => Equipe.espaco(r.id) === 'proprio');
   const partilhaValida = (p) => p && /^[a-f0-9]{24}$/.test(p.id) && typeof p.codigo === 'string' && Array.isArray(p.segredos);
   const gravar = (r) => Equipe.salvar('relatorios', r.id);
 
@@ -31,7 +21,7 @@ const Relatorios = (() => {
     // escrevendo na folha ou com uma janela aberta: espera para não tirar o cursor do lugar
     ocupado: (id) => rel?.id === id && (!!document.activeElement?.closest('#folha .edita') || $('recorte').open || $('partilha').open || $('picker').open),
     escrever(r) {
-      const { id, blocos, ...campos } = r, ordem = Equipe.emObjeto(blocos);
+      const { id, blocos, partilha, ...campos } = r, ordem = Equipe.emObjeto(blocos);
       for (const b of Object.values(ordem)) if (b.img) b.img = Equipe.refDe(b.img);
       return { ...campos, blocos: ordem };
     },
@@ -39,23 +29,27 @@ const Relatorios = (() => {
       const r = limpar({ ...a, blocos: Equipe.emLista(a.blocos) }, true);
       if (!r) return null;
       r.id = id; r.criado = +a.criado || 0; r.mudou = +a.mudou || 0;
-      if (partilhaValida(a.partilha)) r.partilha = a.partilha;
+      if (partilhaValida(Equipe.link(id))) r.partilha = Equipe.link(id);
       for (const b of r.blocos) if (b.img) b.img = Equipe.comImagem(b.img);
       return r;
     },
+    ligar(id, p) { const r = lista.find((x) => x.id === id); if (r) { if (partilhaValida(p)) r.partilha = p; else delete r.partilha; } },   // link público criado em outro computador
     colocar(id, r) {
       const n = lista.findIndex((x) => x.id === id), aberto = rel?.id === id;
       if (!r) {
         if (n < 0) return;
         lista.splice(n, 1);
-        if (aberto) { clearTimeout(timer); timer = null; rel = null; abrirRel(lista[0] || null); if (pronto && area === 'relatorios') toast('Este relatório foi excluído pelo admin.'); } else if (pronto) renderLista();
+        if (!aberto) { if (pronto) renderLista(); return; }
+        clearTimeout(timer); timer = null; rel = null;
+        if (fora?.id === id) { openArea('compartilhado'); toast('Este relatório não está mais disponível para você.'); } else abrirRel(proprios()[0] || null);
         return;
       }
       if (n < 0) lista.push(r);
       else { if (!r.partilha) delete lista[n].partilha; Object.assign(lista[n], r); }
+      if (Equipe.espaco(id) !== 'proprio') Conteudo.mudou();
       if (!pronto) return;
       renderLista();
-      if (aberto) { removidos = []; renderFolha(); completar(rel); } else if (!rel && !leitura) abrirRel(r);
+      if (aberto) { removidos = []; renderFolha(); completar(rel); } else if (!rel && !fora && area === 'relatorios' && Equipe.espaco(id) === 'proprio') abrirRel(r);
     },
   };
   /* As imagens de um relatório só são baixadas quando ele é aberto */
@@ -241,7 +235,7 @@ const Relatorios = (() => {
 
   function renderLista() {
     lista.sort((a, b) => b.criado - a.criado);
-    $('relLista').replaceChildren(...lista.map((r) => {
+    $('relLista').replaceChildren(...proprios().map((r) => {
       const b = el('button', 'rel' + (r === rel ? ' on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', r === rel);
       b.append(el('span', 'tipo', TIPOS[r.tipo].nome), el('strong', '', r.titulo || 'Sem título'), el('span', 'data', r.data));
       b.onclick = () => { abrirRel(r); closeSide(); };
@@ -252,17 +246,18 @@ const Relatorios = (() => {
   async function abrirRel(r) {
     await flush();
     rel = r; ativo = null; removidos = [];
-    if (r) sessionStorage.setItem('die.relatorio', r.id);
+    leitura = !!r && !Equipe.podeEditar(r.id);
+    if (r && !fora) sessionStorage.setItem('die.relatorio', r.id);
     renderLista(); renderFolha(); $('relStage').scrollTop = 0;
     if (r) completar(r);
   }
 
   /* ---------- ações ---------- */
   async function novo(tipo) {
-    const d = new Date(), p = (n) => String(n).padStart(2, '0');
-    const r = { id: uid(), tipo, titulo: '', criado: +d, mudou: +d, data: `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`, local: '', responsavel: '', equipe: '',
-      blocos: TIPOS[tipo].secoes.map((s) => ({ id: uid(), tipo: 'secao', titulo: s, texto: '' })) };
-    lista.push(r); gravar(r); await abrirRel(r); closeSide();
+    const r = modelo(tipo, '');
+    lista.push(r); gravar(r);
+    if (fora) openArea('relatorios');
+    await abrirRel(r); closeSide();
     $('folha').querySelector('.f-titulo').focus();
   }
 
@@ -289,9 +284,6 @@ const Relatorios = (() => {
   }
 
   /* ---------- escolher imagens do quadro e dos mapas ---------- */
-  function mapasAbertos() {
-    try { return $('mapas').contentWindow?.MapasDIE || null; } catch { return null; }   // direto do arquivo, o navegador isola as páginas
-  }
   function legendaDe(i) {
     if (i.ficha) return CAMPOS.filter(([k]) => i.ficha[k]).map(([k, n]) => `${n}: ${i.ficha[k]}`).join('\n');
     return i.semDescricao ? '' : i.text || '';
@@ -318,9 +310,10 @@ const Relatorios = (() => {
         ...c.items.filter((i) => i.img && isFoto(i)).map((i) => opcao(picture(i.img), i.ficha?.nome || i.text || 'Foto', () => imagem(i.img, legendaDe(i), 'p'))),
       ]);
     });
-    const api = mapasAbertos(), mapas = api ? api.lista() : [];
-    grupos.push(grupo('Marcador de mapas', mapas.map((m) => opcao(picture(m.src), m.nome, async () => imagem(await shrink(await api.imagem(m.n), 1600, 'image/jpeg'), m.texto || '', 'g'))),
-      location.protocol === 'file:' ? 'Para usar os mapas aqui, abra o site pelo endereço online.' : 'Nenhum mapa aberto. Envie e marque um mapa na aba Mapas e volte aqui: ele aparece nesta lista.'));
+    grupos.push(grupo('Mapas', Mapas.todos().map((m) => opcao(picture(m.img), m.nome, async () => {
+      await Equipe.resolver(m);
+      return imagem(await shrink(await (await Mapas.carregar()).imagem(m), 1600, 'image/jpeg'), m.texto || '', 'g');
+    })), 'Nenhum mapa salvo. Envie e marque um mapa na aba Mapas e volte aqui.'));
     corpo.replaceChildren(...grupos); conta();
     $('pickOk').onclick = async () => {
       $('pickOk').disabled = true; $('pickOk').textContent = 'Adicionando...';
@@ -341,8 +334,8 @@ const Relatorios = (() => {
   async function copiar(texto, aviso) {
     try { await navigator.clipboard.writeText(texto); toast(aviso); } catch { toast('O navegador não deixou copiar. Selecione o texto e copie com Ctrl+C.'); }
   }
-  /* Os segredos do link precisam estar no banco antes de valer: outro membro pode ser quem vai desligar */
-  async function guardarPartilha(r) { gravar(r); if (!await Equipe.esperar(20000)) throw new Error('rede'); }
+  /* Os segredos do link ficam na conta de quem criou, e precisam estar no banco antes de valer */
+  const guardarPartilha = (r) => Equipe.guardarLink(r.id, r.partilha);
   async function compartilhar() {
     await Equipe.resolver(rel);
     const d = $('partilha'), r = rel, anotar = (p) => { if (p) r.partilha = p; else delete r.partilha; return guardarPartilha(r); };
@@ -407,11 +400,13 @@ const Relatorios = (() => {
       try { r = limpar(JSON.parse(await f.text())); } catch { /* tratado abaixo */ }
       if (!r) return toast('Esse arquivo não é um relatório exportado por este site.');
       r.criado = Date.now();
-      lista.push(r); gravar(r); await abrirRel(r); toast('Relatório importado.');
+      lista.push(r); gravar(r);
+      if (fora) openArea('relatorios');
+      await abrirRel(r); toast('Relatório importado.');
     });
   }
   async function excluir() {
-    if (!me.admin || !await ask({ title: 'Excluir relatório?', text: `"${rel.titulo || 'Sem título'}" será apagado para toda a equipe${rel.partilha ? ' e o link compartilhado vai parar de funcionar' : ''}. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+    if (!podeExcluir() || !await ask({ title: 'Excluir relatório?', text: `"${rel.titulo || 'Sem título'}" será apagado${fora ? ' para todos que participam dele' : ''}${rel.partilha ? ' e o link compartilhado vai parar de funcionar' : ''}. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
     if (rel.partilha) {
       const r = rel;
       try { await Compartilhar.desligar(r, (p) => { r.partilha = p; return guardarPartilha(r); }); }
@@ -419,12 +414,13 @@ const Relatorios = (() => {
     }
     clearTimeout(timer); timer = null;
     const id = rel.id;
-    try { await Equipe.excluir('relatorios', id); } catch { return toast(SEM_BANCO); }
+    try { if (Equipe.link(id)) await Equipe.guardarLink(id, null); await Equipe.excluir('relatorios', id); } catch { return toast(SEM_BANCO); }
     lista = lista.filter((r) => r.id !== id); rel = null;
-    abrirRel(lista[0] || null);
+    if (fora) return openArea('compartilhado');
+    abrirRel(proprios()[0] || null);
   }
   async function baixarPDF() {
-    const b = $(leitura ? 'verPdf' : 'relPdf'), r = rel, nome = b.textContent;
+    const b = $(document.body.classList.contains('leitura') ? 'verPdf' : 'relPdf'), r = rel, nome = b.textContent;
     if (b.disabled) return;
     await flush();
     b.disabled = true; b.textContent = 'Gerando o PDF...';
@@ -446,7 +442,7 @@ const Relatorios = (() => {
   }
 
   function colar(e) {
-    if (!me || area !== 'relatorios' || !rel || $('dlg').open || $('picker').open || $('recorte').open || $('partilha').open) return;
+    if (!me || area !== 'relatorios' || !rel || leitura || $('dlg').open || $('picker').open || $('recorte').open || $('partilha').open) return;
     const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
     if (f) { e.preventDefault(); doArquivo(f); }
   }
@@ -456,9 +452,15 @@ const Relatorios = (() => {
     $('relStage').addEventListener('wheel', (e) => { if (e.ctrlKey && rel) { e.preventDefault(); darZoom(zoomFolha * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
   }
 
-  /* Chamado sempre que a aba é aberta; só monta uma vez */
-  async function abrir() {
-    if (pronto) return;
+  /* Chamado sempre que a aba é aberta. id: um relatório compartilhado ou de um membro */
+  function abrir(id) {
+    if (!pronto) montar();
+    if (id) return abrirRel(lista.find((r) => r.id === id) || null);
+    const p = proprios(), ultimo = sessionStorage.getItem('die.relatorio');
+    if (rel && p.includes(rel)) return renderLista();
+    return abrirRel(p.find((r) => r.id === ultimo) || p.sort((a, b) => b.criado - a.criado)[0] || null);
+  }
+  function montar() {
     pronto = true;
     for (const alvo of [$('relNovos'), $('semRelNovos')]) alvo.replaceChildren(...Object.entries(TIPOS).map(([k, t]) => { const b = el('button', 'btn red', '+ ' + t.nome); b.type = 'button'; b.onclick = () => novo(k); return b; }));
     $('relTexto').onclick = () => { inserir([{ id: uid(), tipo: 'secao', titulo: '', texto: '' }]); $('folha').querySelector(`[data-id="${ativo}"] .b-titulo`).focus(); };
@@ -471,9 +473,11 @@ const Relatorios = (() => {
     $('pickNo').onclick = () => $('picker').close();
     document.addEventListener('paste', colar);
     addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
-    const ultimo = sessionStorage.getItem('die.relatorio');
-    abrirRel(lista.find((r) => r.id === ultimo) || lista.sort((a, b) => b.criado - a.criado)[0] || null);
   }
 
-  return { abrir, flush, mostrarCopia, antigos };
+  /* Relatório novo já no conteúdo compartilhado, e relatório de um membro aberto pelo admin */
+  const modelo = (tipo, titulo) => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return { id: uid(), tipo, titulo, criado: +d, mudou: +d, data: `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`, local: '', responsavel: '', equipe: '',
+    blocos: TIPOS[tipo].secoes.map((s) => ({ id: uid(), tipo: 'secao', titulo: s, texto: '' })) }; };
+  const receber = (r) => { lista = lista.filter((x) => x.id !== r.id); lista.push(r); };
+  return { abrir, flush, mostrarCopia, modelo, receber, TIPOS, aberto: () => rel };
 })();

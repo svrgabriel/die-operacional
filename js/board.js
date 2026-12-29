@@ -2,11 +2,10 @@ const $ = (id) => document.getElementById(id);
 const W = 1600, H = 1000;
 const MIN = .2, MAX = 5;   // limites de tamanho dos itens
 const CORES = { preto: '#2b2b2d', vermelho: '#b3202a', azul: '#1b84b8', branco: '#ffffff' };
-const INDEX = 'die.investigacoes', CASE = 'die.investigacao.', ICONS = 'die.icones';   // dados de antes do compartilhamento, só para o primeiro envio
+
 
 const CAMPOS = [['nome', 'Nome'], ['rg', 'RG'], ['celular', 'Celular'], ['veiculos', 'Veículo(s)'], ['placas', 'Placas'], ['afiliacao', 'Afiliação'], ['descricao', 'Descrição']];
 const novaFicha = (nome = '') => ({ ...Object.fromEntries(CAMPOS.map(([k]) => [k, ''])), nome });
-const EXEMPLOS = [992991239];
 
 let me = null;
 let ids = [];            // ordem das investigações
@@ -60,11 +59,8 @@ function ask({ title, text, fields = [], ok = 'Confirmar', danger }) {
 }
 
 /* ---------- armazenamento ---------- */
-function load(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
-}
 let saveTimer;
-function save() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 250); }
+function save() { if (!cur || !Equipe.podeEditar(cur.id)) return; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 250); }
 function flush() {
   if (!saveTimer) return;
   clearTimeout(saveTimer); saveTimer = null;
@@ -72,7 +68,7 @@ function flush() {
 }
 addEventListener('pagehide', flush);
 addEventListener('beforeunload', (e) => {   // fechar com mudança a caminho: o navegador pergunta antes
-  flush(); Relatorios.flush();
+  flush(); Relatorios.flush(); Mapas.flush();
   if (Equipe.pendente()) { Equipe.enviar(); e.preventDefault(); }
 });
 
@@ -127,13 +123,6 @@ const make = (type, x, y, extra) => ({ id: uid(), type, x, y, s: 1, rot: 0, colo
 const nameOf = (c) => c.items.find((i) => i.type === 'title')?.text.trim().replace(/\s+/g, ' ') || 'Sem título';
 
 const newCase = (name) => ({ id: uid(), links: [], items: [make('title', W / 2, 92, { text: name })] });
-
-/* As primeiras versões criavam um quadro de exemplo. Se ele nunca foi mexido, sai sozinho. */
-function isOldExample(c) {
-  let h = 0;
-  for (const ch of JSON.stringify(c.items.map((i) => [i.type, i.x, i.y, i.s, i.rot, i.text, !!i.img]))) h = (h * 31 + ch.charCodeAt(0)) | 0;
-  return EXEMPLOS.includes(h);
-}
 
 /* Fotos de suspeito feitas antes da ficha existir ganham os campos; a legenda vira o Nome.
    O topo da foto e os alfinetes presos nela ficam onde estavam. */
@@ -344,7 +333,7 @@ async function boardImage(c) {
 }
 
 function renderCases() {
-  $('cases').replaceChildren(...ids.map((id) => {
+  $('cases').replaceChildren(...proprias().map((id) => {
     const c = cases[id];
     const b = el('button', 'case' + (c === cur ? ' on' : '')); b.type = 'button'; b.title = nameOf(c);
     b.setAttribute('aria-pressed', c === cur);
@@ -354,10 +343,11 @@ function renderCases() {
   }));
 }
 
+const proprias = () => ids.filter((id) => Equipe.espaco(id) === 'proprio');
 function openCase(id) {
   flush();
   cur = cases[id]; sel = null; from = null; history = [];
-  sessionStorage.setItem('die.aberta', id);
+  if (!fora) sessionStorage.setItem('die.aberta', id);
   setMode(null); render(); renderCases();
 }
 
@@ -646,11 +636,11 @@ function tile(t) {
   return b;
 }
 function renderIcons() {
-  const own = icons.map((i) => {
+  const own = icons.filter((i) => !i.mapa).map((i) => {
     const box = el('div', 'tile-box');
     const x = el('button', 'tile-x', '×'); x.type = 'button'; x.setAttribute('aria-label', `Tirar ${i.nome} da lista`);
     x.onclick = async () => {
-      if (!await ask({ title: 'Remover ícone?', text: `"${i.nome}" sai da lista de toda a equipe. Quem já está no quadro continua.`, ok: 'Remover', danger: true })) return;
+      if (!await ask({ title: 'Remover ícone?', text: `"${i.nome}" sai da sua lista. Quem já está no quadro continua.`, ok: 'Remover', danger: true })) return;
       try { await Equipe.excluir('icones', i.id); icons = icons.filter((k) => k.id !== i.id); renderIcons(); } catch { toast(SEM_BANCO); }
     };
     box.append(tile({ nome: i.nome, pic: () => picture(i.img), novo: () => ({ type: 'icon', img: i.img }) }), x);
@@ -708,7 +698,7 @@ $('swapPhoto').onclick = () => { if (isFoto(selected())) swapPhoto(sel.item); };
 $('stage').addEventListener('dragover', (e) => e.preventDefault());
 $('stage').addEventListener('drop', (e) => { e.preventDefault(); 
   const f = e.dataTransfer.files[0];
-  if (!f) return;
+  if (!f || !cur || !Equipe.podeEditar(cur.id)) return;
   // solta em cima de uma foto: troca a imagem dela; fora: cria uma foto avulsa
   const on = document.elementsFromPoint(e.clientX, e.clientY).map((n) => n.closest('#board .polaroid .photo, #board .avulsa')).find(Boolean);
   on ? setPhoto(on.closest('.item').dataset.id, f) : addAvulsa(f, boardPoint(e));
@@ -722,7 +712,7 @@ async function pastePhoto(file) {
 }
 const SEM_IMAGEM = 'Não há imagem copiada. Copie uma imagem e tente de novo.';
 document.addEventListener('paste', (e) => {
-  if (!me || area !== 'quadro' || busy || $('dlg').open || e.target.closest?.('input, .editing')) return;
+  if (!me || area !== 'quadro' || !Equipe.podeEditar(cur.id) || busy || $('dlg').open || e.target.closest?.('input, .editing')) return;
   e.preventDefault();
   const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
   f ? pastePhoto(f) : toast(SEM_IMAGEM);
@@ -771,28 +761,33 @@ $('importBtn').onclick = () => chooseFile('.json', async (f) => {
 /* ---------- investigações ---------- */
 function addCase(c) {
   c.criado = Date.now(); cases[c.id] = c; ids.unshift(c.id);
-  Equipe.salvar('investigacoes', c.id); openCase(c.id);
+  Equipe.salvar('investigacoes', c.id);
+  if (fora) openArea('quadro'); openCase(c.id);
 }
 const SEM_BANCO = 'Não foi possível falar com o banco. Confira sua internet e tente de novo.';
 function tirarCase(id) {
   delete cases[id]; ids = ids.filter((i) => i !== id);
   if (cur?.id !== id) return renderCases();
-  clearTimeout(saveTimer); saveTimer = null; cur = null;
-  if (ids.length) openCase(ids[0]); else addCase(newCase('Nova investigação'));
+  clearTimeout(saveTimer); saveTimer = null; cur = null; busy = false;
+  if (fora?.id === id) openArea('compartilhado'); else if (area === 'quadro') abrirPropria();
+}
+function abrirPropria() {
+  const p = proprias(), last = sessionStorage.getItem('die.aberta');
+  if (p.length) openCase(p.includes(last) ? last : p[0]); else addCase(newCase('Nova investigação'));
 }
 $('newCase').onclick = async () => {
   const r = await ask({ title: 'Nova investigação', fields: [{ id: 'nome', label: 'Nome da investigação', max: 40 }], ok: 'Criar' });
   if (r?.nome) { addCase(newCase(r.nome)); closeSide(); }
 };
 $('delCase').onclick = async () => {
-  if (!me.admin || !await ask({ title: 'Excluir investigação?', text: `"${nameOf(cur)}" será apagada para toda a equipe. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+  if (!podeExcluir() || !await ask({ title: 'Excluir investigação?', text: `"${nameOf(cur)}" será apagada${fora ? ' para todos que participam dela' : ''}. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
   const id = cur.id;
   clearTimeout(saveTimer); saveTimer = null;
   try { await Equipe.excluir('investigacoes', id); } catch { return toast(SEM_BANCO); }
   tirarCase(id);
 };
 $('clearBtn').onclick = async () => {
-  if (me.admin && await ask({ title: 'Limpar quadro?', text: 'Todos os itens saem do quadro, menos o título. Dá para voltar atrás em "Desfazer".', ok: 'Limpar', danger: true }))
+  if (podeExcluir() && await ask({ title: 'Limpar quadro?', text: 'Todos os itens saem do quadro, menos o título. Dá para voltar atrás em "Desfazer".', ok: 'Limpar', danger: true }))
     change(() => { cur.items = cur.items.filter((i) => i.type === 'title'); cur.links = []; sel = null; from = null; });
 };
 
@@ -830,7 +825,7 @@ $('toFront').onclick = () => reorder(true);
 $('toBack').onclick = () => reorder(false);
 
 addEventListener('keydown', (e) => {
-  if ($('app').hidden || area !== 'quadro' || $('dlg').open || e.target.isContentEditable) return;
+  if ($('app').hidden || area !== 'quadro' || !Equipe.podeEditar(cur.id) || $('dlg').open || e.target.isContentEditable) return;
   if (e.key === 'Escape') { setMode(null); select(null); return closeSide(); }
   if (busy) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
@@ -861,48 +856,49 @@ new ResizeObserver(() => { if (!$('app').hidden) fit(); }).observe($('stage'));
 function closeSide() { for (const s of document.querySelectorAll('.side')) s.classList.remove('open'); $('menuBtn').setAttribute('aria-expanded', 'false'); }
 $('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', document.querySelector('.side:not([hidden])').classList.toggle('open'));
 
-/* ---------- áreas: investigações, mapas e relatórios ---------- */
-let area = 'quadro';
-const AREAS = { quadro: 'Quadro de investigações - DIE', mapas: 'Marcador de perímetro para operações - DIE', relatorios: 'Relatórios - DIE' };
-function openArea(a) {
-  if (!Object.hasOwn(AREAS, a)) a = 'quadro';
+/* ---------- áreas ---------- */
+let area = null;
+let fora = null;   // documento aberto a partir do conteúdo compartilhado ou de um membro: { tipo, id, volta }
+const AREAS = { quadro: 'Quadro de investigações - DIE', mapas: 'Marcador de perímetro para operações - DIE', relatorios: 'Relatórios - DIE', compartilhado: 'Conteúdo compartilhado - DIE', contas: 'Contas - DIE' };
+const AREA_DE = { investigacoes: 'quadro', relatorios: 'relatorios', mapas: 'mapas' };
+const podeExcluir = () => !fora || (me.admin && Equipe.espaco(fora.id) === 'comp');
+function openArea(a, aberto = null) {
+  if (!Object.hasOwn(AREAS, a) || (a === 'contas' && !me.admin) || (me.cargo === 'aluno' && !aberto)) a = me.cargo === 'aluno' ? 'compartilhado' : Object.hasOwn(AREAS, a) && a !== 'contas' ? a : 'quadro';
   if (busy) document.activeElement.blur();   // termina um texto em edição
   if (cur) { setMode(null); select(null); flush(); }
-  area = a; sessionStorage.setItem('die.area', a); closeSide();
-  const m = $('mapas');
-  if (a === 'mapas' && !m.getAttribute('src')) m.src = 'mapas/index.html?v=10';
-  m.hidden = a !== 'mapas';
-  $('side').hidden = document.querySelector('.stage-wrap').hidden = a !== 'quadro';
-  $('relSide').hidden = $('relStage').hidden = a !== 'relatorios';
-  $('menuBtn').hidden = a === 'mapas';
-  if (a === 'relatorios') Relatorios.abrir(); else Relatorios.flush();
+  Relatorios.flush(); Mapas.flush();
+  area = a; fora = aberto; closeSide();
+  sessionStorage.setItem('die.area', a);
+  if (aberto && Equipe.espaco(aberto.id) === 'comp') sessionStorage.setItem('die.fora', JSON.stringify(aberto)); else sessionStorage.removeItem('die.fora');
+  Equipe.acompanhar(aberto && Equipe.espaco(aberto.id) === 'comp' ? aberto.id : null);
+  const so = !!aberto && !Equipe.podeEditar(aberto.id);
+  document.body.classList.toggle('fora', !!aberto); document.body.classList.toggle('so-ver', so);
+  $('side').hidden = a !== 'quadro' || so; document.querySelector('.stage-wrap').hidden = a !== 'quadro';
+  $('relSide').hidden = a !== 'relatorios' || so; $('relStage').hidden = a !== 'relatorios';
+  $('mapas').hidden = a !== 'mapas'; $('comp').hidden = a !== 'compartilhado'; $('contas').hidden = a !== 'contas';
+  $('menuBtn').hidden = !['quadro', 'relatorios'].includes(a) || so;
+  for (const n of document.querySelectorAll('.so-dono')) n.hidden = !podeExcluir();
+  for (const n of document.querySelectorAll('.so-mover')) n.hidden = !me.admin || !!aberto;
+  if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
+  else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
+  else if (a === 'mapas') Mapas.abrir(aberto?.id);
+  else if (a === 'compartilhado') Conteudo.pintar();
+  else Contas.abrir();
+  Conteudo.barra();
   $('areaName').textContent = AREAS[a];
-  for (const b of document.querySelectorAll('.tabs button')) { if (b.dataset.area === a) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+  const aba = aberto ? aberto.volta : a;
+  for (const b of document.querySelectorAll('.tabs button')) { if (b.dataset.area === aba) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
 }
 for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => openArea(b.dataset.area);
 
 /* ---------- contas e entrada ---------- */
-$('accountsBtn').onclick = async () => {
-  if (!me.admin) return;
-  const r = await ask({ title: 'Contas', text: 'Preencha só a conta que quer trocar. Vale para toda a equipe, e quem estiver usando a conta precisa entrar de novo.', ok: 'Salvar',
-    fields: ['admin', 'membrodie'].flatMap((u) => [{ id: u + 'Atual', label: `Senha atual do ${u}`, type: 'password', optional: true }, { id: u, label: `Nova senha do ${u}`, type: 'password', optional: true }]) });
-  if (!r) return;
-  const set = ['admin', 'membrodie'].filter((u) => r[u]).map((u) => [u, r[u]]);
-  if (set.some(([, v]) => v.length < 8)) return toast('Use pelo menos 8 caracteres. Nenhuma senha foi alterada.');
-  if (set.some(([u]) => !r[u + 'Atual'])) return toast('Preencha também a senha atual. Nenhuma senha foi alterada.');
-  const feitas = [];
-  for (const [u, v] of set) {
-    try { await Auth.setPassword(u, r[u + 'Atual'], v); feitas.push(u); }
-    catch (e) { return toast((e.message === 'senha' ? `A senha atual do ${u} está errada.` : `Não foi possível trocar a senha do ${u}. Tente de novo.`) + (feitas.length ? ` A de ${feitas[0]} foi alterada.` : '')); }
-  }
-  if (feitas.length) toast('Senha alterada: ' + feitas.join(' e ') + '.');
-};
+$('accountsBtn').onclick = () => openArea('contas');
 $('logoutBtn').onclick = async () => {
   if (busy) document.activeElement.blur();
-  flush(); await Relatorios.flush();
+  flush(); await Relatorios.flush(); Mapas.flush();
   if (Equipe.pendente()) toast('Enviando as últimas mudanças...');
   if (!await Equipe.esperar() && !await ask({ title: 'Sair sem enviar?', text: 'As últimas mudanças ainda não chegaram ao banco. Se sair agora, elas se perdem.', ok: 'Sair assim mesmo', danger: true })) return;
-  Auth.logout(); sessionStorage.removeItem('die.area'); location.reload(); };
+  Auth.logout(); for (const k of ['die.area', 'die.fora', 'die.aberta', 'die.relatorio', 'die.mapa']) sessionStorage.removeItem(k); location.reload(); };
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault();
   const b = $('loginForm').querySelector('button');
@@ -917,18 +913,6 @@ $('loginForm').onsubmit = async (e) => {
 };
 
 /* ---------- dados da equipe ---------- */
-/* O que este navegador guardava antes de tudo ser compartilhado. Só leitura: fica como cópia de segurança. */
-function antigos() {
-  const list = load(INDEX, []), k = load(ICONS, []), agora = Date.now(), inv = [];
-  for (const id of Array.isArray(list) ? list : []) {
-    const c = clean(load(CASE + id, null));
-    if (!c || isOldExample(c)) continue;
-    addFichas(c); c.criado = agora - inv.length; inv.push(c);   // a mais nova vem primeiro
-  }
-  const ic = (Array.isArray(k) ? k : []).filter((i) => i && typeof i.nome === 'string' && /^data:image\//.test(i.img)).map((i, n) => ({ id: /^[\w-]{1,40}$/.test(i.id) ? i.id : uid(), criado: agora + n, nome: i.nome, img: i.img }));
-  return { inv, ic };
-}
-
 Equipe.colecoes.investigacoes = {
   pegar: (id) => cases[id],
   ocupado: (id) => busy && cur?.id === id,
@@ -944,7 +928,7 @@ Equipe.colecoes.investigacoes = {
     return c;
   },
   colocar(id, c, mudancas) {
-    if (!c) { const aberta = cur?.id === id, nome = nameOf(cases[id]); tirarCase(id); if (aberta && pronto) toast(`"${nome}" foi excluída pelo admin.`); return; }
+    if (!c) { const aberta = fora?.id === id, nome = nameOf(cases[id]); tirarCase(id); if (aberta && pronto) toast(`"${nome}" não está mais disponível para você.`); return; }
     if (cases[id]) {
       Object.assign(cases[id], c);
       if (cur?.id === id) {   // o Desfazer volta só o que foi feito aqui, não o que outra pessoa mudou
@@ -965,49 +949,27 @@ Equipe.colecoes.investigacoes = {
 let pendura = null;
 function mostrarCases(id) {
   if (cur?.id === id) { if (busy) { clearTimeout(pendura); pendura = setTimeout(() => mostrarCases(id), 400); } else { if (sel?.item && !byId(sel.item)) sel = null; render(); } }
-  renderCases();
+  if (Equipe.espaco(id) === 'proprio') renderCases(); else Conteudo.mudou();
 }
 Equipe.colecoes.icones = {
   pegar: (id) => icons.find((i) => i.id === id),
   ocupado: () => false,
-  escrever: ({ criado, nome, img }) => ({ criado, nome, img: Equipe.refDe(img) }),
-  ler: (id, a) => (typeof a.nome === 'string' && Equipe.REF.test(a.img) ? { id, criado: +a.criado || 0, nome: a.nome.slice(0, 24), img: Equipe.comImagem(a.img) } : null),
+  escrever: ({ criado, nome, img, mapa }) => ({ criado, nome, img: Equipe.refDe(img), mapa }),
+  ler: (id, a) => (typeof a.nome === 'string' && Equipe.REF.test(a.img) ? { id, criado: +a.criado || 0, nome: a.nome.slice(0, 24), img: Equipe.comImagem(a.img), ...(a.mapa === true && { mapa: true }) } : null),
   colocar(id, i) {
     icons = icons.filter((k) => k.id !== id);
-    if (i) { icons.push(i); Equipe.resolver(i).then((m) => { if (m && pronto) renderIcons(); }); }
+    if (i) { icons.push(i); Equipe.resolver(i).then((m) => { if (m && pronto) { renderIcons(); Mapas.icones(); } }); }
     icons.sort((a, b) => a.criado - b.criado);
-    if (pronto) renderIcons();
+    if (pronto) { renderIcons(); Mapas.icones(); }
   },
 };
 
 /* Aviso de "Salvo" no topo */
 function mostrarSituacao(motivo) {
-  if (motivo === 'sessao') { Auth.logout(); $('sinc').textContent = 'Entre de novo'; return ask({ title: 'Entre de novo', text: 'Sua sessão terminou ou a senha foi trocada.', ok: 'Entrar' }).then(() => location.reload()); }
+  if (motivo === 'sessao') { Auth.logout(); $('sinc').textContent = 'Entre de novo'; return ask({ title: 'Entre de novo', text: 'Sua sessão terminou ou o admin mudou a sua conta.', ok: 'Entrar' }).then(() => location.reload()); }
   const s = $('sinc');
-  s.textContent = !Equipe.ligado() ? 'Sem conexão' : Equipe.pendente() || saveTimer ? 'Salvando...' : 'Salvo';
+  s.textContent = !Equipe.ligado() ? 'Sem conexão' : Equipe.pendente() || saveTimer || Mapas.pendente() ? 'Salvando...' : 'Salvo';
   s.classList.toggle('ruim', !Equipe.ligado());
-}
-
-/* Primeira vez: o admin escolhe de qual computador saem os dados da equipe */
-async function primeiroEnvio() {
-  const { inv, ic } = antigos(), rels = await Relatorios.antigos();
-  const docs = [...inv.map((c) => ['investigacoes', c]), ...ic.map((i) => ['icones', i]), ...rels.map((r) => ['relatorios', r])];
-  const n = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
-  $('envioTxt').textContent = `Este computador tem ${n(inv.length, 'investigação', 'investigações')}, ${n(rels.length, 'relatório', 'relatórios')} e ${n(ic.length, 'ícone enviado', 'ícones enviados')}. Ao enviar, isso vira a base de toda a equipe. Só dá para fazer uma vez, então confirme que este é o computador certo.`;
-  $('envioLista').replaceChildren(...inv.map((c) => el('li', '', 'Investigação: ' + nameOf(c))), ...rels.map((r) => el('li', '', 'Relatório: ' + (r.titulo || 'Sem título'))));
-  $('envioOk').hidden = !docs.length;
-  if (!docs.length) $('envioTxt').textContent = 'Este navegador não tem nenhuma investigação nem relatório guardado. Saia e entre como admin no computador e no navegador em que você criou as investigações.';
-  $('carregando').hidden = true; $('envio').hidden = false;
-  await new Promise((ok) => {
-    $('envioOk').onclick = async () => {
-      const b = $('envioOk'); b.disabled = $('envioNao').disabled = true; $('envioErro').textContent = '';
-      try { await Equipe.enviarBase(docs, (i, t) => { b.textContent = `Enviando ${i} de ${t}...`; }); ok(); }
-      catch (e) { console.error(e); $('envioErro').textContent = (e.message === 'negado' ? 'O banco recusou o envio. Confira se as regras novas foram publicadas no Firebase.' : 'O envio parou no meio. Confira sua internet e tente de novo.') + ' Seus dados continuam neste computador.'; }
-      b.disabled = $('envioNao').disabled = false; b.textContent = 'Enviar para a equipe';
-    };
-    $('envioNao').onclick = () => { Auth.logout(); location.reload(); };
-  });
-  $('envio').hidden = true;
 }
 
 let pronto = false;
@@ -1019,27 +981,28 @@ async function start() {
   if (!me) return $('user').focus();
   $('carregando').hidden = false; $('carregandoTxt').textContent = 'Carregando os dados da equipe...'; $('carregandoSair').hidden = true;
   try {
-    if (!await Equipe.entrar(mostrarSituacao)) {
-      if (!me.admin) { $('carregandoTxt').textContent = 'O admin ainda não enviou os dados da equipe. Tente de novo mais tarde.'; $('carregandoSair').hidden = false; return; }
-      await primeiroEnvio(); $('carregando').hidden = false;
-    }
+    const c = await Equipe.entrar(mostrarSituacao, () => { if (pronto) Conteudo.mudou(); });
+    if (!c) { Auth.logout(); return location.reload(); }
+    Object.assign(me, c);
     await Equipe.ligar();
   } catch (e) {
     console.error(e);
     if (e.message === 'sessao') { Auth.logout(); return location.reload(); }
-    $('carregandoTxt').textContent = e.message === 'negado' ? 'O banco recusou o acesso. O admin precisa conferir as regras no Firebase.' : 'Não foi possível carregar os dados. Confira sua internet e atualize a página.';
+    $('carregandoTxt').textContent = e.message === 'espera' ? 'O site mudou de formato. O admin precisa entrar uma vez para liberar as contas.' : e.message === 'negado' ? 'O banco recusou o acesso. O admin precisa conferir as regras no Firebase.' : 'Não foi possível carregar os dados. Confira sua internet e atualize a página.';
     $('carregandoSair').hidden = false; return;
   }
   $('carregando').hidden = true; $('app').hidden = false;
-  $('whoName').textContent = me.user;
+  $('whoName').textContent = me.user + (me.cargo === 'aluno' ? ' (aluno)' : '');
   for (const n of document.querySelectorAll('.admin-only')) n.hidden = !me.admin;
+  for (const n of document.querySelectorAll('.nao-aluno')) n.hidden = me.cargo === 'aluno';
   pronto = true;
   $('tools').replaceChildren(...TOOLS.map(tile));
-  renderIcons(); fit();
-  const last = sessionStorage.getItem('die.aberta');
-  if (ids.length) openCase(ids.includes(last) ? last : ids[0]);
-  else addCase(newCase('Nova investigação'));
-  openArea(sessionStorage.getItem('die.area')); mostrarSituacao();
+  renderIcons(); Conteudo.iniciar(); Contas.iniciar();
+  let aberto = null;
+  try { aberto = JSON.parse(sessionStorage.getItem('die.fora')); } catch { /* sem documento aberto */ }
+  if (aberto && Equipe.comp(aberto.id)) openArea(AREA_DE[Equipe.comp(aberto.id).tipo], { tipo: Equipe.comp(aberto.id).tipo, id: aberto.id, volta: 'compartilhado' });
+  else openArea(sessionStorage.getItem('die.area') || 'quadro');
+  mostrarSituacao();
 }
 $('carregandoSair').onclick = () => { Auth.logout(); location.reload(); };
 

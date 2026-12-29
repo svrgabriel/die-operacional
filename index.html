@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOPE - DIE</title>
 <link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="css/style.css?v=17">
+<link rel="stylesheet" href="css/style.css?v=18">
 </head>
 <body>
 
@@ -25,21 +25,11 @@
   <p class="login-foot">Corporação de MTA (roleplay)</p>
 </main>
 
-<!-- ENTRADA: carregamento e primeiro envio dos dados -->
+<!-- ENTRADA: carregamento dos dados -->
 <main id="carregando" class="login" hidden>
   <img src="img/logo.png" alt="" class="login-logo">
   <p id="carregandoTxt" role="status"></p>
   <button id="carregandoSair" class="btn curto" type="button" hidden>Sair</button>
-</main>
-<main id="envio" class="login" hidden>
-  <div class="login-box envio">
-    <h1>Enviar os dados para a equipe</h1>
-    <p id="envioTxt"></p>
-    <ul id="envioLista"></ul>
-    <p id="envioErro" class="error" role="alert"></p>
-    <button id="envioOk" class="btn red" type="button">Enviar para a equipe</button>
-    <button id="envioNao" class="btn" type="button">Não é este computador, sair</button>
-  </div>
 </main>
 
 <!-- LINK DE RELATÓRIO: pede só o código -->
@@ -68,9 +58,10 @@
       <span id="areaName">Quadro de investigações - DIE</span>
     </div>
     <nav class="tabs" aria-label="Áreas do site">
-      <button type="button" data-area="quadro">Investigações</button>
-      <button type="button" data-area="mapas">Mapas</button>
-      <button type="button" data-area="relatorios">Relatórios</button>
+      <button type="button" class="nao-aluno" data-area="quadro">Investigações</button>
+      <button type="button" class="nao-aluno" data-area="mapas">Mapas</button>
+      <button type="button" class="nao-aluno" data-area="relatorios">Relatórios</button>
+      <button type="button" data-area="compartilhado">Conteúdo compartilhado</button>
     </nav>
     <div class="ver">
       <button id="verPdf" class="btn red" type="button">Baixar em PDF</button>
@@ -84,8 +75,14 @@
     </div>
   </header>
 
+  <div id="foraBar" class="fora-bar" hidden>
+    <button id="foraVoltar" class="btn" type="button"></button>
+    <span id="foraTxt"></span>
+    <button id="foraPessoas" class="btn" type="button" title="Escolher quem participa"></button>
+  </div>
+
   <aside id="side" class="side">
-    <section>
+    <section class="so-proprio">
       <h2>Investigações</h2>
       <button id="newCase" class="btn red" type="button">+ Nova investigação</button>
       <div id="cases" class="cases"></div>
@@ -141,8 +138,9 @@
         <button id="exportBtn" class="btn" type="button">Exportar</button>
       </div>
       <button id="importBtn" class="btn" type="button">Importar investigação</button>
-      <button id="clearBtn" class="btn admin-only" type="button">Limpar quadro</button>
-      <button id="delCase" class="btn danger admin-only" type="button">Excluir investigação</button>
+      <button id="invMover" class="btn so-mover" type="button">Pôr no conteúdo compartilhado</button>
+      <button id="clearBtn" class="btn so-dono" type="button">Limpar quadro</button>
+      <button id="delCase" class="btn danger so-dono" type="button">Excluir investigação</button>
     </section>
   </aside>
 
@@ -161,11 +159,11 @@
 
   <!-- RELATÓRIOS -->
   <aside id="relSide" class="side" hidden>
-    <section>
+    <section class="so-proprio">
       <h2>Novo relatório</h2>
       <div id="relNovos" class="novos"></div>
     </section>
-    <section>
+    <section class="so-proprio">
       <h2>Relatórios</h2>
       <div id="relLista" class="rels"></div>
     </section>
@@ -186,7 +184,8 @@
         <button id="relExportar" class="btn precisa-rel" type="button">Exportar</button>
         <button id="relImportar" class="btn" type="button">Importar</button>
       </div>
-      <button id="relExcluir" class="btn danger admin-only precisa-rel" type="button">Excluir relatório</button>
+      <button id="relMover" class="btn so-mover precisa-rel" type="button">Pôr no conteúdo compartilhado</button>
+      <button id="relExcluir" class="btn danger so-dono precisa-rel" type="button">Excluir relatório</button>
     </section>
   </aside>
   <main id="relStage" class="rel-stage" hidden>
@@ -201,8 +200,54 @@
       <button id="relZoomIn" class="btn" type="button" aria-label="Aumentar zoom">+</button>
     </div>
   </main>
+
+  <!-- CONTEÚDO COMPARTILHADO -->
+  <main id="comp" class="pagina" hidden>
+    <h1>Conteúdo compartilhado</h1>
+    <p id="compTxt"></p>
+    <div id="compAdmin" class="comp-novos" hidden>
+      <button id="compInv" class="btn red" type="button">+ Investigação</button>
+      <button id="compMapa" class="btn red" type="button">+ Mapa</button>
+      <button class="btn red" type="button" data-comp-rel="operacao">+ Relatório de operação</button>
+      <button class="btn red" type="button" data-comp-rel="investigacao">+ Relatório de investigação</button>
+      <button class="btn red" type="button" data-comp-rel="plano">+ Plano</button>
+    </div>
+    <p id="compVazio" class="vazio"></p>
+    <div id="compLista" class="cartoes"></div>
+  </main>
+
+  <!-- CONTAS: só o admin -->
+  <main id="contas" class="pagina" hidden>
+    <h1>Contas</h1>
+    <form id="contaForm" class="conta-nova" autocomplete="off">
+      <h2>Criar conta</h2>
+      <div class="conta-campos">
+        <div><label for="contaUser">Usuário</label><input id="contaUser" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="20" required></div>
+        <div><label for="contaSenha">Senha</label><input id="contaSenha" autocapitalize="none" autocomplete="off" spellcheck="false" required></div>
+      </div>
+      <div class="conta-cargo" role="radiogroup" aria-label="Tipo de conta">
+        <label class="marca"><input type="radio" name="cargo" value="membro" checked>Membro: cria conteúdo próprio e edita o compartilhado</label>
+        <label class="marca"><input type="radio" name="cargo" value="aluno">Aluno: só visualiza o compartilhado</label>
+      </div>
+      <p id="contaErro" class="error" role="alert"></p>
+      <button id="contaCriar" class="btn red curto" type="submit">Criar conta</button>
+    </form>
+    <div id="contasLista" class="contas"></div>
+  </main>
 </div>
 
+<dialog id="pessoas" class="partilha" aria-labelledby="pesTit">
+  <h3 id="pesTit">Quem participa</h3>
+  <div id="pesLista" class="pes-lista"></div>
+  <p id="pesErro" class="error" role="alert"></p>
+  <div class="two"><button id="pesNo" class="btn" type="button">Cancelar</button><button id="pesOk" class="btn red" type="button">Salvar</button></div>
+</dialog>
+<dialog id="membro" class="picker" aria-labelledby="membroTit">
+  <h3 id="membroTit"></h3>
+  <p id="membroVazio">Esta conta ainda não criou nada.</p>
+  <div id="membroLista" class="cartoes pick-corpo"></div>
+  <button id="membroFechar" class="btn" type="button">Fechar</button>
+</dialog>
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
 <dialog id="picker" class="picker" aria-labelledby="pickTit">
   <h3 id="pickTit">Escolher imagens</h3>
@@ -237,13 +282,16 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=17"></script>
-<script src="js/art.js?v=17"></script>
-<script src="js/config.js?v=17"></script>
-<script src="js/compartilhar.js?v=17"></script>
-<script src="js/equipe.js?v=17"></script>
-<script src="js/relatorio-pdf.js?v=17"></script>
-<script src="js/relatorios.js?v=17"></script>
-<script src="js/board.js?v=17"></script>
+<script src="js/auth.js?v=18"></script>
+<script src="js/art.js?v=18"></script>
+<script src="js/config.js?v=18"></script>
+<script src="js/compartilhar.js?v=18"></script>
+<script src="js/equipe.js?v=18"></script>
+<script src="js/relatorio-pdf.js?v=18"></script>
+<script src="js/relatorios.js?v=18"></script>
+<script src="js/mapas.js?v=18"></script>
+<script src="js/contas.js?v=18"></script>
+<script src="js/conteudo.js?v=18"></script>
+<script src="js/board.js?v=18"></script>
 </body>
 </html>

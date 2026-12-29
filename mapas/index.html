@@ -7,15 +7,21 @@
 <link rel="icon" type="image/png" href="../img/favicon.png">
 <!-- Esta página abre dentro do site da DIE, depois do login. Aberta sozinha, volta para a entrada. -->
 <script>if (top === self) location.replace("../index.html");</script>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <main>
   <aside>
-    <section>
+    <section class="proprios">
       <h2>Mapas</h2>
       <label class="upload strong">+ Enviar mapa (png, jpg, jpeg)<input id="mapUpload" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" multiple hidden></label>
       <div id="maps" class="grid maps"></div>
+    </section>
+    <section id="mapaAtual" hidden>
+      <h2>Mapa aberto</h2>
+      <input id="nome" type="text" maxlength="80" aria-label="Nome do mapa">
+      <button id="compartilhar" class="cheio" hidden>Pôr no conteúdo compartilhado</button>
+      <button id="excluir" class="cheio danger">Excluir mapa</button>
     </section>
     <section>
       <h2>Ícones</h2>
@@ -55,6 +61,6 @@
     </div>
   </div>
 </main>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
