@@ -312,7 +312,33 @@ async function boardCanvas(c, k = 1) {   // k: 2 dobra a resolução
   t.getContext('2d').drawImage(m, 0, 0, t.width, t.height);
   return t;
 }
-const boardImage = async (c) => (await boardCanvas(c)).toDataURL('image/jpeg', .88);
+
+/* Parte do quadro que tem conteúdo, com uma folga em volta */
+async function boardContent(c) {
+  const bd = boardCopy(c), caixa = el('div');
+  caixa.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden';
+  bd.style.display = 'block'; caixa.append(bd); document.body.append(caixa);
+  try {
+    await document.fonts.ready;
+    await Promise.all([...bd.querySelectorAll('img')].map((m) => m.decode().catch(() => {})));
+    const o = bd.getBoundingClientRect(), comLinha = new Set(c.links.flatMap((l) => [l.a, l.b]));
+    let x0 = W, y0 = H, x1 = 0, y1 = 0;
+    for (const n of bd.querySelectorAll('.item, .tape')) {
+      const r = n.getBoundingClientRect(), pontas = comLinha.has(n.dataset.id) ? 70 : 0;   // fios soltos abaixo do alfinete
+      x0 = Math.min(x0, r.left - o.left); y0 = Math.min(y0, r.top - o.top); x1 = Math.max(x1, r.right - o.left); y1 = Math.max(y1, r.bottom - o.top + pontas);
+    }
+    x0 = Math.max(0, Math.floor(x0 - 30)); y0 = Math.max(0, Math.floor(y0 - 30)); x1 = Math.min(W, Math.ceil(x1 + 30)); y1 = Math.min(H, Math.ceil(y1 + 30));
+    return x1 - x0 > 50 && y1 - y0 > 50 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: W, h: H };
+  } finally { caixa.remove(); }
+}
+
+/* Imagem do quadro para os relatórios: aproximada no conteúdo e com o dobro da resolução, para dar para ler */
+async function boardImage(c) {
+  const k = 2, a = await boardContent(c), t = await boardCanvas(c, k), r = el('canvas');
+  r.width = a.w * k; r.height = a.h * k;
+  r.getContext('2d').drawImage(t, -a.x * k, -a.y * k);
+  return r.toDataURL('image/jpeg', .9);
+}
 
 function renderCases() {
   $('cases').replaceChildren(...ids.map((id) => {

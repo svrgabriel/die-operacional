@@ -30,6 +30,15 @@ const RelatorioPDF = (() => {
     return c.toDataURL(redonda ? 'image/png' : 'image/jpeg', .85);
   }
 
+  async function recortada(b) {
+    const i = await abrirImagem(b.img), c = b.corte;
+    if (!c) return { dados: b.img, r: i.naturalWidth / i.naturalHeight };
+    const t = document.createElement('canvas'), W = i.naturalWidth, H = i.naturalHeight;
+    t.width = Math.max(1, Math.round(c.w * W)); t.height = Math.max(1, Math.round(c.h * H));
+    t.getContext('2d').drawImage(i, c.x * W, c.y * H, c.w * W, c.h * H, 0, 0, t.width, t.height);
+    return { dados: t.toDataURL('image/jpeg', .92), r: t.width / t.height };
+  }
+
   /* info: { titulo, tipo, dados: [[nome, valor]], blocos, capaDe(url) } */
   async function gerar(info) {
     const JsPDF = await biblioteca();
@@ -38,7 +47,8 @@ const RelatorioPDF = (() => {
     const fonte = (tam, estilo = 'normal', cor = PRETO) => { p.setFont('helvetica', estilo); p.setFontSize(tam); p.setTextColor(...cor); };
     const altura = (tam) => tam * .3528 * 1.4;
     const linhas = (t, larg) => (limpo(t).trim() ? p.splitTextToSize(limpo(t), larg) : []);
-    const pagina = () => { p.addPage(); y = TOPO; };
+    const pagina = () => { p.addPage('a4', 'p'); y = TOPO; };
+    const deitadas = new Set();   // páginas em paisagem
     const cabe = (h) => { if (y + h > FIM && y > TOPO) pagina(); };
     const texto = (ls, tam, x = M) => { for (const l of ls) { cabe(altura(tam)); p.text(l, x, y + tam * .3528); y += altura(tam); } };
 
@@ -80,6 +90,23 @@ const RelatorioPDF = (() => {
       fila.push(c);
     };
 
+    const formato = (dados) => /^data:image\/(\w+)/.exec(dados)[1].toUpperCase();
+    /* Imagem numa página só dela, em pé ou deitada: vale a posição em que ela fica maior no A4 */
+    const paginaInteira = (b, img) => {
+      soltar();
+      const larg = (l, a) => Math.min(l - 20, (a - 30) * img.r);
+      const deitada = larg(297, 210) > larg(210, 297), PL = deitada ? 297 : 210, PA = deitada ? 210 : 297, m = 10;
+      p.addPage('a4', deitada ? 'l' : 'p');
+      if (deitada) deitadas.add(p.getNumberOfPages());
+      fonte(9.5, 'normal', [60, 63, 67]);
+      const leg = linhas(b.legenda, PL - 2 * m).slice(0, 8), hl = leg.length ? 2 + leg.length * altura(9.5) : 0;
+      const w = Math.min(PL - 2 * m, (PA - m - 15 - hl) * img.r), h = w / img.r, x = (PL - w) / 2;
+      p.addImage(img.dados, formato(img.dados), x, m, w, h, undefined, 'FAST');
+      p.setDrawColor(207, 209, 211); p.setLineWidth(.2); p.rect(x, m, w, h);
+      leg.forEach((l, j) => p.text(l, x, m + h + 5 + j * altura(9.5)));
+      y = FIM + 1;   // o que vier depois começa em página nova
+    };
+
     for (const [n, b] of info.blocos.entries()) {
       if (b.tipo === 'secao') {
         soltar();
@@ -96,8 +123,9 @@ const RelatorioPDF = (() => {
       fonte(9.5); const leg = linhas(b.legenda, w).slice(0, 40);
       const hLeg = leg.length ? 2 + leg.length * altura(9.5) : 0;
       if (b.tipo === 'imagem') {
-        img = await abrirImagem(b.img);
-        h = w * img.naturalHeight / img.naturalWidth;
+        img = await recortada(b);
+        if (b.tam === 'f') { paginaInteira(b, img); continue; }
+        h = w / img.r;
       } else {
         h = w * 9 / 16;
         const url = info.capaDe(b.url);
@@ -107,7 +135,7 @@ const RelatorioPDF = (() => {
       const wi = h > max ? w * max / h : w; h = Math.min(h, max);
       empilhar({ w, h: h + hLeg + hLink, pintar: (x, y0) => {
         if (img) {
-          p.addImage(b.img, /^data:image\/(\w+)/.exec(b.img)[1].toUpperCase(), x, y0, wi, h, undefined, 'FAST');
+          p.addImage(img.dados, formato(img.dados), x, y0, wi, h, undefined, 'FAST');
           p.setDrawColor(207, 209, 211); p.setLineWidth(.2); p.rect(x, y0, wi, h);
         } else {
           p.setFillColor(23, 24, 26); p.rect(x, y0, wi, h, 'F');
@@ -131,7 +159,7 @@ const RelatorioPDF = (() => {
     soltar();
 
     const total = p.getNumberOfPages();
-    for (let n = 1; n <= total; n++) { p.setPage(n); fonte(8.5, 'normal', CINZA); p.text(`Página ${n} de ${total}`, M + LARG, 297 - 9, { align: 'right' }); }
+    for (let n = 1; n <= total; n++) { p.setPage(n); fonte(8.5, 'normal', CINZA); p.text(`Página ${n} de ${total}`, deitadas.has(n) ? 287 : M + LARG, (deitadas.has(n) ? 210 : 297) - 7, { align: 'right' }); }
     p.setProperties({ title: info.titulo || info.tipo });
     return p.output('blob');
   }

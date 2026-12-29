@@ -7,7 +7,7 @@ const Relatorios = (() => {
     plano: { nome: 'Plano', titulo: 'Plano de operação', secoes: ['Objetivo', 'Alvo e local', 'Etapas do plano', 'Riscos e plano B'] },
   };
   const CAMPOS_REL = [['data', 'Data'], ['local', 'Local'], ['responsavel', 'Responsável'], ['equipe', 'Equipe']];
-  const TAMANHOS = [['p', 'P', 'Pequeno'], ['m', 'M', 'Médio'], ['g', 'G', 'Grande']];
+  const TAMANHOS = [['p', 'P', 'Pequeno'], ['m', 'M', 'Médio'], ['g', 'G', 'Grande'], ['f', 'Página', 'Página inteira']];
 
   let db, lista = [], rel = null, ativo = null, removidos = [], timer = null, pronto = false;
 
@@ -37,12 +37,55 @@ const Relatorios = (() => {
     const r = { id: uid(), tipo: raw.tipo, titulo: t(raw.titulo, 200), mudou: Date.now(), blocos: [] };
     for (const [k] of CAMPOS_REL) r[k] = t(raw[k], 500);
     for (const b of raw.blocos) {
-      const tam = ['p', 'm', 'g'].includes(b?.tam) ? b.tam : 'g';
+      const tam = ['p', 'm', 'g', 'f'].includes(b?.tam) ? b.tam : 'g';
       if (b?.tipo === 'secao') r.blocos.push({ id: uid(), tipo: 'secao', titulo: t(b.titulo, 200), texto: t(b.texto) });
-      else if (b?.tipo === 'imagem' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img)) r.blocos.push({ id: uid(), tipo: 'imagem', img: b.img, legenda: t(b.legenda, 2000), tam });
+      else if (b?.tipo === 'imagem' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img)) r.blocos.push({ id: uid(), tipo: 'imagem', img: b.img, legenda: t(b.legenda, 2000), tam, corte: corteValido(b.corte) });
       else if (b?.tipo === 'video' && link(b.url)) r.blocos.push({ id: uid(), tipo: 'video', url: link(b.url).href, legenda: t(b.legenda, 2000), tam });
     }
     return r;
+  }
+
+  /* ---------- recorte ---------- */
+  // corte: parte visível da imagem, em frações (x, y, w, h), e r = largura / altura da imagem original
+  function corteValido(c) {
+    const n = (v) => Number.isFinite(v) && v >= 0;
+    return c && n(c.x) && n(c.y) && c.w > .01 && c.h > .01 && c.x + c.w <= 1.001 && c.y + c.h <= 1.001 && c.r > .01 && c.r < 100 ? { x: c.x, y: c.y, w: c.w, h: c.h, r: c.r } : undefined;
+  }
+  function foto(b) {
+    const m = el('img', 'foto'), c = b.corte; m.src = b.img; m.alt = b.legenda || 'Imagem do relatório';
+    if (!c) return m;
+    const j = el('div', 'foto janela');
+    j.style.aspectRatio = c.w * c.r / c.h; j.style.setProperty('--r', c.w * c.r / c.h);
+    m.className = ''; m.style.cssText = `width:${100 / c.w}%;left:${-100 * c.x / c.w}%;top:${-100 * c.y / c.h}%`;
+    j.append(m);
+    return j;
+  }
+  function recortar(b) {
+    const d = $('recorte'), m = $('recImg'), q = $('recQuadro'), r = rel;
+    let c = b.corte ? { ...b.corte } : null;
+    const pinta = () => {
+      q.hidden = !c; $('recOk').disabled = !c;
+      if (c) q.style.cssText = `left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%`;
+    };
+    const aplica = (corte) => { d.close(); if (rel !== r) return; if (corte) b.corte = corte; else delete b.corte; salvar(); renderFolha(); mostrar(b.id); };
+    m.src = b.img; pinta();
+    $('recArea').onpointerdown = (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      const a = m.getBoundingClientRect(), p = (ev) => [clamp((ev.clientX - a.left) / a.width, 0, 1), clamp((ev.clientY - a.top) / a.height, 0, 1)], [x, y] = p(e), antes = c;
+      track(e, (ev) => { const [u, v] = p(ev); c = { x: Math.min(x, u), y: Math.min(y, v), w: Math.abs(u - x), h: Math.abs(v - y), r: m.naturalWidth / m.naturalHeight }; pinta(); },
+        () => { if (c !== antes && (c.w < .03 || c.h < .03)) { c = antes; pinta(); } });
+    };
+    $('recOk').onclick = () => aplica(c); $('recTudo').onclick = () => aplica(null); $('recNo').onclick = () => d.close();
+    d.showModal();
+  }
+
+  /* ---------- zoom da folha ---------- */
+  let zoomFolha = 1;
+  function darZoom(z) {
+    const s = $('relStage'), meioY = (s.scrollTop + s.clientHeight / 2) / s.scrollHeight, meioX = (s.scrollLeft + s.clientWidth / 2) / s.scrollWidth;
+    zoomFolha = clamp(z, .5, 3); $('folha').style.zoom = zoomFolha; $('relZoomFit').textContent = Math.round(zoomFolha * 100) + '%';
+    s.scrollTop = meioY * s.scrollHeight - s.clientHeight / 2; s.scrollLeft = meioX * s.scrollWidth - s.clientWidth / 2;
   }
 
   /* ---------- vídeos ---------- */
@@ -119,11 +162,12 @@ const Relatorios = (() => {
     d.addEventListener('focusin', () => { ativo = b.id; }); d.addEventListener('pointerdown', () => { ativo = b.id; });
     if (b.tipo === 'secao') d.append(campo('b-titulo', 'Título da seção', b.titulo, (v) => { b.titulo = v; }, true), campo('b-texto', 'Escreva aqui', b.texto, (v) => { b.texto = v; }));
     else {
-      if (b.tipo === 'imagem') { const m = el('img', 'foto'); m.src = b.img; m.alt = b.legenda || 'Imagem do relatório'; d.append(m); } else d.append(...video(b));
+      if (b.tipo === 'imagem') d.append(foto(b)); else d.append(...video(b));
       d.append(campo('b-legenda', 'Legenda', b.legenda, (v) => { b.legenda = v; }));
     }
     const f = el('div', 'ferramentas');
     if (b.tam) for (const [k, t, nome] of TAMANHOS) f.append(botao(t, nome, () => { b.tam = k; salvar(); renderFolha(); }, b.tam === k));
+    if (b.tipo === 'imagem') f.append(botao('Recortar', 'Recortar para aproximar uma parte', () => recortar(b)));
     if (b.tipo === 'video') f.append(botao('Link', 'Trocar o link', () => pedirVideo(b)));
     const cima = botao('↑', 'Mover para cima', () => mover(b, -1)), baixo = botao('↓', 'Mover para baixo', () => mover(b, 1));
     cima.disabled = n === 0; baixo.disabled = n === rel.blocos.length - 1;
@@ -142,7 +186,7 @@ const Relatorios = (() => {
   const mostrar = (id) => $('folha').querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
 
   function renderFolha() {
-    $('folha').hidden = !rel; $('semRel').hidden = !!rel;
+    $('folha').hidden = $('relZoom').hidden = !rel; $('semRel').hidden = !!rel;
     for (const b of $('relSide').querySelectorAll('.precisa-rel')) b.disabled = !rel;
     $('relVolta').disabled = !removidos.length;
     if (!rel) return;
@@ -230,7 +274,7 @@ const Relatorios = (() => {
     const grupos = ids.map((id) => {
       const c = cases[id];
       return grupo('Quadro: ' + nameOf(c), [
-        opcao(miniBoard(c, .1), 'Quadro inteiro', async () => imagem(await boardImage(c), 'Quadro: ' + nameOf(c), 'g')),
+        opcao(miniBoard(c, .1), 'Quadro inteiro', async () => imagem(await boardImage(c), 'Quadro: ' + nameOf(c), 'f')),
         ...c.items.filter((i) => i.img && isFoto(i)).map((i) => opcao(picture(i.img), i.ficha?.nome || i.text || 'Foto', () => imagem(i.img, legendaDe(i), 'p'))),
       ]);
     });
@@ -296,7 +340,7 @@ const Relatorios = (() => {
   }
 
   function colar(e) {
-    if (!me || area !== 'relatorios' || !rel || $('dlg').open || $('picker').open) return;
+    if (!me || area !== 'relatorios' || !rel || $('dlg').open || $('picker').open || $('recorte').open) return;
     const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
     if (f) { e.preventDefault(); doArquivo(f); }
   }
@@ -312,6 +356,8 @@ const Relatorios = (() => {
     $('relVideo').onclick = () => pedirVideo();
     $('relVolta').onclick = () => { const { b, n } = removidos.pop(); rel.blocos.splice(n, 0, b); salvar(); renderFolha(); mostrar(b.id); };
     $('relPdf').onclick = baixarPDF; $('relImprimir').onclick = imprimir; $('relExportar').onclick = exportar; $('relImportar').onclick = importar; $('relExcluir').onclick = excluir;
+    $('relZoomIn').onclick = () => darZoom(zoomFolha * 1.25); $('relZoomOut').onclick = () => darZoom(zoomFolha / 1.25); $('relZoomFit').onclick = () => darZoom(1);
+    $('relStage').addEventListener('wheel', (e) => { if (e.ctrlKey && rel) { e.preventDefault(); darZoom(zoomFolha * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
     $('pickNo').onclick = () => $('picker').close();
     document.addEventListener('paste', colar);
     addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });

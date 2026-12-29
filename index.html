@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOPE - DIE</title>
 <link rel="icon" href="img/logo.png">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
 
@@ -156,6 +156,11 @@
       <p>Nenhum relatório ainda. Escolha o tipo para começar:</p>
       <div id="semRelNovos" class="novos"></div>
     </div>
+    <div id="relZoom" class="zoom rel-zoom" hidden>
+      <button id="relZoomOut" class="btn" type="button" aria-label="Diminuir zoom">−</button>
+      <button id="relZoomFit" class="btn" type="button" title="Voltar ao tamanho normal">100%</button>
+      <button id="relZoomIn" class="btn" type="button" aria-label="Aumentar zoom">+</button>
+    </div>
   </main>
 </div>
 
@@ -166,13 +171,19 @@
   <div id="pickCorpo" class="pick-corpo"></div>
   <div class="two"><button id="pickNo" class="btn" type="button">Cancelar</button><button id="pickOk" class="btn red" type="button">Adicionar</button></div>
 </dialog>
+<dialog id="recorte" class="recorte" aria-labelledby="recTit">
+  <h3 id="recTit">Recortar imagem</h3>
+  <p>Arraste sobre a parte que você quer aproximar. A imagem original continua guardada.</p>
+  <div class="rec-fundo"><div id="recArea" class="rec-area"><img id="recImg" alt="Imagem a recortar" draggable="false"><span id="recQuadro" class="rec-quadro" hidden></span></div></div>
+  <div class="tres"><button id="recNo" class="btn" type="button">Cancelar</button><button id="recTudo" class="btn" type="button">Imagem inteira</button><button id="recOk" class="btn red" type="button">Usar recorte</button></div>
+</dialog>
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=11"></script>
-<script src="js/art.js?v=11"></script>
-<script src="js/relatorio-pdf.js?v=11"></script>
-<script src="js/relatorios.js?v=11"></script>
-<script src="js/board.js?v=11"></script>
+<script src="js/auth.js?v=12"></script>
+<script src="js/art.js?v=12"></script>
+<script src="js/relatorio-pdf.js?v=12"></script>
+<script src="js/relatorios.js?v=12"></script>
+<script src="js/board.js?v=12"></script>
 </body>
 </html>
