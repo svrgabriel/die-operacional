@@ -295,12 +295,12 @@ function miniBoard(c, k) {
   return m;
 }
 
-/* Quadro inteiro como imagem: o navegador desenha a cópia dentro de um SVG com o CSS e as fontes embutidos */
+/* Quadro inteiro como imagem: o navegador desenha a cópia dentro de um SVG com o CSS, as fontes e a cortiça embutidos */
 async function boardCanvas(c, k = 1) {   // k: 2 dobra a resolução
   const dataURL = async (url) => { const b = await (await fetch(url)).blob(); return new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }); };
   const href = document.querySelector('link[rel=stylesheet]').href;
   let css = await (await fetch(href)).text();
-  for (const [all, u] of css.matchAll(/url\((\.\.\/fonts\/[^)]+)\)/g)) css = css.replace(all, `url(${await dataURL(new URL(u, href))})`);
+  for (const [all, u] of css.matchAll(/url\((\.\.\/(?:fonts|img)\/[^)]+)\)/g)) css = css.replace(all, `url(${await dataURL(new URL(u, href))})`);
   const bd = boardCopy(c);
   bd.style.display = 'block';
   const xml = `<svg xmlns="${NS}" width="${W * k}" height="${H * k}" viewBox="0 0 ${W} ${H}"><style><![CDATA[${css}]]></style><foreignObject width="${W}" height="${H}">${new XMLSerializer().serializeToString(bd)}</foreignObject></svg>`;

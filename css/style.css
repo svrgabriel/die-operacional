@@ -4,7 +4,7 @@
 :root{
   --topo:65px;
   --bg:#0a0a0a; --panel:#111; --line:#262626; --red:#c40000; --red-dark:#1f0f0f; --red-line:#5c1616;
-  --text:#fff; --muted:#a3a3a3; --board:#bdc8ce; --ink:#2b2b2d;
+  --text:#fff; --muted:#a3a3a3; --board:#d69e58; --ink:#2b2b2d;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -95,7 +95,7 @@ input:not([type=range]):focus{border-color:var(--red);outline:none}
 .mode-hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);margin:0;padding:7px 14px;background:#1a0c0cf2;border:1px solid var(--red);border-radius:4px;font-size:13px;width:max-content;max-width:90%;pointer-events:none}
 
 /* quadro */
-.board{position:relative;width:1600px;height:1000px;transform-origin:0 0;background:radial-gradient(ellipse at 45% 40%,#c3cdd3,#b7c3ca);color:var(--ink);overflow:hidden;box-shadow:0 10px 40px #000;user-select:none;-webkit-user-select:none;font-family:"Mao","Segoe Print",cursive;color-scheme:light}
+.board{position:relative;width:1600px;height:1000px;transform-origin:0 0;background:radial-gradient(ellipse at 45% 40%,#0000 55%,#3a1f0633),#d69e58 url(../img/cortica.jpg);color:var(--ink);overflow:hidden;box-shadow:0 10px 40px #000;user-select:none;-webkit-user-select:none;font-family:"Mao","Segoe Print",cursive;color-scheme:light}
 .item{position:absolute;left:0;top:0;cursor:grab;touch-action:none}
 .box{pointer-events:none;outline:calc(3px*var(--k)) dashed #ff2f2f;outline-offset:calc(5px*var(--k))}
 .box>*{pointer-events:auto}
