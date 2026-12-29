@@ -9,7 +9,7 @@ const Relatorios = (() => {
   const CAMPOS_REL = [['data', 'Data'], ['local', 'Local'], ['responsavel', 'Responsável'], ['equipe', 'Equipe']];
   const TAMANHOS = [['p', 'P', 'Pequeno'], ['m', 'M', 'Médio'], ['g', 'G', 'Grande'], ['f', 'Página', 'Página inteira']];
 
-  let db, lista = [], rel = null, ativo = null, removidos = [], timer = null, pronto = false;
+  let db, lista = [], rel = null, ativo = null, removidos = [], timer = null, pronto = false, leitura = false;
 
   /* ---------- armazenamento ---------- */
   const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -34,11 +34,11 @@ const Relatorios = (() => {
   function limpar(raw) {
     if (!raw || !Object.hasOwn(TIPOS, raw.tipo) || !Array.isArray(raw.blocos)) return null;
     const t = (v, n = 20000) => (typeof v === 'string' ? v.slice(0, n) : '');
-    const r = { id: uid(), tipo: raw.tipo, titulo: t(raw.titulo, 200), mudou: Date.now(), blocos: [] };
-    for (const [k] of CAMPOS_REL) r[k] = t(raw[k], 500);
+    const r = { id: uid(), tipo: raw.tipo, titulo: t(raw.titulo, 1000), mudou: Date.now(), blocos: [] };
+    for (const [k] of CAMPOS_REL) r[k] = t(raw[k], 5000);
     for (const b of raw.blocos) {
       const tam = ['p', 'm', 'g', 'f'].includes(b?.tam) ? b.tam : 'g';
-      if (b?.tipo === 'secao') r.blocos.push({ id: uid(), tipo: 'secao', titulo: t(b.titulo, 200), texto: t(b.texto) });
+      if (b?.tipo === 'secao') r.blocos.push({ id: uid(), tipo: 'secao', titulo: t(b.titulo, 1000), texto: t(b.texto, 200000) });
       else if (b?.tipo === 'imagem' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img)) r.blocos.push({ id: uid(), tipo: 'imagem', img: b.img, legenda: t(b.legenda, 2000), tam, corte: corteValido(b.corte) });
       else if (b?.tipo === 'video' && link(b.url)) r.blocos.push({ id: uid(), tipo: 'video', url: link(b.url).href, legenda: t(b.legenda, 2000), tam });
     }
@@ -109,6 +109,7 @@ const Relatorios = (() => {
 
   /* ---------- texto editável ---------- */
   function campo(classe, rotulo, valor, aoMudar, umaLinha, vazio = rotulo) {
+    if (leitura) return el('div', ('texto ' + classe).trim(), valor);
     const d = el('div', 'edita ' + classe, valor);
     d.contentEditable = 'true'; d.dataset.vazio = vazio;
     d.setAttribute('role', 'textbox'); d.setAttribute('aria-label', rotulo); if (!umaLinha) d.setAttribute('aria-multiline', 'true');
@@ -159,12 +160,13 @@ const Relatorios = (() => {
 
   function blocoNode(b, n) {
     const d = el('section', `bloco ${b.tipo} ${b.tam || 'g'}`); d.dataset.id = b.id;
-    d.addEventListener('focusin', () => { ativo = b.id; }); d.addEventListener('pointerdown', () => { ativo = b.id; });
+    if (!leitura) d.addEventListener('focusin', () => { ativo = b.id; }), d.addEventListener('pointerdown', () => { ativo = b.id; });
     if (b.tipo === 'secao') d.append(campo('b-titulo', 'Título da seção', b.titulo, (v) => { b.titulo = v; }, true), campo('b-texto', 'Escreva aqui', b.texto, (v) => { b.texto = v; }));
     else {
       if (b.tipo === 'imagem') d.append(foto(b)); else d.append(...video(b));
       d.append(campo('b-legenda', 'Legenda', b.legenda, (v) => { b.legenda = v; }));
     }
+    if (leitura) return d;
     const f = el('div', 'ferramentas');
     if (b.tam) for (const [k, t, nome] of TAMANHOS) f.append(botao(t, nome, () => { b.tam = k; salvar(); renderFolha(); }, b.tam === k));
     if (b.tipo === 'imagem') f.append(botao('Recortar', 'Recortar para aproximar uma parte', () => recortar(b)));
@@ -194,8 +196,8 @@ const Relatorios = (() => {
     logo.src = 'img/logo.png'; logo.alt = 'Brasão do BOPE';
     marca.append(el('strong', '', 'BOPE - DIE'), el('span', '', TIPOS[rel.tipo].titulo)); topo.append(logo, marca);
     const dados = el('div', 'f-dados');
-    for (const [k, nome] of CAMPOS_REL) { const l = el('div'); l.append(el('span', '', nome), campo('', nome, rel[k], (v) => { rel[k] = v; }, k !== 'equipe', 'Preencher')); dados.append(l); }
-    const corpo = el('div', 'f-corpo'); corpo.append(...rel.blocos.map(blocoNode));
+    for (const [k, nome] of CAMPOS_REL) { if (leitura && !rel[k]) continue; const l = el('div'); l.append(el('span', '', nome), campo('', nome, rel[k], (v) => { rel[k] = v; }, k !== 'equipe', 'Preencher')); dados.append(l); }
+    const corpo = el('div', 'f-corpo'); corpo.append(...rel.blocos.filter((b) => !leitura || b.tipo !== 'secao' || b.titulo || b.texto).map(blocoNode));
     $('folha').replaceChildren(topo, campo('f-titulo', 'Título do relatório', rel.titulo, (v) => { rel.titulo = v; }, true), dados, corpo);
   }
 
@@ -296,9 +298,64 @@ const Relatorios = (() => {
     d.showModal();
   }
 
+  /* ---------- compartilhar por link ---------- */
+  const semPartilha = ({ partilha, ...r }) => r;
+  async function copiar(texto, aviso) {
+    try { await navigator.clipboard.writeText(texto); toast(aviso); } catch { toast('O navegador não deixou copiar. Selecione o texto e copie com Ctrl+C.'); }
+  }
+  async function compartilhar() {
+    const d = $('partilha'), r = rel, anotar = (p) => { if (p) r.partilha = p; else delete r.partilha; return gravar(r); };
+    await flush();
+    const pinta = () => {
+      const p = r.partilha;
+      $('parNovo').hidden = !!p; $('parPronto').hidden = !p; $('parErro').textContent = '';
+      if (!p) return;
+      $('parLink').value = Compartilhar.enderecoDe(p.id); $('parCodigo').value = p.codigo;
+      $('parMudou').hidden = $('parAtualizar').hidden = r.mudou === p.em;
+    };
+    const fazer = (b, espera, fn, aviso) => async () => {
+      const nome = b.textContent, todos = d.querySelectorAll('button');
+      for (const x of todos) x.disabled = true;
+      b.textContent = espera; $('parErro').textContent = '';
+      let erro = '';
+      try { await anotar(await fn()); toast(aviso); }
+      catch (e) {
+        console.error(e);
+        erro = e.message === 'grande' ? 'Este relatório tem imagens demais para um link. Remova algumas ou envie o PDF.'
+          : e.message === 'negado' ? 'O banco recusou a gravação. Confira se as regras do Firebase foram publicadas.'
+            : 'Não foi possível falar com o banco. Confira sua internet e tente de novo.';
+      }
+      for (const x of todos) x.disabled = false;
+      b.textContent = nome; pinta(); $('parErro').textContent = erro;
+    };
+    $('parCriar').onclick = fazer($('parCriar'), 'Criando...', () => Compartilhar.criar(r), 'Link criado.');
+    $('parAtualizar').onclick = fazer($('parAtualizar'), 'Atualizando...', () => Compartilhar.atualizar(r, anotar), 'Link atualizado.');
+    $('parDesligar').onclick = fazer($('parDesligar'), 'Desligando...', async () => { await Compartilhar.desligar(r, anotar); return null; }, 'Link desligado.');
+    $('parCopiaLink').onclick = () => copiar($('parLink').value, 'Link copiado.');
+    $('parCopiaCodigo').onclick = () => copiar($('parCodigo').value, 'Código copiado.');
+    $('parLink').onfocus = $('parCodigo').onfocus = (e) => e.target.select();
+    $('parFechar').onclick = () => d.close();
+    d.oncancel = (e) => { if ($('parFechar').disabled) e.preventDefault(); };
+    pinta(); d.showModal();
+  }
+
+  /* Quem abriu o link: só a folha, sem edição e sem gravar nada neste navegador */
+  function mostrarCopia(raw) {
+    const r = limpar(raw);
+    if (!r) return false;
+    leitura = true; rel = r;
+    document.body.classList.add('leitura');
+    $('app').hidden = $('relStage').hidden = false; $('side').hidden = document.querySelector('.stage-wrap').hidden = $('menuBtn').hidden = true;
+    $('areaName').textContent = 'Relatório compartilhado - DIE';
+    document.title = (r.titulo || TIPOS[r.tipo].titulo) + ' - BOPE DIE';
+    ligarZoom(); $('verPdf').onclick = baixarPDF; $('verImprimir').onclick = imprimir;
+    renderFolha();
+    return true;
+  }
+
   function exportar() {
     const a = el('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(rel)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(semPartilha(rel))], { type: 'application/json' }));
     a.download = 'relatorio-' + (slug(rel.titulo) || rel.tipo) + '.json';
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
@@ -312,14 +369,19 @@ const Relatorios = (() => {
     });
   }
   async function excluir() {
-    if (!me.admin || !await ask({ title: 'Excluir relatório?', text: `"${rel.titulo || 'Sem título'}" será apagado deste navegador. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+    if (!me.admin || !await ask({ title: 'Excluir relatório?', text: `"${rel.titulo || 'Sem título'}" será apagado deste navegador${rel.partilha ? ' e o link compartilhado vai parar de funcionar' : ''}. Isso não pode ser desfeito.`, ok: 'Excluir', danger: true })) return;
+    if (rel.partilha) {
+      const r = rel;
+      try { await Compartilhar.desligar(r, (p) => { r.partilha = p; return gravar(r); }); }
+      catch { return toast('Não foi possível desligar o link compartilhado, então o relatório não foi excluído. Confira sua internet e tente de novo.'); }
+    }
     clearTimeout(timer); timer = null;
     await req(loja('readwrite').delete(rel.id));
     lista = lista.filter((r) => r !== rel); rel = null;
     abrirRel(lista[0] || null);
   }
   async function baixarPDF() {
-    const b = $('relPdf'), r = rel, nome = b.textContent;
+    const b = $(leitura ? 'verPdf' : 'relPdf'), r = rel, nome = b.textContent;
     if (b.disabled) return;
     await flush();
     b.disabled = true; b.textContent = 'Gerando o PDF...';
@@ -340,9 +402,14 @@ const Relatorios = (() => {
   }
 
   function colar(e) {
-    if (!me || area !== 'relatorios' || !rel || $('dlg').open || $('picker').open || $('recorte').open) return;
+    if (!me || area !== 'relatorios' || !rel || $('dlg').open || $('picker').open || $('recorte').open || $('partilha').open) return;
     const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
     if (f) { e.preventDefault(); doArquivo(f); }
+  }
+
+  function ligarZoom() {
+    $('relZoomIn').onclick = () => darZoom(zoomFolha * 1.25); $('relZoomOut').onclick = () => darZoom(zoomFolha / 1.25); $('relZoomFit').onclick = () => darZoom(1);
+    $('relStage').addEventListener('wheel', (e) => { if (e.ctrlKey && rel) { e.preventDefault(); darZoom(zoomFolha * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
   }
 
   /* Chamado sempre que a aba é aberta; só monta uma vez */
@@ -356,8 +423,7 @@ const Relatorios = (() => {
     $('relVideo').onclick = () => pedirVideo();
     $('relVolta').onclick = () => { const { b, n } = removidos.pop(); rel.blocos.splice(n, 0, b); salvar(); renderFolha(); mostrar(b.id); };
     $('relPdf').onclick = baixarPDF; $('relImprimir').onclick = imprimir; $('relExportar').onclick = exportar; $('relImportar').onclick = importar; $('relExcluir').onclick = excluir;
-    $('relZoomIn').onclick = () => darZoom(zoomFolha * 1.25); $('relZoomOut').onclick = () => darZoom(zoomFolha / 1.25); $('relZoomFit').onclick = () => darZoom(1);
-    $('relStage').addEventListener('wheel', (e) => { if (e.ctrlKey && rel) { e.preventDefault(); darZoom(zoomFolha * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); } }, { passive: false });
+    ligarZoom(); $('relLink').hidden = !Compartilhar.ativo(); $('relLink').onclick = compartilhar;
     $('pickNo').onclick = () => $('picker').close();
     document.addEventListener('paste', colar);
     addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
@@ -367,5 +433,5 @@ const Relatorios = (() => {
     abrirRel(lista.find((r) => r.id === ultimo) || lista.sort((a, b) => b.criado - a.criado)[0] || null);
   }
 
-  return { abrir, flush };
+  return { abrir, flush, mostrarCopia };
 })();

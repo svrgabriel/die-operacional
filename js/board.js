@@ -906,6 +906,8 @@ function loadAll() {
 }
 
 function start() {
+  const id = Compartilhar.idDoLink();
+  if (id) return Compartilhar.telaCodigo(id);   // link de relatório: não passa pelo login
   me = Auth.current();
   $('login').hidden = !!me; $('app').hidden = !me;
   if (!me) return $('user').focus();

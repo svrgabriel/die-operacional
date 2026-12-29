@@ -250,6 +250,22 @@ dialog label{display:block;font-size:13px;color:#ccc;margin-bottom:5px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (max-width:820px){.folha{--lado:18px;padding:24px var(--lado) 40px}.rel-stage{padding:12px 10px 50px}.f-dados{grid-template-columns:1fr}.bloco.p,.bloco.m{width:100%}}
 
+/* link de relatório */
+.codigo{letter-spacing:2px;text-transform:uppercase;font-weight:700}
+.codigo::placeholder{font-weight:400;color:#777}
+.copia{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}
+.copia .btn{padding:11px 14px}
+.partilha{width:min(460px,calc(100vw - 32px))}
+.partilha .btn+.btn,.partilha #parFechar{margin-top:8px}
+.ver{display:none;margin-left:auto;gap:8px}
+.ver .btn{width:auto;white-space:nowrap}
+.leitura .ver{display:flex}
+@media (max-width:480px){.leitura{--topo:65px}.leitura .top{padding-top:0;flex-wrap:nowrap;align-content:normal}.leitura .top>img{display:block}}
+.leitura .tabs,.leitura .who{display:none}
+.leitura .app{grid-template:var(--topo) minmax(0,1fr)/minmax(0,1fr)}
+.texto{white-space:pre-wrap;overflow-wrap:anywhere}
+.texto:empty{display:none}
+
 /* PDF: só a folha, em papel branco */
 @media print{
   @page{margin:14mm}

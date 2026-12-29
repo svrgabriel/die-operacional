@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOPE - DIE</title>
 <link rel="icon" href="img/logo.png">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 
@@ -25,6 +25,22 @@
   <p class="login-foot">Corporação de MTA (roleplay)</p>
 </main>
 
+<!-- LINK DE RELATÓRIO: pede só o código -->
+<main id="codigoTela" class="login" hidden>
+  <form id="codigoForm" class="login-box" autocomplete="off">
+    <img src="img/logo.png" alt="Brasão do BOPE" class="login-logo">
+    <h1>Relatório compartilhado</h1>
+    <p class="sub">Peça o código a quem enviou o link.</p>
+    <p id="codigoErro" class="error" role="alert"></p>
+    <div id="codigoCampos">
+      <label for="codigo">Código</label>
+      <input id="codigo" class="codigo" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX" required>
+      <button id="codigoOk" class="btn red" type="submit">Ver relatório</button>
+    </div>
+  </form>
+  <p class="login-foot">Corporação de MTA (roleplay)</p>
+</main>
+
 <!-- BOARD -->
 <div id="app" class="app" hidden>
   <header class="top">
@@ -39,6 +55,10 @@
       <button type="button" data-area="mapas">Mapas</button>
       <button type="button" data-area="relatorios">Relatórios</button>
     </nav>
+    <div class="ver">
+      <button id="verPdf" class="btn red" type="button">Baixar em PDF</button>
+      <button id="verImprimir" class="btn" type="button">Imprimir</button>
+    </div>
     <div class="who">
       <span id="whoName"></span>
       <button id="accountsBtn" class="btn admin-only" type="button">Contas</button>
@@ -141,6 +161,7 @@
     </section>
     <section>
       <h2>Arquivo</h2>
+      <button id="relLink" class="btn red precisa-rel" type="button" hidden>Compartilhar por link</button>
       <button id="relPdf" class="btn red precisa-rel" type="button">Baixar em PDF</button>
       <button id="relImprimir" class="btn precisa-rel" type="button">Imprimir</button>
       <div class="two">
@@ -177,13 +198,33 @@
   <div class="rec-fundo"><div id="recArea" class="rec-area"><img id="recImg" alt="Imagem a recortar" draggable="false"><span id="recQuadro" class="rec-quadro" hidden></span></div></div>
   <div class="tres"><button id="recNo" class="btn" type="button">Cancelar</button><button id="recTudo" class="btn" type="button">Imagem inteira</button><button id="recOk" class="btn red" type="button">Usar recorte</button></div>
 </dialog>
+<dialog id="partilha" class="partilha" aria-labelledby="parTit">
+  <h3 id="parTit">Compartilhar relatório</h3>
+  <div id="parNovo">
+    <p>Quem receber o link vê só este relatório, sem login e sem editar. Para abrir, precisa do código.</p>
+    <button id="parCriar" class="btn red" type="button">Criar link e código</button>
+  </div>
+  <div id="parPronto" hidden>
+    <label for="parLink">Link</label>
+    <div class="copia"><input id="parLink" readonly><button id="parCopiaLink" class="btn" type="button">Copiar</button></div>
+    <label for="parCodigo">Código</label>
+    <div class="copia"><input id="parCodigo" class="codigo" readonly><button id="parCopiaCodigo" class="btn" type="button">Copiar</button></div>
+    <p id="parMudou">O relatório mudou depois do compartilhamento. Quem abrir o link ainda vê a versão anterior.</p>
+    <button id="parAtualizar" class="btn red" type="button">Atualizar o link com a versão atual</button>
+    <button id="parDesligar" class="btn danger" type="button">Desligar o link</button>
+  </div>
+  <p id="parErro" class="error" role="alert"></p>
+  <button id="parFechar" class="btn" type="button">Fechar</button>
+</dialog>
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=12"></script>
-<script src="js/art.js?v=12"></script>
-<script src="js/relatorio-pdf.js?v=12"></script>
-<script src="js/relatorios.js?v=12"></script>
-<script src="js/board.js?v=12"></script>
+<script src="js/auth.js?v=13"></script>
+<script src="js/art.js?v=13"></script>
+<script src="js/config.js?v=13"></script>
+<script src="js/compartilhar.js?v=13"></script>
+<script src="js/relatorio-pdf.js?v=13"></script>
+<script src="js/relatorios.js?v=13"></script>
+<script src="js/board.js?v=13"></script>
 </body>
 </html>
