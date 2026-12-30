@@ -882,7 +882,7 @@ function openArea(a, aberto = null) {
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
-  else if (a === 'compartilhado') Conteudo.pintar();
+  else if (a === 'compartilhado') Conteudo.entrar();
   else Contas.abrir();
   Conteudo.barra();
   $('areaName').textContent = AREAS[a];

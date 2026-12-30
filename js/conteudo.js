@@ -19,14 +19,42 @@ const Conteudo = (() => {
   }
   const participantes = (quem) => { const n = Object.keys(quem || {}).length; return n === 0 ? 'Só o admin' : n === 1 ? '1 pessoa' : n + ' pessoas'; };
 
+  /* ---------- filtros: tipo e, só para o admin (só ele lê a lista de contas), usuário que participa ---------- */
+  const filtro = { tipo: '', quem: '' };
+  function pintarFiltros(todos) {
+    $('compFiltros').hidden = !todos.length;
+    const doUsuario = todos.filter((c) => !filtro.quem || c.quem?.[filtro.quem]);
+    for (const b of document.querySelectorAll('[data-filtro]')) {
+      const t = b.dataset.filtro;
+      b.setAttribute('aria-pressed', t === filtro.tipo);
+      b.dataset.n = doUsuario.filter((c) => !t || c.tipo === t).length;
+    }
+  }
+  function opcoesQuem() {
+    $('filtroQuemCx').hidden = !me.admin || !contas?.length;
+    if (!contas) return;
+    if (!contas.some((c) => c.id === filtro.quem)) filtro.quem = '';
+    const op = (t, v) => { const o = el('option', '', t); o.value = v; return o; };
+    const grupo = (nome, cargo) => { const g = el('optgroup'), cs = contas.filter((c) => c.cargo === cargo); g.label = nome; g.append(...cs.map((c) => op(c.usuario, c.id))); return cs.length ? [g] : []; };
+    $('filtroQuem').replaceChildren(op('Todos', ''), ...grupo('Membros', 'membro'), ...grupo('Alunos', 'aluno'));
+    $('filtroQuem').value = filtro.quem;
+  }
+  const lerContas = async () => { contas = (await Equipe.contas()).filter((c) => !c.excluida); opcoesQuem(); };
+  function entrar() {
+    pintar();
+    if (me.admin) lerContas().then(pintar, (e) => console.warn('contas para o filtro', e));   // sem a lista, o filtro de tipo continua
+  }
+
   function pintar() {
     if (area !== 'compartilhado') return;
-    const itens = Equipe.compartilhados().filter((c) => docDe(c.tipo, c.id));
+    const todos = Equipe.compartilhados().filter((c) => docDe(c.tipo, c.id));
+    pintarFiltros(todos);
+    const itens = todos.filter((c) => (!filtro.tipo || c.tipo === filtro.tipo) && (!filtro.quem || c.quem?.[filtro.quem]));
     $('compAdmin').hidden = !me.admin;
     $('compTxt').textContent = me.admin ? 'O que você criar aqui aparece só para quem você adicionar. Membros editam; alunos só visualizam.'
       : me.cargo === 'aluno' ? 'Aqui aparece o que o admin liberou para você visualizar.' : 'Aqui aparece o que o admin compartilhou com você. O que você editar muda para todos que participam.';
     $('compVazio').hidden = itens.length > 0;
-    $('compVazio').textContent = me.admin ? 'Nada compartilhado ainda.' : 'Nada foi compartilhado com você ainda.';
+    $('compVazio').textContent = todos.length ? 'Nada encontrado com esse filtro.' : me.admin ? 'Nada compartilhado ainda.' : 'Nada foi compartilhado com você ainda.';
     $('compLista').replaceChildren(...itens.map((c) => {
       let pe = null;
       if (me.admin) {
@@ -59,7 +87,7 @@ const Conteudo = (() => {
     const d = $('pessoas');
     pessoasDe = id; $('pesErro').textContent = ''; $('pesLista').replaceChildren(el('p', '', 'Carregando as contas...')); $('pesOk').disabled = true;
     if (!d.open) d.showModal();
-    try { contas = (await Equipe.contas()).filter((c) => !c.excluida); } catch { $('pesLista').replaceChildren(); $('pesErro').textContent = SEM_BANCO; return; }
+    try { await lerContas(); } catch { $('pesLista').replaceChildren(); $('pesErro').textContent = SEM_BANCO; return; }
     const quem = id ? Equipe.comp(id)?.quem || {} : {};
     const grupo = (nome, cargo) => {
       const s = el('fieldset'); s.append(el('legend', '', nome));
@@ -120,10 +148,12 @@ const Conteudo = (() => {
   function iniciar() {
     $('compInv').onclick = novaInv; $('compMapa').onclick = novoMapa;
     for (const b of document.querySelectorAll('[data-comp-rel]')) b.onclick = () => novoRel(b.dataset.compRel);
+    for (const b of document.querySelectorAll('[data-filtro]')) b.onclick = () => { filtro.tipo = b.dataset.filtro; pintar(); };
+    $('filtroQuem').onchange = () => { filtro.quem = $('filtroQuem').value; pintar(); };
     $('foraVoltar').onclick = () => openArea(fora.volta);
     $('foraPessoas').onclick = () => pessoas(fora.id);
     $('pesNo').onclick = () => $('pessoas').close(); $('membroFechar').onclick = () => $('membro').close();
     $('invMover').onclick = () => mover('investigacoes', cur?.id); $('relMover').onclick = () => mover('relatorios', Relatorios.aberto()?.id);
   }
-  return { iniciar, pintar, mudou, barra, mover, verMembro };
+  return { iniciar, entrar, mudou, barra, mover, verMembro };
 })();
