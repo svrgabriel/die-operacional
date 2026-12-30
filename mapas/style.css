@@ -64,3 +64,12 @@ select { padding: 7px 8px; border: 1px solid #2a2a2a; border-radius: 4px; backgr
 .fora .proprios, .so-ver aside { display: none; }
 .so-ver #map { max-width: calc(100vw - 34px); max-height: calc(100vh - 110px); }
 .so-ver .marker { cursor: default; pointer-events: none; }
+
+/* seta reta e espelhar */
+.cheio + .hint { margin-top: 10px; }
+[aria-pressed=true]:not(.cores button) { border-color: #c40000; background: #2a1010; }
+.cores { display: flex; gap: 8px; margin-bottom: 10px; }
+.cores button { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid #444; }
+.cores button[aria-pressed=true] { box-shadow: 0 0 0 2px #111, 0 0 0 4px #e8e8e8; }
+#espelhar { margin-bottom: 10px; }
+.desenhando #stage, .desenhando .marker { cursor: crosshair; touch-action: none; }

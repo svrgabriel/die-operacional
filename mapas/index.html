@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="../img/icone-192.png">
 <!-- Esta página abre dentro do site da DIE, depois do login. Aberta sozinha, volta para a entrada. -->
 <script>if (top === self) location.replace("../index.html");</script>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <main>
@@ -26,15 +26,18 @@
       <button id="excluir" class="cheio danger">Excluir mapa</button>
     </section>
     <section>
-      <h2>Ícones</h2>
+      <h2>Ícones e setas</h2>
+      <button id="setaReta" class="cheio" aria-pressed="false">Desenhar seta reta</button>
       <p class="hint">Clique ou arraste para o mapa.</p>
       <div id="icons" class="grid icons"></div>
       <label class="upload">+ Enviar ícone<input id="iconUpload" type="file" accept="image/*" multiple hidden></label>
     </section>
     <section id="selPanel" hidden>
-      <h2>Ícone selecionado</h2>
-      <label class="row">Tamanho <input id="size" type="range" min="0.5" max="40" step="0.5"></label>
+      <h2>Item selecionado</h2>
+      <label class="row"><span id="tamanhoTxt">Tamanho</span> <input id="size" type="range" min="0.5" max="40" step="0.5"></label>
       <label class="row">Rotação <input id="rot" type="range" min="-180" max="180" step="1"></label>
+      <div id="cores" class="cores" role="group" aria-label="Cor da seta" hidden></div>
+      <button id="espelhar" class="cheio">Espelhar</button>
       <div class="row">
         <button id="dup">Duplicar</button>
         <button id="del" class="danger">Remover</button>
@@ -52,7 +55,7 @@
       <button id="download" class="primary" disabled>Baixar imagem</button>
     </section>
     <section>
-      <button id="clear">Limpar ícones do mapa</button>
+      <button id="clear">Limpar ícones e setas do mapa</button>
     </section>
   </aside>
   <div id="workspace">
@@ -63,6 +66,6 @@
     </div>
   </div>
 </main>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

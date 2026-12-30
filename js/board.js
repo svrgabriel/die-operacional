@@ -13,7 +13,7 @@ let cases = {};          // id -> { id, criado, items, links }
 let icons = [];          // ícones enviados: { id, nome, img }
 let cur = null;          // investigação aberta
 let sel = null;          // { item } ou { link }
-let mode = null;         // null | 'linha' | 'caneta'
+let mode = null;         // null | 'linha' | 'reta' | 'caneta'
 let from = null;         // primeiro alfinete da linha
 let penColor = CORES.vermelho;
 let scale = 1, zoom = 1;
@@ -95,6 +95,7 @@ function clean(raw, daEquipe) {
     if (r.type === 'title') { if (title) continue; title = true; }
     const i = { id: r.id, type: r.type, x: num(r.x, W / 2, 0, W), y: num(r.y, H / 2, 0, H), s: num(r.s, 1, MIN, MAX), rot: num(r.rot, 0, -180, 180), color: hex(r.color, CORES.preto) };
     if (Number.isFinite(r.o)) i.o = r.o;
+    if (r.esp && podeEspelhar(i)) i.esp = true;
     if (typeof r.text === 'string') i.text = r.text.slice(0, 2000);
     if (typeof r.img !== 'string') { /* sem imagem */ } else if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(r.img) || (daEquipe && Equipe.REF.test(r.img))) i.img = r.img;
     if (r.type === 'icon') { if (!i.img) continue; if (r.avulsa) i.avulsa = true; if (r.semDescricao) i.semDescricao = true; }
@@ -170,6 +171,8 @@ function attach(pin, x, y) {
 }
 
 /* ---------- desenho do quadro ---------- */
+/* Espelhar inverte só a figura: ficha e descrição continuam legíveis */
+const podeEspelhar = (i) => ['photo', 'icon', 'art', 'draw'].includes(i?.type);
 function place(n, i, c) {
   const p = pos(i, c);
   n.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-50%) rotate(${i.rot}deg) scale(${i.s})`;
@@ -235,6 +238,7 @@ function node(i, c) {
     s.append(svgEl('path', { d: i.d, fill: 'none', stroke: i.color, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }), svgEl('path', { d: i.d, class: 'hit' }));
     n.append(s);
   }
+  if (i.esp) n.querySelector('.photo>*, img, svg')?.classList.add('espelho');
   place(n, i, c);
   return n;
 }
@@ -382,13 +386,14 @@ function syncSelection() {
   $('rot').value = free ? i.rot : 0;
   $('editText').disabled = !(i && hasText(i));
   $('swapPhoto').disabled = !isFoto(i);
+  $('espelhar').disabled = !podeEspelhar(i); $('espelhar').setAttribute('aria-pressed', !!i?.esp);
   $('fichaBtn').disabled = !isFoto(i);
   $('fichaBtn').textContent = i?.avulsa ? (i.semDescricao ? 'Pôr descrição' : 'Tirar descrição') : i?.ficha ? 'Tirar ficha' : 'Pôr ficha';
   $('toFront').disabled = $('toBack').disabled = !free;
   $('dup').disabled = !free || i.type === 'title';
   $('del').disabled = !sel || i?.type === 'title';
   $('undo').disabled = !history.length;
-  const c = mode === 'caneta' ? penColor : i && hasColor(i) ? i.color : null;
+  const c = mode === 'caneta' || mode === 'reta' ? penColor : i && hasColor(i) ? i.color : null;
   for (const b of $('colors').children) { b.classList.toggle('on', b.dataset.c === c); b.disabled = c == null; b.setAttribute('aria-pressed', b.dataset.c === c); }
 }
 
@@ -456,6 +461,7 @@ function setMode(m) {
 }
 function hint() {
   const t = mode === 'linha' ? (from ? 'Clique no segundo ponto para ligar. Esc para sair.' : 'Clique no primeiro ponto ou alfinete. Esc para sair.')
+    : mode === 'reta' ? 'Arraste do início até a ponta da seta. A cor é escolhida em "Item selecionado". Esc para sair.'
     : mode === 'caneta' ? 'Desenhe no quadro. A cor é escolhida em "Item selecionado". Esc para sair.' : '';
   $('modeHint').textContent = t; $('modeHint').hidden = !t;
 }
@@ -501,6 +507,26 @@ function penStart(e) {
   });
 }
 
+/* Seta reta: é um traço deitado, girado para o ângulo em que foi arrastado */
+const caminhoSeta = (l) => `M3 17L${l - 3} 17M${l - 27} 3L${l - 3} 17L${l - 27} 31`;
+function arrowStart(e) {
+  const a = boardPoint(e), s = svgEl('svg', { class: 'strings', viewBox: `0 0 ${W} ${H}` });
+  const path = svgEl('path', { fill: 'none', stroke: penColor, 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  let b = a;
+  const medida = () => { const l = Math.hypot(b.x - a.x, b.y - a.y); return l < 12 ? [200, 0] : [Math.round(clamp(l, 40, W)), Math.round(Math.atan2(b.y - a.y, b.x - a.x) * 1800 / Math.PI) / 10]; };   // só um clique: seta padrão para a direita
+  busy = true; s.append(path); $('board').append(s);
+  track(e, (ev) => {
+    b = boardPoint(ev); const [l, g] = medida();
+    path.setAttribute('d', caminhoSeta(l)); path.setAttribute('transform', `translate(${a.x} ${a.y}) rotate(${g}) translate(0 -17)`);
+  }, (ev) => {
+    busy = false; s.remove();
+    if (ev.type === 'pointercancel') return;
+    const [l, rot] = medida(), r = rot * Math.PI / 180;
+    const i = make('draw', clamp(a.x + Math.cos(r) * l / 2, 0, W), clamp(a.y + Math.sin(r) * l / 2, 0, H), { d: caminhoSeta(l), w: l, h: 34, rot, color: penColor });
+    setMode(null); change(() => { cur.items.push(i); sel = { item: i.id }; });
+  });
+}
+
 /* Acompanha um ponteiro até soltar */
 function track(e, move, end) {
   const id = e.pointerId;
@@ -534,6 +560,7 @@ $('board').addEventListener('pointerdown', (e) => {
   if (mode) e.preventDefault();
   if (mode === 'linha') return stringClick(e);
   if (mode === 'caneta') return penStart(e);
+  if (mode === 'reta') return arrowStart(e);
 
   if (e.target.closest('.grip')) return resize(e);
   const link = e.target.dataset.link;
@@ -591,6 +618,7 @@ const TOOLS = [
   { nome: 'Anotação', pic: () => small('<path d="M8 14H42M8 24H36M8 34H28" stroke="#2b2b2d" stroke-width="3" stroke-linecap="round"/>'), novo: () => ({ type: 'note', text: '* anotação' }), edit: true },
   { nome: 'Alfinete', pic: () => small('<circle cx="28" cy="30" r="13" fill="#0003"/><circle cx="25" cy="24" r="13" fill="#fff"/>'), novo: () => ({ type: 'pin' }) },
   { nome: 'Linha', mode: 'linha', pic: () => small('<path d="M11 38L39 12" stroke="#b02a33" stroke-width="3"/><circle cx="11" cy="38" r="6" fill="#fff"/><circle cx="39" cy="12" r="6" fill="#fff"/>') },
+  { nome: 'Seta reta', mode: 'reta', pic: () => small('<path d="M8 42L41 9M22 9H41V28" fill="none" stroke="#b3202a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>') },
   { nome: 'Caneta', mode: 'caneta', pic: () => small('<path d="M8 42L12 30L34 8L42 16L20 38Z" fill="#b3202a"/><path d="M8 42L12 30L20 38Z" fill="#2b2b2d"/>') },
   artTile('circulo'), artTile('seta'),
 ];
@@ -800,7 +828,7 @@ for (const [id, set] of [['size', (i, v) => { i.s = v / 100; }], ['rot', (i, v) 
 }
 for (const [nome, c] of Object.entries(CORES)) {
   const b = el('button', 'swatch'); b.type = 'button'; b.dataset.c = c; b.style.background = c; b.setAttribute('aria-label', 'Cor ' + nome);
-  b.onclick = () => { const i = selected(); if (mode === 'caneta') { penColor = c; syncSelection(); } else if (i) change(() => { i.color = c; }); };
+  b.onclick = () => { const i = selected(); if (mode === 'caneta' || mode === 'reta') { penColor = c; syncSelection(); } else if (i) change(() => { i.color = c; }); };
   $('colors').append(b);
 }
 $('editText').onclick = () => { closeSide(); editText(sel.item); };
@@ -817,6 +845,7 @@ $('fichaBtn').onclick = () => {
   keepTop(i, () => { if (i.ficha) { i.text = i.ficha.nome; i.guardada = i.ficha; delete i.ficha; } else i.ficha = { ...(i.guardada || novaFicha()), nome: i.text || '' }; });
   save();
 };
+$('espelhar').onclick = () => { const i = selected(); if (podeEspelhar(i)) change(() => { if (i.esp) delete i.esp; else i.esp = true; }); };
 $('dup').onclick = duplicate;
 $('del').onclick = removeSelected;
 $('undo').onclick = undo;

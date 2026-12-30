@@ -8,11 +8,16 @@ const PRONTOS = [
   ['moto-rocam', 'Moto ROCAM'], ['vw-jetta', 'VW Jetta'], ['soldado-bope', 'Soldado do BOPE'],
 ].map(([f, name]) => ({ fig: { icone: f }, name }));
 const mostra = (img) => (img.startsWith('ref:') ? M.VAZIA() : img);   // imagem que ainda não chegou
-const srcDe = (m) => (m.icone ? `assets/icons/${m.icone}.png` : mostra(m.img));
+/* Seta reta: size é o comprimento, em % da largura do mapa; a grossura não muda */
+const svgSeta = ({ seta, size }) => { const l = size * 10, p = Math.min(26, l / 2); return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${l * 2}" height="72" viewBox="0 0 ${l} 36"><path d="M4 18H${l - 5}M${l - p} 5L${l - 5} 18L${l - p} 31" fill="none" stroke="${seta}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`); };
+const figDe = (m) => (m.seta ? { seta: m.seta } : m.icone ? { icone: m.icone } : { img: m.img });
+const srcDe = (m) => (m.seta ? svgSeta(m) : m.icone ? `assets/icons/${m.icone}.png` : mostra(m.img));
 
 let currentMap = null;
 let selected = null;
 let mexendo = false;
+let desenhando = false;   // próxima ação no mapa desenha uma seta
+let corSeta = '#c40000';
 const markers = () => currentMap?.items || [];
 const pode = () => !!currentMap && M.podeEditar();
 const mudou = () => { if (pode()) M.salvar(currentMap.id); };
@@ -34,7 +39,7 @@ function renderMaps() {
 function abrirMapa() {
   const antes = currentMap;
   currentMap = M.atual();
-  if (antes !== currentMap) selected = null;
+  if (antes !== currentMap) { selected = null; modoSeta(false); }
   document.body.classList.toggle('so-ver', !M.podeEditar());
   document.body.classList.toggle('fora', M.ehFora());
   mostrarMapa();
@@ -105,10 +110,10 @@ function startPaletteDrag(e, fig) {
   window.addEventListener('pointerup', up);
 }
 
-function addMarker(fig, x, y, size = 8, rot = 0) {
+function addMarker(fig, x, y, size = 8, rot = 0, esp = false) {
   if (!currentMap) return M.avisar('Envie um mapa primeiro.');
   if (!pode()) return;
-  const m = { id: M.novoId(), ...fig, x, y, size, rot };
+  const m = { id: M.novoId(), ...fig, x, y, size, rot, ...(esp && { esp }) };
   markers().push(m);
   selected = m;
   renderMarkers(); mudou();
@@ -118,7 +123,7 @@ function applyStyle(el, m) {
   el.style.left = m.x * 100 + '%';
   el.style.top = m.y * 100 + '%';
   el.style.width = m.size + '%';
-  el.style.transform = `translate(-50%, -50%) rotate(${m.rot}deg)`;
+  el.style.transform = `translate(-50%, -50%) rotate(${m.rot}deg)${m.esp ? ' scaleX(-1)' : ''}`;
   el.classList.toggle('selected', m === selected);
 }
 
@@ -133,7 +138,7 @@ function renderMarkers() {
     el.draggable = false;
     applyStyle(el, m);
     el.addEventListener('pointerdown', (e) => {
-      if (!pode()) return;
+      if (!pode() || desenhando) return;
       e.preventDefault();
       e.stopPropagation();
       mexendo = true;
@@ -159,7 +164,13 @@ function renderMarkers() {
 
 function updatePanel() {
   $('selPanel').hidden = !selected;
-  if (selected) { $('size').value = selected.size; $('rot').value = selected.rot; }
+  if (!selected) return;
+  $('tamanhoTxt').textContent = selected.seta ? 'Comprimento' : 'Tamanho';
+  $('size').min = selected.seta ? 3 : 0.5; $('size').max = selected.seta ? 120 : 40;
+  $('size').value = selected.size; $('rot').value = selected.rot;
+  $('espelhar').setAttribute('aria-pressed', !!selected.esp);
+  $('cores').hidden = !selected.seta;
+  for (const b of $('cores').children) b.setAttribute('aria-pressed', b.dataset.cor === selected.seta);
 }
 
 function removeSelected() {
@@ -170,19 +181,57 @@ function removeSelected() {
   renderMarkers(); mudou();
 }
 
-$('size').oninput = (e) => { selected.size = +e.target.value; applyStyle(elementos.get(selected.id), selected); mudou(); };
+$('size').oninput = (e) => { selected.size = +e.target.value; if (selected.seta) elementos.get(selected.id).src = srcDe(selected); applyStyle(elementos.get(selected.id), selected); mudou(); };
 $('rot').oninput = (e) => { selected.rot = +e.target.value; applyStyle(elementos.get(selected.id), selected); mudou(); };
 $('del').onclick = removeSelected;
 $('dup').onclick = () => {
   const s = selected;
-  addMarker(s.icone ? { icone: s.icone } : { img: s.img }, Math.min(1, s.x + 0.03), Math.min(1, s.y + 0.03), s.size, s.rot);
+  addMarker(figDe(s), Math.min(1, s.x + 0.03), Math.min(1, s.y + 0.03), s.size, s.rot, s.esp);
 };
+$('espelhar').onclick = () => { if (!selected || !pode()) return; if (selected.esp) delete selected.esp; else selected.esp = true; renderMarkers(); mudou(); };
+for (const [nome, cor] of [['vermelho', '#c40000'], ['preto', '#111111'], ['azul', '#1b84b8'], ['branco', '#ffffff']]) {
+  const b = document.createElement('button');
+  b.dataset.cor = cor; b.style.background = cor; b.setAttribute('aria-label', 'Cor ' + nome);
+  b.onclick = () => { if (!selected?.seta || !pode()) return; selected.seta = corSeta = cor; renderMarkers(); mudou(); };
+  $('cores').append(b);
+}
+
+/* Seta reta: arrastar no mapa do início até a ponta */
+function modoSeta(liga) {
+  desenhando = liga;
+  document.body.classList.toggle('desenhando', liga);
+  $('setaReta').setAttribute('aria-pressed', liga);
+  $('setaReta').textContent = liga ? 'Arraste no mapa (Esc cancela)' : 'Desenhar seta reta';
+}
+$('setaReta').onclick = () => { if (!currentMap) return M.avisar('Envie um mapa primeiro.'); if (pode()) modoSeta(!desenhando); };
+function desenharSeta(e) {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect(), x0 = e.clientX - r.left, y0 = e.clientY - r.top;
+  const previa = document.createElement('img');
+  let m = null;
+  const medir = (ev) => {
+    const x = Math.min(r.width, Math.max(0, ev.clientX - r.left)), y = Math.min(r.height, Math.max(0, ev.clientY - r.top)), l = Math.hypot(x - x0, y - y0);
+    if (l < 8) return { seta: corSeta, x: Math.min(1, x0 / r.width + 0.06), y: y0 / r.height, size: 12, rot: 0 };   // só um clique: seta padrão para a direita
+    return { seta: corSeta, x: (x0 + x) / 2 / r.width, y: (y0 + y) / 2 / r.height, size: Math.min(150, Math.max(3, Math.round(l / r.width * 1000) / 10)), rot: Math.round(Math.atan2(y - y0, x - x0) * 1800 / Math.PI) / 10 };
+  };
+  const move = (ev) => { if (ev.pointerId !== e.pointerId) return; m = medir(ev); previa.src = srcDe(m); applyStyle(previa, m); };
+  const fim = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', fim); window.removeEventListener('pointercancel', fim);
+    mexendo = false; previa.remove(); modoSeta(false);
+    if (ev.type === 'pointercancel') return;
+    m = medir(ev); addMarker({ seta: m.seta }, m.x, m.y, m.size, m.rot);
+  };
+  mexendo = true; previa.className = 'marker'; stage.append(previa); move(e);
+  window.addEventListener('pointermove', move); window.addEventListener('pointerup', fim); window.addEventListener('pointercancel', fim);
+}
 $('clear').onclick = () => { if (!pode()) return; markers().length = 0; selected = null; renderMarkers(); mudou(); };
 $('nome').oninput = () => { currentMap.nome = $('nome').value.trim() || 'Mapa'; mudou(); };
 $('excluir').onclick = () => M.excluir();
 $('compartilhar').onclick = () => M.mover();
-stage.addEventListener('pointerdown', () => { selected = null; renderMarkers(); });
+stage.addEventListener('pointerdown', (e) => { if (desenhando) return desenharSeta(e); selected = null; renderMarkers(); });
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && desenhando && !mexendo) return modoSeta(false);
   if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !/INPUT|TEXTAREA/.test(e.target.tagName)) removeSelected();
 });
 
@@ -244,6 +293,7 @@ async function compose(map) {
     ctx.save();
     ctx.translate(m.x * W, m.y * H);
     ctx.rotate((m.rot * Math.PI) / 180);
+    if (m.esp) ctx.scale(-1, 1);
     ctx.drawImage(img, -w / 2, -h / 2, w, h);
     ctx.restore();
   }

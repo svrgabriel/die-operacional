@@ -1,5 +1,5 @@
 /* Mapas salvos no banco. A tela fica em mapas/ (iframe) e usa este objeto por parent.Mapas.
-   Mapa: { id, criado, nome, texto, img, items: [{ id, icone | img, x, y, size, rot }] } */
+   Mapa: { id, criado, nome, texto, img, items: [{ id, icone | img | seta (cor), x, y, size, rot, esp }] } */
 const Mapas = window.Mapas = (() => {
   const todos = new Map();
   let aberto = null, timer = null, carregou = null;
@@ -19,8 +19,8 @@ const Mapas = window.Mapas = (() => {
       if (!ehImagem(a.img)) return null;
       const m = { id, criado: +a.criado || 0, nome: String(a.nome || 'Mapa').slice(0, 80), texto: String(a.texto || '').slice(0, 5000), img: Equipe.comImagem(a.img), items: [] };
       for (const r of Equipe.emLista(a.items)) {
-        const fig = /^[a-z0-9-]{1,40}$/.test(r.icone) ? { icone: r.icone } : ehImagem(r.img) ? { img: Equipe.comImagem(r.img) } : null;
-        if (fig) m.items.push({ id: r.id, ...fig, x: num(r.x, .5, 0, 1), y: num(r.y, .5, 0, 1), size: num(r.size, 8, .5, 40), rot: num(r.rot, 0, -180, 180), ...(Number.isFinite(r.o) && { o: r.o }) });
+        const fig = typeof r.icone === 'string' && /^[a-z0-9-]{1,40}$/.test(r.icone) ? { icone: r.icone } : ehImagem(r.img) ? { img: Equipe.comImagem(r.img) } : /^#[0-9a-f]{6}$/i.test(r.seta) ? { seta: r.seta } : null;
+        if (fig) m.items.push({ id: r.id, ...fig, x: num(r.x, .5, 0, 1), y: num(r.y, .5, 0, 1), size: num(r.size, 8, .5, fig.seta ? 150 : 40), rot: num(r.rot, 0, -180, 180), ...(r.esp && { esp: true }), ...(Number.isFinite(r.o) && { o: r.o }) });
       }
       return m;
     },
@@ -40,7 +40,7 @@ const Mapas = window.Mapas = (() => {
   const proprios = () => [...todos.values()].filter((m) => Equipe.espaco(m.id) === 'proprio').sort((a, b) => b.criado - a.criado);
   /* A tela só é carregada quando alguém precisa dela */
   function carregar() {
-    return carregou ||= new Promise((ok) => { const f = $('mapas'); f.onload = () => { if (tela()) ok(tela()); }; f.src = 'mapas/index.html?v=21'; });
+    return carregou ||= new Promise((ok) => { const f = $('mapas'); f.onload = () => { if (tela()) ok(tela()); }; f.src = 'mapas/index.html?v=22'; });
   }
   async function abrir(id) {
     const p = proprios(), ultimo = sessionStorage.getItem('die.mapa');
