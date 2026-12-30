@@ -859,11 +859,11 @@ $('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', document
 /* ---------- áreas ---------- */
 let area = null;
 let fora = null;   // documento aberto a partir do conteúdo compartilhado ou de um membro: { tipo, id, volta }
-const AREAS = { quadro: 'Quadro de investigações - DIE', mapas: 'Marcador de perímetro para operações - DIE', relatorios: 'Relatórios - DIE', compartilhado: 'Conteúdo compartilhado - DIE', contas: 'Contas - DIE' };
+const AREAS = ['quadro', 'mapas', 'relatorios', 'compartilhado', 'contas'];
 const AREA_DE = { investigacoes: 'quadro', relatorios: 'relatorios', mapas: 'mapas' };
 const podeExcluir = () => !fora || (me.admin && Equipe.espaco(fora.id) === 'comp');
 function openArea(a, aberto = null) {
-  if (!Object.hasOwn(AREAS, a) || (a === 'contas' && !me.admin) || (me.cargo === 'aluno' && !aberto)) a = me.cargo === 'aluno' ? 'compartilhado' : Object.hasOwn(AREAS, a) && a !== 'contas' ? a : 'quadro';
+  if (!AREAS.includes(a) || (a === 'contas' && !me.admin) || (me.cargo === 'aluno' && !aberto)) a = me.cargo === 'aluno' ? 'compartilhado' : AREAS.includes(a) && a !== 'contas' ? a : 'quadro';
   if (busy) document.activeElement.blur();   // termina um texto em edição
   if (cur) { setMode(null); select(null); flush(); }
   Relatorios.flush(); Mapas.flush();
@@ -885,7 +885,6 @@ function openArea(a, aberto = null) {
   else if (a === 'compartilhado') Conteudo.entrar();
   else Contas.abrir();
   Conteudo.barra();
-  $('areaName').textContent = AREAS[a];
   const aba = aberto ? aberto.volta : a;
   for (const b of document.querySelectorAll('.tabs button')) { if (b.dataset.area === aba) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
 }
@@ -898,7 +897,7 @@ $('logoutBtn').onclick = async () => {
   flush(); await Relatorios.flush(); Mapas.flush();
   if (Equipe.pendente()) toast('Enviando as últimas mudanças...');
   if (!await Equipe.esperar() && !await ask({ title: 'Sair sem enviar?', text: 'As últimas mudanças ainda não chegaram ao banco. Se sair agora, elas se perdem.', ok: 'Sair assim mesmo', danger: true })) return;
-  Auth.logout(); for (const k of ['die.area', 'die.fora', 'die.aberta', 'die.relatorio', 'die.mapa']) sessionStorage.removeItem(k); location.reload(); };
+  Auth.logout(); for (const k of ['die.aviso', 'die.area', 'die.fora', 'die.aberta', 'die.relatorio', 'die.mapa']) sessionStorage.removeItem(k); location.reload(); };
 $('loginForm').onsubmit = async (e) => {
   e.preventDefault();
   const b = $('loginForm').querySelector('button');
@@ -908,7 +907,7 @@ $('loginForm').onsubmit = async (e) => {
   try { ok = await Auth.login($('user').value, $('pass').value.trim()); }
   catch (e) { console.error(e); $('loginError').textContent = e.message === 'rede' ? 'Sem conexão. Confira sua internet e tente de novo.' : e.message === 'muitas' ? 'Muitas tentativas seguidas. Espere alguns minutos.' : 'O login não respondeu como esperado. Tente de novo em instantes.'; return; }
   finally { b.disabled = false; }
-  if (ok) { $('pass').value = ''; $('loginError').textContent = ''; start(); }
+  if (ok) { sessionStorage.removeItem('die.aviso'); $('pass').value = ''; $('loginError').textContent = ''; start(); }
   else { $('loginError').textContent = 'Usuário ou senha incorretos.'; $('pass').select(); }
 };
 
@@ -973,6 +972,14 @@ function mostrarSituacao(motivo) {
 }
 
 let pronto = false;
+/* Aviso de sigilo: aparece enquanto a equipe carrega e, a cada login, espera o "Entendi" */
+const avisoLido = () => new Promise((ok) => {
+  const b = $('avisoOk'), lido = sessionStorage.getItem('die.aviso') === me.user;
+  b.hidden = lido;
+  if (lido) return ok();
+  b.onclick = () => { sessionStorage.setItem('die.aviso', me.user); b.hidden = true; ok(); };
+  b.focus();
+});
 async function start() {
   const id = Compartilhar.idDoLink();
   if (id) return Compartilhar.telaCodigo(id);   // link de relatório: não passa pelo login
@@ -980,6 +987,7 @@ async function start() {
   $('login').hidden = !!me; $('app').hidden = true;
   if (!me) return $('user').focus();
   $('carregando').hidden = false; $('carregandoTxt').textContent = 'Carregando os dados da equipe...'; $('carregandoSair').hidden = true;
+  const lido = avisoLido();
   try {
     const c = await Equipe.entrar(mostrarSituacao, () => { if (pronto) Conteudo.mudou(); });
     if (!c) { Auth.logout(); return location.reload(); }
@@ -989,8 +997,10 @@ async function start() {
     console.error(e);
     if (e.message === 'sessao') { Auth.logout(); return location.reload(); }
     $('carregandoTxt').textContent = e.message === 'espera' ? 'O site mudou de formato. O admin precisa entrar uma vez para liberar as contas.' : e.message === 'negado' ? 'O banco recusou o acesso. O admin precisa conferir as regras no Firebase.' : 'Não foi possível carregar os dados. Confira sua internet e atualize a página.';
-    $('carregandoSair').hidden = false; return;
+    $('avisoOk').hidden = true; $('carregandoSair').hidden = false; return;
   }
+  if (!$('avisoOk').hidden) $('carregandoTxt').textContent = '';
+  await lido;
   $('carregando').hidden = true; $('app').hidden = false;
   $('whoName').textContent = me.user + (me.cargo === 'aluno' ? ' (aluno)' : '');
   for (const n of document.querySelectorAll('.admin-only')) n.hidden = !me.admin;

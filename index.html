@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/style.css?v=20">
+<link rel="stylesheet" href="css/style.css?v=21">
 </head>
 <body>
 
@@ -16,7 +16,7 @@
   <form id="loginForm" class="login-box" autocomplete="on">
     <img src="img/emblema.png" alt="Emblema da DIE, BOPE" class="login-logo">
     <h1>BOPE</h1>
-    <p class="sub">Quadro de investigações - DIE</p>
+    <p class="sub">Divisão de Inteligência e Estratégia</p>
     <label for="user">Usuário</label>
     <input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     <label for="pass">Senha</label>
@@ -30,6 +30,11 @@
 <!-- ENTRADA: carregamento dos dados -->
 <main id="carregando" class="login" hidden>
   <img src="img/emblema.png" alt="" class="login-logo">
+  <div class="login-box aviso">
+    <h1>Conteúdo restrito</h1>
+    <p>Nenhum conteúdo deste site pode ser compartilhado.</p>
+    <button id="avisoOk" class="btn red" type="button">Entendi</button>
+  </div>
   <p id="carregandoTxt" role="status"></p>
   <button id="carregandoSair" class="btn curto" type="button" hidden>Sair</button>
 </main>
@@ -57,7 +62,7 @@
     <img src="img/emblema.png" alt="Emblema da DIE, BOPE">
     <div class="brand">
       <strong>BOPE</strong>
-      <span id="areaName">Quadro de investigações - DIE</span>
+      <span>Divisão de Inteligência e Estratégia</span>
     </div>
     <nav class="tabs" aria-label="Áreas do site">
       <button type="button" class="nao-aluno" data-area="quadro">Investigações</button>
@@ -293,16 +298,16 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=20"></script>
-<script src="js/art.js?v=20"></script>
-<script src="js/config.js?v=20"></script>
-<script src="js/compartilhar.js?v=20"></script>
-<script src="js/equipe.js?v=20"></script>
-<script src="js/relatorio-pdf.js?v=20"></script>
-<script src="js/relatorios.js?v=20"></script>
-<script src="js/mapas.js?v=20"></script>
-<script src="js/contas.js?v=20"></script>
-<script src="js/conteudo.js?v=20"></script>
-<script src="js/board.js?v=20"></script>
+<script src="js/auth.js?v=21"></script>
+<script src="js/art.js?v=21"></script>
+<script src="js/config.js?v=21"></script>
+<script src="js/compartilhar.js?v=21"></script>
+<script src="js/equipe.js?v=21"></script>
+<script src="js/relatorio-pdf.js?v=21"></script>
+<script src="js/relatorios.js?v=21"></script>
+<script src="js/mapas.js?v=21"></script>
+<script src="js/contas.js?v=21"></script>
+<script src="js/conteudo.js?v=21"></script>
+<script src="js/board.js?v=21"></script>
 </body>
 </html>

@@ -380,7 +380,6 @@ const Relatorios = (() => {
     leitura = true; rel = r;
     document.body.classList.add('leitura');
     $('app').hidden = $('relStage').hidden = false; $('side').hidden = document.querySelector('.stage-wrap').hidden = $('menuBtn').hidden = true;
-    $('areaName').textContent = 'Relatório compartilhado - DIE';
     document.title = (r.titulo || TIPOS[r.tipo].titulo) + ' - BOPE DIE';
     ligarZoom(); $('verPdf').onclick = baixarPDF; $('verImprimir').onclick = imprimir;
     renderFolha();

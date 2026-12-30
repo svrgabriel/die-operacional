@@ -28,6 +28,8 @@ button,input{font:inherit;color:inherit}
 .login-logo{width:168px;height:168px;border-radius:50%;align-self:center}
 .login h1{margin:14px 0 0;font-size:22px;text-align:center}
 .login .sub{margin:2px 0 20px;text-align:center;color:var(--muted)}
+.aviso h1{margin-top:0}.aviso p{margin:8px 0 0;text-align:center;line-height:1.5}.aviso .btn{margin-top:20px}
+#carregandoTxt{margin:0;min-height:1.5em;color:var(--muted);text-align:center}
 .login label{font-size:13px;color:#ccc;margin-bottom:5px}
 input:not([type=range]):not([type=file]){width:100%;padding:9px 11px;margin-bottom:14px;background:#0c0c0c;border:1px solid #333;border-radius:4px;font-size:16px}
 input:not([type=range]):focus{border-color:var(--red);outline:none}
