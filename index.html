@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BOPE - DIE</title>
-<link rel="icon" type="image/png" href="img/favicon.png">
-<link rel="stylesheet" href="css/style.css?v=19">
+<link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
 
 <!-- LOGIN -->
 <main id="login" class="login" hidden>
   <form id="loginForm" class="login-box" autocomplete="on">
-    <img src="img/logo.png" alt="Brasão do BOPE" class="login-logo">
+    <img src="img/emblema.png" alt="Emblema da DIE, BOPE" class="login-logo">
     <h1>BOPE</h1>
     <p class="sub">Quadro de investigações - DIE</p>
     <label for="user">Usuário</label>
@@ -27,7 +29,7 @@
 
 <!-- ENTRADA: carregamento dos dados -->
 <main id="carregando" class="login" hidden>
-  <img src="img/logo.png" alt="" class="login-logo">
+  <img src="img/emblema.png" alt="" class="login-logo">
   <p id="carregandoTxt" role="status"></p>
   <button id="carregandoSair" class="btn curto" type="button" hidden>Sair</button>
 </main>
@@ -35,7 +37,7 @@
 <!-- LINK DE RELATÓRIO: pede só o código -->
 <main id="codigoTela" class="login" hidden>
   <form id="codigoForm" class="login-box" autocomplete="off">
-    <img src="img/logo.png" alt="Brasão do BOPE" class="login-logo">
+    <img src="img/emblema.png" alt="Emblema da DIE, BOPE" class="login-logo">
     <h1>Relatório compartilhado</h1>
     <p class="sub">Peça o código a quem enviou o link.</p>
     <p id="codigoErro" class="error" role="alert"></p>
@@ -52,7 +54,7 @@
 <div id="app" class="app" hidden>
   <header class="top">
     <button id="menuBtn" class="btn menu-btn" type="button" aria-expanded="false">Menu</button>
-    <img src="img/logo.png" alt="Brasão do BOPE">
+    <img src="img/emblema.png" alt="Emblema da DIE, BOPE">
     <div class="brand">
       <strong>BOPE</strong>
       <span id="areaName">Quadro de investigações - DIE</span>
@@ -291,16 +293,16 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=19"></script>
-<script src="js/art.js?v=19"></script>
-<script src="js/config.js?v=19"></script>
-<script src="js/compartilhar.js?v=19"></script>
-<script src="js/equipe.js?v=19"></script>
-<script src="js/relatorio-pdf.js?v=19"></script>
-<script src="js/relatorios.js?v=19"></script>
-<script src="js/mapas.js?v=19"></script>
-<script src="js/contas.js?v=19"></script>
-<script src="js/conteudo.js?v=19"></script>
-<script src="js/board.js?v=19"></script>
+<script src="js/auth.js?v=20"></script>
+<script src="js/art.js?v=20"></script>
+<script src="js/config.js?v=20"></script>
+<script src="js/compartilhar.js?v=20"></script>
+<script src="js/equipe.js?v=20"></script>
+<script src="js/relatorio-pdf.js?v=20"></script>
+<script src="js/relatorios.js?v=20"></script>
+<script src="js/mapas.js?v=20"></script>
+<script src="js/contas.js?v=20"></script>
+<script src="js/conteudo.js?v=20"></script>
+<script src="js/board.js?v=20"></script>
 </body>
 </html>

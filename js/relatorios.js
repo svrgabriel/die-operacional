@@ -225,7 +225,7 @@ const Relatorios = (() => {
     $('relVolta').disabled = !removidos.length;
     if (!rel) return;
     const topo = el('header', 'f-topo'), marca = el('div'), logo = el('img');
-    logo.src = 'img/logo.png'; logo.alt = 'Brasão do BOPE';
+    logo.src = 'img/emblema.png'; logo.alt = 'Emblema da DIE, BOPE';
     marca.append(el('strong', '', 'BOPE - DIE'), el('span', '', TIPOS[rel.tipo].titulo)); topo.append(logo, marca);
     const dados = el('div', 'f-dados');
     for (const [k, nome] of CAMPOS_REL) { if (leitura && !rel[k]) continue; const l = el('div'); l.append(el('span', '', nome), campo('', nome, rel[k], (v) => { rel[k] = v; }, k !== 'equipe', 'Preencher')); dados.append(l); }

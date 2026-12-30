@@ -53,7 +53,7 @@ const RelatorioPDF = (() => {
     const texto = (ls, tam, x = M) => { for (const l of ls) { cabe(altura(tam)); p.text(l, x, y + tam * .3528); y += altura(tam); } };
 
     // cabeçalho
-    try { p.addImage(tela(await abrirImagem('img/logo.png'), 240, 240, true), 'PNG', M, y, 17, 17); } catch { /* aberto direto do arquivo: segue sem o brasão */ }
+    try { p.addImage(tela(await abrirImagem('img/emblema.png'), 384, 384, true), 'PNG', M, y, 17, 17); } catch { /* aberto direto do arquivo: segue sem o emblema */ }
     fonte(14, 'bold'); p.text('BOPE - DIE', M + 22, y + 7.5);
     fonte(11, 'normal', CINZA); p.text(info.tipo, M + 22, y + 13.5);
     y += 22; p.setDrawColor(...VERMELHO); p.setLineWidth(.8); p.line(M, y, M + LARG, y); y += 7;
