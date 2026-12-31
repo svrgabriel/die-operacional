@@ -212,7 +212,15 @@ const itens = (() => {
 /* ---------- registrar ---------- */
 $('rg').oninput = () => { $('rg').value = $('rg').value.replace(/\D/g, '').slice(0, 8); };
 $('placa').oninput = () => { $('placa').value = simples($('placa').value).replace(/[^a-z0-9]/g, '').slice(0, 8).toUpperCase(); };
-const TEXTOS = ['qra', 'rg', 'afiliacao', 'placa', 'modelo', 'cor'];
+$('telefone').oninput = () => {
+  const n = $('telefone').value.replace(/\D/g, '').slice(0, 6);
+  $('telefone').value = n.length > 3 ? n.slice(0, 3) + '-' + n.slice(3) : n;
+  if (!n || n.length === 6) erro('telefone', '');
+};
+/* A observação só aparece quando alguém pede ou quando já há uma escrita */
+function mostrarObs(sim) { $('campoObs').hidden = !sim; $('maisObs').hidden = sim; }
+$('maisObs').onclick = () => { mostrarObs(true); $('observacao').focus(); };
+const TEXTOS = ['qra', 'rg', 'telefone', 'afiliacao', 'placa', 'modelo', 'cor', 'observacao'];
 /* A data é sempre a de hoje, até alguém trocar */
 const diaDe = (ms) => { const d = new Date(ms); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 const hoje = () => diaDe(Date.now());
@@ -228,6 +236,7 @@ function erro(campo, texto) { $('e_' + campo).textContent = texto; const alvo = 
 for (const k of ['qra', 'rg']) $(k).addEventListener('input', () => { if ($(k).value.trim()) erro(k, ''); });
 function limpar() {
   for (const k of TEXTOS) $(k).value = '';
+  mostrarObs(false);
   editando = null; dataTrocada = false; porHoje(); erro('data', '');
   artigos.limpar(); itens.limpar(); fotos.rosto = []; fotos.bolso = [];
   pintarFotos('rosto'); pintarFotos('bolso'); ativar('rosto');
@@ -314,6 +323,7 @@ $('novo').onsubmit = async (e) => {
   const data = $('data').value, v = Object.fromEntries(TEXTOS.map((k) => [k, $(k).value.trim()]));
   const faltas = { qra: v.qra ? '' : 'Preencha o QRA.', rg: v.rg ? '' : 'Preencha o RG.', data: !data ? 'Preencha a data.' : $('data').checkValidity() ? '' : 'Confira a data: ela não pode ser no futuro.', rosto: fotos.rosto.length ? '' : 'Coloque a foto do rosto.', bolso: fotos.bolso.length || tipo === 'individuo' ? '' : 'Coloque a foto do bolso ou da mochila.',
     artigo: !artigos.valores().length && tipo !== 'individuo' ? 'Escolha pelo menos um artigo da lista.' : tipo === 'apreensao' && somaPendente ? 'Responda à pergunta abaixo.' : '' };
+  faltas.telefone = tipo === 'individuo' && v.telefone && v.telefone.length < 7 ? 'O telefone tem 6 números: 000-000.' : '';
   faltas.itens = itens.semNome() ? 'Escreva o nome do item que está só com a quantidade.' : '';
   for (const k in faltas) erro(k, faltas[k]);
   $('novoErro').textContent = '';
@@ -327,7 +337,7 @@ $('novo').onsubmit = async (e) => {
   const imagens = { rosto: fotos.rosto[0] };
   if (tipo === 'apreensao') { dados.artigos = artigos.valores(); imagens.bolso = fotos.bolso; }
   if (itens.valores().length) dados.itens = itens.valores();
-  for (const k of ['afiliacao', 'placa', 'modelo', 'cor']) if (v[k]) dados[k] = v[k];
+  for (const k of ['afiliacao', 'placa', 'modelo', 'cor', 'observacao', ...(tipo === 'individuo' ? ['telefone'] : [])]) if (v[k]) dados[k] = v[k];
   try {
     const mudancas = { ['registros/' + id]: dados };
     if (!ed || JSON.stringify([imagens.rosto, imagens.bolso || []]) !== JSON.stringify([ed.rosto, ed.bolso])) mudancas['registrosFotos/' + id] = imagens;
@@ -375,8 +385,9 @@ async function editar(id) {
 /* ---------- telas ---------- */
 function escolherTipo(t) {   // trocar o tipo mantém o que já foi preenchido
   tipo = t; $('novo').className = t; $('novoTit').textContent = editando ? TIPOS[t].editar : TIPOS[t].titulo; $('enviar').textContent = editando ? 'Salvar mudanças' : 'Registrar';
-  for (const k of ['qra', 'rg', 'data', 'rosto', 'bolso', 'artigo', 'itens']) erro(k, '');
+  for (const k of ['qra', 'rg', 'data', 'rosto', 'bolso', 'artigo', 'itens', 'telefone']) erro(k, '');
   if (!editando) { rascunhoTipo = t; mudou(); }
+  mostrarObs(!!$('observacao').value);
   $('novoErro').textContent = ''; porHoje(); ativar('rosto'); aba('novo'); $('novoTit').focus();
 }
 for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = async () => {

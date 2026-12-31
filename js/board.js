@@ -756,7 +756,7 @@ $('trocaColar').onclick = async () => {
 $('trocaArquivo').onclick = () => chooseFile(IMG, trocarPor);
 /* Pergunta se nome, RG, placa e modelo do registrado vão para a ficha. O que o registro não tem não apaga o que já está nela */
 async function puxarFicha({ ficha, modelo }) {
-  const dados = [['nome', 'Nome', ficha.nome], ['rg', 'RG', ficha.rg], ['placas', 'Placa do veículo', ficha.placas], ['veiculos', 'Modelo do veículo', modelo]], corpo = el('dl', 'puxar');
+  const dados = [['nome', 'Nome', ficha.nome], ['rg', 'RG', ficha.rg], ...(ficha.celular ? [['celular', 'Celular', ficha.celular]] : []), ['placas', 'Placa do veículo', ficha.placas], ['veiculos', 'Modelo do veículo', modelo]], corpo = el('dl', 'puxar');
   for (const [, t, v] of dados) corpo.append(el('dt', '', t), el('dd', '', v || 'Não consta no registro'));
   const sim = await ask({ title: 'Puxar também os dados?', text: 'Estes dados do registrado entram na ficha do suspeito, no lugar do que estiver escrito nesses campos.', corpo, ok: 'Puxar dados', nao: 'Só a foto' });
   return sim && Object.fromEntries(dados.filter(([, , v]) => v).map(([k, , v]) => [k, v]));
@@ -973,7 +973,7 @@ function openArea(a, aberto = null) {
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
-  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=42'; $('registrar').focus(); }
+  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=43'; $('registrar').focus(); }
   else if (a === 'registrados') listaRegistrados.carregar();
   else if (a === 'compartilhado') Conteudo.entrar();
   else Contas.abrir();

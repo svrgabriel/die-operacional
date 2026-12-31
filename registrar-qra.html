@@ -8,9 +8,9 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=42">
-<link rel="stylesheet" href="css/registro.css?v=42">
-<link rel="stylesheet" href="css/registrados.css?v=42">
+<link rel="stylesheet" href="css/portal.css?v=43">
+<link rel="stylesheet" href="css/registro.css?v=43">
+<link rel="stylesheet" href="css/registrados.css?v=43">
 <script>if (parent !== window) document.documentElement.classList.add('dentro');</script>
 </head>
 <body>
@@ -104,6 +104,10 @@
         <p id="e_itens" class="erro"></p>
       </fieldset>
 
+      <div class="campos so-individuo">
+        <div><label for="telefone">Telefone <span>(opcional)</span></label><input id="telefone" inputmode="numeric" placeholder="000-000" aria-describedby="e_telefone"><p id="e_telefone" class="erro"></p></div>
+      </div>
+
       <div class="campos">
         <div><label for="afiliacao">Afiliação <span>(opcional)</span></label><input id="afiliacao" maxlength="60" placeholder="Gangue, facção, família, etc."></div>
       </div>
@@ -112,6 +116,11 @@
         <div><label for="placa">Placa do veículo <span>(opcional)</span></label><input id="placa" autocapitalize="characters" spellcheck="false" placeholder="Até 8 letras e números"></div>
         <div><label for="modelo">Modelo do veículo <span>(opcional)</span></label><input id="modelo" maxlength="60"></div>
         <div><label for="cor">Cor do veículo <span>(opcional)</span></label><input id="cor" maxlength="40"></div>
+      </div>
+
+      <button id="maisObs" class="simples" type="button">Deseja adicionar alguma observação?</button>
+      <div id="campoObs" class="campos" hidden>
+        <div><label for="observacao">Observação <span>(opcional)</span></label><textarea id="observacao" maxlength="1000" rows="4"></textarea></div>
       </div>
 
       <p id="novoErro" class="erro" role="alert"></p>
@@ -154,21 +163,23 @@
       <dt>Data</dt><dd>Dia da apreensão ou do registro. Já vem com a data de hoje.</dd>
       <dt>Artigo(s)</dt><dd>Os artigos pelos quais o indivíduo foi julgado na cidade. Só na apreensão.</dd>
       <dt>Itens ilícitos <span>(opcional)</span></dt><dd>Itens ilegais que estavam na mochila dele, com a quantidade. Coloque apenas os ilegais.</dd>
+      <dt>Telefone <span>(opcional)</span></dt><dd>Telefone do indivíduo, com 6 números: 000-000. Só em Registrar indivíduo.</dd>
       <dt>Afiliação <span>(opcional)</span></dt><dd>O indivíduo faz parte de algum grupo? Gangue, facção, família, etc.</dd>
       <dt>Placa do veículo <span>(opcional)</span></dt><dd>Placa do veículo que o indivíduo estava usando. Até 8 letras e números.</dd>
       <dt>Modelo do veículo <span>(opcional)</span></dt><dd>Nome ou modelo do veículo que ele estava usando.</dd>
       <dt>Cor do veículo <span>(opcional)</span></dt><dd>Cor principal do veículo.</dd>
+      <dt>Observação <span>(opcional)</span></dt><dd>Algo a mais sobre o indivíduo. Clique em "Deseja adicionar alguma observação?" para abrir o campo.</dd>
     </dl>
     <button class="botao ajuda-fechar" type="button">Entendi</button>
   </div>
 </dialog>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=42"></script>
-<script src="js/auth.js?v=42"></script>
-<script src="js/equipe.js?v=42"></script>
-<script src="js/registrados.js?v=42"></script>
-<script src="js/artigos.js?v=42"></script>
-<script src="js/registro.js?v=42"></script>
+<script src="js/config.js?v=43"></script>
+<script src="js/auth.js?v=43"></script>
+<script src="js/equipe.js?v=43"></script>
+<script src="js/registrados.js?v=43"></script>
+<script src="js/artigos.js?v=43"></script>
+<script src="js/registro.js?v=43"></script>
 </body>
 </html>
