@@ -154,7 +154,7 @@ const artigos = campoLista('artigo', ARTIGOS, false, 100), itens = campoLista('i
 /* ---------- registrar ---------- */
 $('rg').oninput = () => { $('rg').value = $('rg').value.replace(/\D/g, '').slice(0, 8); };
 $('placa').oninput = () => { $('placa').value = simples($('placa').value).replace(/[^a-z0-9]/g, '').slice(0, 8).toUpperCase(); };
-const TEXTOS = ['qra', 'rg', 'afTipo', 'afiliacao', 'placa', 'modelo', 'cor'];
+const TEXTOS = ['qra', 'rg', 'afiliacao', 'placa', 'modelo', 'cor'];
 const temAlgo = () => TEXTOS.some((k) => $(k).value.trim()) || artigos.tem() || itens.tem() || fotos.rosto.length + fotos.bolso.length > 0;
 function erro(campo, texto) { $('e_' + campo).textContent = texto; const alvo = $(campo) || $('z_' + campo); if (alvo.matches('input')) alvo.setAttribute('aria-invalid', !!texto); }
 for (const k of ['qra', 'rg']) $(k).addEventListener('input', () => { if ($(k).value.trim()) erro(k, ''); });
@@ -180,7 +180,7 @@ $('novo').onsubmit = async (e) => {
   const imagens = { rosto: fotos.rosto[0] };
   if (tipo === 'apreensao') { dados.artigos = artigos.valores(); imagens.bolso = fotos.bolso; }
   if (itens.valores().length) dados.itens = itens.valores();
-  for (const k of ['afTipo', 'afiliacao', 'placa', 'modelo', 'cor']) if (v[k]) dados[k] = v[k];
+  for (const k of ['afiliacao', 'placa', 'modelo', 'cor']) if (v[k]) dados[k] = v[k];
   try {
     await Equipe.pedir('PATCH', 'die', { ['registros/' + id]: dados, ['registrosFotos/' + id]: imagens }, '&print=silent');
     $('feitoTxt').textContent = `${v.qra}, RG ${v.rg}.`;
