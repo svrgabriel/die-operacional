@@ -60,6 +60,9 @@ button,input{font:inherit;color:inherit}
 .sugestoes li{padding:10px 12px;border-radius:3px;cursor:pointer}
 .sugestoes li[aria-selected=true]{background:#5c1010}
 .sugestoes .nada{color:var(--muted);cursor:default}
+.regras>*{margin:10px 0 0;padding:12px 14px;background:#171010;border:1px solid #7a1c1c;border-radius:4px;font-size:15px}
+.regras p{margin:0}
+.regras .zona-acoes{margin-top:10px}
 .itens{margin:24px 0 0;padding:0;border:0}
 .itens legend{padding:0;margin-bottom:6px;font-size:15px;color:#ddd}
 .itens legend span{color:var(--muted)}

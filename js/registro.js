@@ -100,7 +100,8 @@ document.addEventListener('paste', (e) => {
 for (const t of ['dragover', 'drop']) addEventListener(t, (e) => e.preventDefault());
 
 /* ---------- artigos: campo com sugestões, em que dá para escolher vários ---------- */
-function campoLista(id, opcoes) {
+/* mudou(escolhidos): chamado a cada mudança; devolve a lista que vale */
+function campoLista(id, opcoes, mudou) {
   const campo = $(id), sug = $(id + 'Sugestoes'), ul = $(id + 'Escolhidos');
   let escolhidos = [], vistos = [], marcado = -1;
   function filtrar() {
@@ -119,11 +120,13 @@ function campoLista(id, opcoes) {
     if (marcado >= 0) { campo.setAttribute('aria-activedescendant', id + 'Sug' + marcado); $(id + 'Sug' + marcado).scrollIntoView({ block: 'nearest' }); } else campo.removeAttribute('aria-activedescendant');
   }
   function fechar() { sug.hidden = true; campo.setAttribute('aria-expanded', 'false'); campo.removeAttribute('aria-activedescendant'); }
+  const focar = () => { campo.focus(); fechar(); };   // sem abrir as sugestões, que cobririam os avisos
   function escolher(a) { escolhidos.push(a); campo.value = ''; erro(id, ''); pintar(); fechar(); }
   function pintar() {
+    escolhidos = mudou(escolhidos);
     ul.replaceChildren(...escolhidos.map((a) => {
       const li = el('li', '', a), x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remover ' + a);
-      x.onclick = () => { escolhidos = escolhidos.filter((k) => k !== a); pintar(); campo.focus(); };
+      x.onclick = () => { escolhidos = escolhidos.filter((k) => k !== a); pintar(); focar(); };
       li.append(x); return li;
     }));
   }
@@ -136,9 +139,39 @@ function campoLista(id, opcoes) {
     if (sug.hidden) filtrar();
     if (vistos.length) { marcado = e.key === 'ArrowDown' ? (marcado + 1) % vistos.length : (marcado <= 0 ? vistos.length : marcado) - 1; marcar(); }
   };
-  return { valores: () => escolhidos, tem: () => escolhidos.length > 0, limpar: () => { escolhidos = []; campo.value = ''; pintar(); } };
+  return { valores: () => escolhidos, tem: () => escolhidos.length > 0, pintar, focar, tirar: (a) => { escolhidos = escolhidos.filter((k) => k !== a); pintar(); }, limpar: () => { escolhidos = []; campo.value = ''; pintar(); } };
 }
-const artigos = campoLista('artigo', ARTIGOS);
+
+/* Regras de soma (NAO_SOMAM em js/artigos.js), em qualquer ordem de escolha: o que nunca soma com o roubo sai da lista, com aviso;
+   o que depende de limite fica esperando a confirmação */
+const numero = (a) => a.split(' - ')[0];
+const somaConfirmada = new Set();   // "roubo+artigo" que passou do limite
+let somaPendente = false;
+function regrasDeSoma(escolhidos) {
+  const avisos = [];
+  const pares = () => NAO_SOMAM.flatMap((g) => (escolhidos.some((a) => numero(a) === g.roubo) ? escolhidos.filter((a) => numero(a) in g.artigos).map((a) => ({ g, a, limite: g.artigos[numero(a)], chave: g.roubo + '+' + numero(a) })) : []));
+  for (const { g, a } of pares().filter((p) => !p.limite)) {
+    if (!escolhidos.includes(a)) continue;
+    escolhidos = escolhidos.filter((k) => k !== a);
+    avisos.push(el('p', '', `${a} não entra: não pode ser somado com ${g.nome} (${g.roubo}).`));
+  }
+  const comLimite = pares(), valem = new Set(comLimite.map((p) => p.chave));
+  for (const c of somaConfirmada) if (!valem.has(c)) somaConfirmada.delete(c);
+  const perguntas = comLimite.filter((p) => !somaConfirmada.has(p.chave)).map(({ g, a, limite, chave }) => {
+    const cx = el('div'), acoes = el('div', 'zona-acoes'), sim = el('button', 'simples', 'Sim, somar'), nao = el('button', 'simples', 'Não, retirar');
+    sim.type = nao.type = 'button';
+    sim.onclick = () => { somaConfirmada.add(chave); artigos.pintar(); artigos.focar(); };
+    nao.onclick = () => { artigos.tirar(a); artigos.focar(); };
+    acoes.append(sim, nao);
+    cx.append(el('p', '', `${a} não soma com ${g.nome} (${g.roubo}) quando é apenas ${limite}. Foi mais que isso ou de outro tipo?`), acoes);
+    return cx;
+  });
+  somaPendente = perguntas.length > 0;
+  if (!somaPendente) erro('artigo', '');
+  $('regrasArtigos').replaceChildren(...avisos, ...perguntas);
+  return escolhidos;
+}
+const artigos = campoLista('artigo', ARTIGOS, regrasDeSoma);
 
 /* ---------- itens ilícitos: texto e quantidade, um por linha ---------- */
 /* No banco cada item é um texto só, com a quantidade na frente: "2x AK-47" */
@@ -185,7 +218,7 @@ $('novo').onsubmit = async (e) => {
   if (b.disabled) return;
   const v = Object.fromEntries(TEXTOS.map((k) => [k, $(k).value.trim()]));
   const faltas = { qra: v.qra ? '' : 'Preencha o QRA.', rg: v.rg ? '' : 'Preencha o RG.', rosto: fotos.rosto.length ? '' : 'Coloque a foto do rosto.', bolso: fotos.bolso.length || tipo === 'individuo' ? '' : 'Coloque a foto do bolso ou da mochila.',
-    artigo: !artigos.valores().length && tipo !== 'individuo' ? 'Escolha pelo menos um artigo da lista.' : '' };
+    artigo: !artigos.valores().length && tipo !== 'individuo' ? 'Escolha pelo menos um artigo da lista.' : tipo === 'apreensao' && somaPendente ? 'Responda à pergunta abaixo.' : '' };
   faltas.itens = itens.semNome() ? 'Escreva o nome do item que está só com a quantidade.' : '';
   for (const k in faltas) erro(k, faltas[k]);
   $('novoErro').textContent = '';
