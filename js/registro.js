@@ -404,6 +404,9 @@ function aba(a) {
 }
 for (const b of document.querySelectorAll('[data-aba]')) b.onclick = () => aba(b.dataset.aba);
 $('outra').onclick = () => aba('novo');
+$('ajudaAbrir').onclick = () => { $('ajuda').showModal(); $('ajuda').querySelector('.ajuda-corpo').scrollTop = 0; };
+for (const b of document.querySelectorAll('.ajuda-fechar')) b.onclick = () => $('ajuda').close();
+$('ajuda').onclick = (e) => { if (e.target === $('ajuda')) $('ajuda').close(); };   // clique fora da janela
 
 ativar('rosto'); porHoje();
 const entrada = iniciar();
