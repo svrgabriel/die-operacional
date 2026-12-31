@@ -319,6 +319,9 @@ dialog label{display:block;font-size:13px;color:#ccc;margin-bottom:5px}
 .conta-nova label{display:block;font-size:13px;color:#ccc;margin-bottom:5px}
 .conta-campos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .conta-cargo{margin-bottom:10px}
+.int-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px 16px}
+.int-campos textarea{display:block;width:100%;padding:9px 11px;margin-bottom:14px;background:#0c0c0c;color:#fff;border:1px solid #333;border-radius:4px;font:inherit;font-size:16px;line-height:1.6;resize:vertical}
+.int-campos textarea:focus{border-color:var(--red);outline:none}
 label.marca{display:flex;align-items:center;gap:9px;padding:6px 0;margin:0;font-size:14px;color:#eee;cursor:pointer}
 input[type=checkbox].x,label.marca input:not([type=range]):not([type=file]){width:18px;height:18px;margin:0;padding:0;flex:none;accent-color:#c40000}
 .conta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
@@ -331,7 +334,7 @@ input[type=checkbox].x,label.marca input:not([type=range]):not([type=file]){widt
 .pes-lista legend{padding:0;margin-bottom:4px;color:#ff7a7a;font-size:13px;font-weight:700}
 .pes-lista p{margin:4px 0}
 @media (max-width:1440px){.tabs button{padding:0 10px}}
-@media (max-width:1100px){.tabs button{padding:0 9px;font-size:13px}.tabs{margin-left:4px}}
+@media (max-width:1340px){.tabs button{padding:0 9px;font-size:13px}.tabs{margin-left:4px}}
 @media (max-width:600px){.pagina{padding:18px 14px 50px}.conta-campos{grid-template-columns:1fr;gap:0}.fora-bar{padding:8px 12px;flex-wrap:wrap;gap:6px 10px}.fora-bar span{order:3;flex-basis:100%}.fora-bar .btn+span+.btn{margin-left:auto}}
 
 /* link de relatório */

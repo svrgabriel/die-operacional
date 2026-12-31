@@ -7,8 +7,8 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/style.css?v=47">
-<link rel="stylesheet" href="css/registrados.css?v=47">
+<link rel="stylesheet" href="css/style.css?v=48">
+<link rel="stylesheet" href="css/registrados.css?v=48">
 </head>
 <body>
 
@@ -80,6 +80,7 @@
     <div class="who">
       <span id="sinc" role="status"></span>
       <span id="whoName"></span>
+      <button id="integrantesBtn" class="btn admin-only" type="button">Integrantes</button>
       <button id="accountsBtn" class="btn admin-only" type="button">Contas</button>
       <button id="logoutBtn" class="btn" type="button">Sair</button>
     </div>
@@ -248,6 +249,21 @@
     <div id="regLista"></div>
   </main>
 
+  <!-- INTEGRANTES: só o admin -->
+  <main id="integrantes" class="pagina" hidden>
+    <h1>Integrantes da Divisão</h1>
+    <p>Esta lista aparece na página inicial do site, para qualquer visitante. Escreva um nome por linha. Um grupo vazio aparece como N/A.</p>
+    <form id="intForm" class="conta-nova" autocomplete="off">
+      <div class="int-campos">
+        <div><label for="int-responsaveis">Responsáveis pela Divisão</label><textarea id="int-responsaveis" rows="8" maxlength="4000" spellcheck="false" disabled></textarea></div>
+        <div><label for="int-membros">Membros da Divisão</label><textarea id="int-membros" rows="8" maxlength="4000" spellcheck="false" disabled></textarea></div>
+        <div><label for="int-alunos">Alunos da Divisão</label><textarea id="int-alunos" rows="8" maxlength="4000" spellcheck="false" disabled></textarea></div>
+      </div>
+      <p id="intErro" class="error" role="alert"></p>
+      <button id="intSalvar" class="btn red curto" type="submit" disabled>Salvar lista</button>
+    </form>
+  </main>
+
   <!-- CONTAS: só o admin -->
   <main id="contas" class="pagina" hidden>
     <h1>Contas</h1>
@@ -342,17 +358,18 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=47"></script>
-<script src="js/art.js?v=47"></script>
-<script src="js/config.js?v=47"></script>
-<script src="js/compartilhar.js?v=47"></script>
-<script src="js/equipe.js?v=47"></script>
-<script src="js/registrados.js?v=47"></script>
-<script src="js/relatorio-pdf.js?v=47"></script>
-<script src="js/relatorios.js?v=47"></script>
-<script src="js/mapas.js?v=47"></script>
-<script src="js/contas.js?v=47"></script>
-<script src="js/conteudo.js?v=47"></script>
-<script src="js/board.js?v=47"></script>
+<script src="js/auth.js?v=48"></script>
+<script src="js/art.js?v=48"></script>
+<script src="js/config.js?v=48"></script>
+<script src="js/compartilhar.js?v=48"></script>
+<script src="js/equipe.js?v=48"></script>
+<script src="js/registrados.js?v=48"></script>
+<script src="js/relatorio-pdf.js?v=48"></script>
+<script src="js/relatorios.js?v=48"></script>
+<script src="js/mapas.js?v=48"></script>
+<script src="js/contas.js?v=48"></script>
+<script src="js/integrantes.js?v=48"></script>
+<script src="js/conteudo.js?v=48"></script>
+<script src="js/board.js?v=48"></script>
 </body>
 </html>

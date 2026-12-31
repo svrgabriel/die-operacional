@@ -234,6 +234,23 @@
             ".validate": false
           }
         }
+      },
+      "integrantes": {
+        ".read": true,
+        ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com' && newData.exists()",
+        ".validate": "newData.hasChildren(['responsaveis', 'membros', 'alunos'])",
+        "responsaveis": {
+          ".validate": "newData.isString() && newData.val().length <= 4000"
+        },
+        "membros": {
+          ".validate": "newData.isString() && newData.val().length <= 4000"
+        },
+        "alunos": {
+          ".validate": "newData.isString() && newData.val().length <= 4000"
+        },
+        "$outro": {
+          ".validate": false
+        }
       }
     }
   }

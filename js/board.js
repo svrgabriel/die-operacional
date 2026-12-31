@@ -940,7 +940,7 @@ $('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', document
 /* ---------- áreas ---------- */
 let area = null;
 let fora = null;   // documento aberto a partir do conteúdo compartilhado ou de um membro: { tipo, id, volta }
-const AREAS = ['quadro', 'mapas', 'relatorios', 'registrar', 'registrados', 'compartilhado', 'contas'];
+const AREAS = ['quadro', 'mapas', 'relatorios', 'registrar', 'registrados', 'compartilhado', 'contas', 'integrantes'], SO_ADMIN = ['contas', 'integrantes'];
 const listaRegistrados = Registrados.montar($('regLista'), { botao: 'btn', admin: () => me.admin, editar: editarRegistro, falha: falhaBanco,
   confirmar: (r) => ask({ title: `Excluir o registro de ${r.qra}?`, text: 'Os dados e as fotos do registro são apagados. Fotos já colocadas em quadros e relatórios continuam lá.', ok: 'Excluir', danger: true }) });
 const AREA_DE = { investigacoes: 'quadro', relatorios: 'relatorios', mapas: 'mapas' };
@@ -954,7 +954,7 @@ async function editarRegistro(id) {
 window.voltarAosRegistrados = (salvo) => { openArea('registrados'); if (salvo) { Registrados.esquecer(salvo); toast('Registro atualizado.'); } };
 const podeExcluir = () => !fora || (me.admin && Equipe.espaco(fora.id) === 'comp');
 function openArea(a, aberto = null) {
-  if (!AREAS.includes(a) || (a === 'contas' && !me.admin) || (me.cargo === 'aluno' && !aberto && a !== 'registrar')) a = me.cargo === 'aluno' ? 'compartilhado' : AREAS.includes(a) && a !== 'contas' ? a : 'quadro';
+  if (!AREAS.includes(a) || (SO_ADMIN.includes(a) && !me.admin) || (me.cargo === 'aluno' && !aberto && a !== 'registrar')) a = me.cargo === 'aluno' ? 'compartilhado' : AREAS.includes(a) && !SO_ADMIN.includes(a) ? a : 'quadro';
   if (busy) document.activeElement.blur();   // termina um texto em edição
   if (cur) { setMode(null); select(null); flush(); }
   Relatorios.flush(); Mapas.flush();
@@ -966,16 +966,17 @@ function openArea(a, aberto = null) {
   document.body.classList.toggle('fora', !!aberto); document.body.classList.toggle('so-ver', so);
   $('side').hidden = a !== 'quadro' || so; document.querySelector('.stage-wrap').hidden = a !== 'quadro';
   $('relSide').hidden = a !== 'relatorios' || so; $('relStage').hidden = a !== 'relatorios';
-  $('mapas').hidden = a !== 'mapas'; $('comp').hidden = a !== 'compartilhado'; $('registrados').hidden = a !== 'registrados'; $('registrar').hidden = a !== 'registrar'; $('contas').hidden = a !== 'contas';
+  $('mapas').hidden = a !== 'mapas'; $('comp').hidden = a !== 'compartilhado'; $('registrados').hidden = a !== 'registrados'; $('registrar').hidden = a !== 'registrar'; $('contas').hidden = a !== 'contas'; $('integrantes').hidden = a !== 'integrantes';
   $('menuBtn').hidden = !['quadro', 'relatorios'].includes(a) || so;
   for (const n of document.querySelectorAll('.so-dono')) n.hidden = !podeExcluir();
   for (const n of document.querySelectorAll('.so-mover')) n.hidden = !me.admin || !!aberto;
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
-  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=47'; $('registrar').focus(); }
+  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=48'; $('registrar').focus(); }
   else if (a === 'registrados') listaRegistrados.carregar();
   else if (a === 'compartilhado') Conteudo.entrar();
+  else if (a === 'integrantes') Integrantes.abrir();
   else Contas.abrir();
   Conteudo.barra();
   const aba = aberto ? aberto.volta : a;
@@ -985,6 +986,7 @@ for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => ope
 
 /* ---------- contas e entrada ---------- */
 $('accountsBtn').onclick = () => openArea('contas');
+$('integrantesBtn').onclick = () => openArea('integrantes');
 $('logoutBtn').onclick = async () => {
   if (busy) document.activeElement.blur();
   const reg = $('registrar').contentWindow?.registroAberto;
@@ -992,6 +994,7 @@ $('logoutBtn').onclick = async () => {
     if (!await reg.guardado() && !await ask({ title: 'Sair sem salvar?', text: 'O que você preencheu em Registrar QRA será perdido.', ok: 'Sair assim mesmo', danger: true })) return;
     reg.limpar();
   }
+  if (Integrantes.mudou() && !await ask({ title: 'Sair sem salvar?', text: 'As mudanças na lista de integrantes ainda não foram salvas.', ok: 'Sair assim mesmo', danger: true })) return;
   flush(); await Relatorios.flush(); Mapas.flush();
   if (Equipe.pendente()) toast('Enviando as últimas mudanças...');
   if (!await Equipe.esperar() && !await ask({ title: 'Sair sem enviar?', text: 'As últimas mudanças ainda não chegaram ao banco. Se sair agora, elas se perdem.', ok: 'Sair assim mesmo', danger: true })) return;
@@ -1107,7 +1110,7 @@ async function start() {
   for (const n of document.querySelectorAll('.nao-aluno')) n.hidden = me.cargo === 'aluno';
   pronto = true;
   $('tools').replaceChildren(...TOOLS.map(tile));
-  renderIcons(); Conteudo.iniciar(); Contas.iniciar();
+  renderIcons(); Conteudo.iniciar(); Contas.iniciar(); Integrantes.iniciar();
   let aberto = null;
   try { aberto = JSON.parse(sessionStorage.getItem('die.fora')); } catch { /* sem documento aberto */ }
   if (aberto && Equipe.comp(aberto.id)) openArea(AREA_DE[Equipe.comp(aberto.id).tipo], { tipo: Equipe.comp(aberto.id).tipo, id: aberto.id, volta: 'compartilhado' });
