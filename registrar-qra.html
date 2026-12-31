@@ -8,9 +8,9 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=39">
-<link rel="stylesheet" href="css/registro.css?v=39">
-<link rel="stylesheet" href="css/registrados.css?v=39">
+<link rel="stylesheet" href="css/portal.css?v=40">
+<link rel="stylesheet" href="css/registro.css?v=40">
+<link rel="stylesheet" href="css/registrados.css?v=40">
 <script>if (parent !== window) document.documentElement.classList.add('dentro');</script>
 </head>
 <body>
@@ -59,6 +59,7 @@
         <button type="button" data-tipo="apreensao"><strong>Registrar apreensão</strong><span>Indivíduo que foi julgado e encarcerado.</span></button>
         <button type="button" data-tipo="individuo"><strong>Registrar indivíduo</strong><span>Alvo de investigação ou qualquer propósito futuro.</span></button>
       </div>
+      <button id="ajudaAbrir" class="ajuda-link" type="button" aria-haspopup="dialog">Não sabe como preencher? Veja como criar um registro</button>
     </section>
 
     <form id="novo" autocomplete="off" novalidate hidden>
@@ -131,13 +132,43 @@
   </div>
 </main>
 <footer>Corporação do Legacy RP (Multi Theft Auto)</footer>
+
+<dialog id="ajuda" class="ajuda" aria-labelledby="ajudaTit">
+  <div class="ajuda-topo"><h2 id="ajudaTit" tabindex="-1" autofocus>Como criar um registro</h2><button class="simples ajuda-fechar" type="button">Fechar</button></div>
+  <div class="ajuda-corpo">
+    <ol>
+      <li>Escolha <strong>Registrar apreensão</strong>, para quem foi julgado e encarcerado, ou <strong>Registrar indivíduo</strong>, para um alvo de investigação ou uso futuro.</li>
+      <li>Preencha os campos e coloque as fotos, como nos exemplos abaixo.</li>
+      <li>Clique em <strong>Registrar</strong>. Se parar no meio, o rascunho fica salvo neste navegador.</li>
+    </ol>
+    <h3>Fotos</h3>
+    <p>Copie a imagem, clique no quadro da foto e aperte Ctrl+V.</p>
+    <div class="ajuda-fotos">
+      <figure><img src="img/exemplo-rosto.webp" width="1000" height="636" loading="lazy" alt="Exemplo: indivíduo de frente, com o rosto no centro, diante do painel do BOPE"><figcaption><strong>Foto do rosto</strong>O indivíduo de frente, com o rosto bem visível. No exemplo, o rosto está borrado de propósito.</figcaption></figure>
+      <figure><img src="img/exemplo-mochila.webp" width="800" height="935" loading="lazy" alt="Exemplo: inventário aberto, com todos os itens e as quantidades aparecendo"><figcaption><strong>Foto do bolso e/ou mochila</strong>O inventário aberto, com todos os itens aparecendo. Só na apreensão, até 4 fotos.</figcaption></figure>
+    </div>
+    <h3>Campos</h3>
+    <dl>
+      <dt>QRA</dt><dd>Nome do indivíduo sendo apreendido ou registrado.</dd>
+      <dt>RG</dt><dd>RG do indivíduo sendo apreendido ou registrado. Só números, até 8.</dd>
+      <dt>Data</dt><dd>Dia da apreensão ou do registro. Já vem com a data de hoje.</dd>
+      <dt>Artigo(s)</dt><dd>Os artigos pelos quais o indivíduo foi julgado na cidade. Só na apreensão.</dd>
+      <dt>Itens ilícitos <span>(opcional)</span></dt><dd>Itens ilegais que estavam na mochila dele, com a quantidade. Coloque apenas os ilegais.</dd>
+      <dt>Afiliação <span>(opcional)</span></dt><dd>O indivíduo faz parte de algum grupo? Gangue, facção, família, etc.</dd>
+      <dt>Placa do veículo <span>(opcional)</span></dt><dd>Placa do veículo que o indivíduo estava usando. Até 8 letras e números.</dd>
+      <dt>Modelo do veículo <span>(opcional)</span></dt><dd>Nome ou modelo do veículo que ele estava usando.</dd>
+      <dt>Cor do veículo <span>(opcional)</span></dt><dd>Cor principal do veículo.</dd>
+    </dl>
+    <button class="botao ajuda-fechar" type="button">Entendi</button>
+  </div>
+</dialog>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=39"></script>
-<script src="js/auth.js?v=39"></script>
-<script src="js/equipe.js?v=39"></script>
-<script src="js/registrados.js?v=39"></script>
-<script src="js/artigos.js?v=39"></script>
-<script src="js/registro.js?v=39"></script>
+<script src="js/config.js?v=40"></script>
+<script src="js/auth.js?v=40"></script>
+<script src="js/equipe.js?v=40"></script>
+<script src="js/registrados.js?v=40"></script>
+<script src="js/artigos.js?v=40"></script>
+<script src="js/registro.js?v=40"></script>
 </body>
 </html>

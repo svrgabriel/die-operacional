@@ -35,6 +35,30 @@ button,input{font:inherit;color:inherit}
 .opcoes strong{display:block;font:600 30px/1.1 var(--titulo)}
 .opcoes span{display:block;margin-top:8px;color:var(--muted)}
 #voltar{margin-bottom:16px}
+.ajuda-link{min-height:44px;margin-top:18px;padding:0;background:none;border:0;color:#ddd;text-decoration:underline;text-underline-offset:4px;text-align:left;cursor:pointer}
+.ajuda-link:hover{color:#fff;text-decoration-color:var(--red)}
+.ajuda{width:min(820px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:0;overflow:hidden;background:#121212;color:#fff;border:1px solid #444;border-top:3px solid var(--red);border-radius:4px}
+.ajuda[open]{display:flex;flex-direction:column}
+.ajuda::backdrop{background:#000b}
+.ajuda-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.ajuda h2{margin:0;font:600 28px/1.1 var(--titulo)}
+.ajuda h2:focus{outline:0}
+.ajuda h3{margin:24px 0 8px;font:600 23px/1.1 var(--titulo)}
+.ajuda-corpo{padding:16px 20px 22px;overflow:auto}
+.ajuda-corpo p{margin:0 0 12px;color:var(--muted)}
+.ajuda ol{margin:0;padding-left:22px}
+.ajuda li+li{margin-top:6px}
+.ajuda-fotos{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ajuda figure{margin:0}
+.ajuda figure img{display:block;width:100%;height:290px;object-fit:contain;background:#000;border-radius:3px}
+.ajuda figcaption{margin-top:8px;color:var(--muted);font-size:15px}
+.ajuda figcaption strong{display:block;color:#fff}
+.ajuda .botao{border:0;cursor:pointer}
+.ajuda dl{display:grid;grid-template-columns:240px minmax(0,1fr);margin:0 0 22px}
+.ajuda dt,.ajuda dd{margin:0;padding:10px 0;border-top:1px solid var(--line)}
+.ajuda dt{font-weight:600}
+.ajuda dt span{color:var(--muted);font-weight:400;font-size:14px}
+.ajuda dd{color:#ddd}
 .rascunho{display:flex;align-items:center;flex-wrap:wrap;gap:14px 18px;margin-top:24px;padding:16px 18px;background:#171010;border:1px solid var(--red);border-radius:4px}
 .rascunho>div:not(.zona-acoes){flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
 .rascunho h2{margin:0 0 4px;font:600 26px/1.1 var(--titulo)}
@@ -84,5 +108,8 @@ button,input{font:inherit;color:inherit}
 
 @media (max-width:700px){
   .item{grid-template-columns:minmax(0,1fr) 84px 44px}
+  .ajuda-fotos,.ajuda dl{grid-template-columns:minmax(0,1fr)}
+  .ajuda figure img{height:auto;max-height:380px}
+  .ajuda dd{padding-top:0;border:0}
   .dois,.tres,.opcoes{grid-template-columns:minmax(0,1fr)}
 }
