@@ -19,7 +19,7 @@ const Relatorios = (() => {
   Equipe.colecoes.relatorios = {
     pegar: (id) => lista.find((r) => r.id === id),
     // escrevendo na folha ou com uma janela aberta: espera para não tirar o cursor do lugar
-    ocupado: (id) => rel?.id === id && (!!document.activeElement?.closest('#folha .edita') || $('recorte').open || $('partilha').open || $('picker').open),
+    ocupado: (id) => rel?.id === id && (!!document.activeElement?.closest('#folha .edita') || $('recorte').open || $('partilha').open || $('picker').open || $('regEscolha').open),
     escrever(r) {
       const { id, blocos, partilha, ...campos } = r, ordem = Equipe.emObjeto(blocos);
       for (const b of Object.values(ordem)) if (b.img) b.img = Equipe.refDe(b.img);
@@ -491,6 +491,15 @@ const Relatorios = (() => {
     return i.semDescricao ? '' : i.text || '';
   }
 
+  const deRegistrados = () => {
+    const r = rel;
+    Registrados.escolher(falhaBanco, async (rs) => {
+      const novos = [];
+      for (const { ficha, img } of rs) { const menor = await deDataUrl(img, 1100); if (menor) novos.push(imagem(menor, legendaDe({ ficha }), 'p')); }
+      if (novos.length && rel === r) inserir(novos);
+    });
+  };
+
   function escolher() {
     const d = $('picker'), corpo = $('pickCorpo'), marcados = new Map(), r = rel;
     const conta = () => { $('pickOk').disabled = !marcados.size; $('pickOk').textContent = marcados.size ? `Adicionar (${marcados.size})` : 'Adicionar'; };
@@ -649,7 +658,7 @@ const Relatorios = (() => {
   }
 
   function colar(e) {
-    if (!me || area !== 'relatorios' || !rel || leitura || $('dlg').open || $('picker').open || $('recorte').open || $('partilha').open) return;
+    if (!me || area !== 'relatorios' || !rel || leitura || $('dlg').open || $('picker').open || $('regEscolha').open || $('recorte').open || $('partilha').open) return;
     const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
     if (f) { e.preventDefault(); doArquivo(f); }
   }
@@ -672,6 +681,7 @@ const Relatorios = (() => {
     for (const alvo of [$('relNovos'), $('semRelNovos')]) alvo.replaceChildren(...Object.entries(TIPOS).map(([k, t]) => { const b = el('button', 'btn red', '+ ' + t.nome); b.type = 'button'; b.onclick = () => novo(k); return b; }));
     $('relTexto').onclick = () => { inserir([{ id: uid(), tipo: 'secao', titulo: '', texto: '' }]); $('folha').querySelector(`[data-id="${ativo}"] .b-titulo`).focus(); };
     $('relPicker').onclick = escolher;
+    $('relRegistrados').onclick = deRegistrados;
     $('relArquivo').onclick = () => chooseFile(IMG, doArquivo);
     $('relVideo').onclick = () => pedirVideo();
     $('relVolta').onclick = () => { const { b, n } = removidos.pop(); rel.blocos.splice(n, 0, b); salvar(); renderFolha(); mostrar(b.id); };
