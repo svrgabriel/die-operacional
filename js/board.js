@@ -37,11 +37,12 @@ function toast(msg) {
 }
 
 /* Janela simples. fields: [{id,label,type}]. Resolve com os valores ou null. */
-function ask({ title, text, fields = [], ok = 'Confirmar', danger }) {
+function ask({ title, text, corpo, fields = [], ok = 'Confirmar', nao = 'Cancelar', danger }) {
   return new Promise((done) => {
     const d = $('dlg'), f = $('dlgForm');
     f.replaceChildren(el('h3', '', title));
     if (text) f.append(el('p', '', text));
+    if (corpo) f.append(corpo);
     for (const x of fields) {
       const l = el('label', '', x.label); l.htmlFor = 'f_' + x.id;
       const i = el('input'); i.id = 'f_' + x.id; i.type = x.type || 'text'; i.required = !x.optional; i.autocomplete = x.type === 'password' ? 'new-password' : 'off';
@@ -49,7 +50,7 @@ function ask({ title, text, fields = [], ok = 'Confirmar', danger }) {
       f.append(l, i);
     }
     const row = el('div', 'two');
-    const no = el('button', 'btn', 'Cancelar'); no.type = 'button'; no.onclick = () => d.close('');
+    const no = el('button', 'btn', nao); no.type = 'button'; no.onclick = () => d.close('');
     const yes = el('button', 'btn ' + (danger ? 'danger' : 'red'), ok); yes.value = 'ok';
     row.append(no, yes); f.append(row);
     d.returnValue = '';
@@ -717,10 +718,16 @@ $('sendIcon').onclick = () => chooseFile(IMG, async (f) => {
   icons.push(i); Equipe.salvar('icones', i.id);
   renderIcons();
 });
-async function setPhoto(id, file) {
+/* campos: o que muda na ficha junto com a foto, em um só Desfazer */
+async function setPhoto(id, file, campos) {
   if (!byId(id)) return;
   const c = cur, img = await shrink(file, byId(id).avulsa ? 640 : 480, 'image/jpeg');
-  if (img && cur === c && byId(id)) change(() => { byId(id).img = img; sel = { item: id }; });
+  if (!img || cur !== c || !byId(id)) return;
+  const i = byId(id), trocar = () => { i.img = img; sel = { item: id }; };
+  if (!campos) return change(trocar);
+  snapshot();
+  keepTop(i, () => { trocar(); i.ficha = { ...(i.ficha || i.guardada || novaFicha(i.text || '')), ...campos }; delete i.guardada; });
+  save();
 }
 /* Registrados (js/registrados.js): cada um entra como foto de suspeito, com a ficha preenchida */
 const falhaBanco = (e) => (e.message === 'negado' ? 'O banco recusou. Confira se as regras do Firebase estão atualizadas.' : SEM_BANCO);
@@ -736,7 +743,7 @@ $('regQuadro').onclick = () => {
       fotos.length > 1 && { x: clamp(c0.x + (i % 5 - (n - 1) / 2) * 270, 130, W - 130), y: clamp(c0.y - 60 + Math.floor(i / 5) * 60, 0, H) }));
   });
 };
-/* Trocar foto: colar, foto dos registrados ou arquivo. Só a imagem muda; a ficha e a legenda ficam */
+/* Trocar foto: colar, foto dos registrados ou arquivo. Só a imagem muda, a não ser que a pessoa peça os dados do registrado */
 let trocando = null;   // id da foto, com a janela aberta
 function swapPhoto(id) { trocando = id; $('trocaErro').textContent = ''; $('troca').showModal(); }
 function trocarPor(file) { const id = trocando; $('troca').close(); return setPhoto(id, file); }
@@ -747,10 +754,22 @@ $('trocaColar').onclick = async () => {
   if (img) trocarPor(img); else $('trocaErro').textContent = erro;
 };
 $('trocaArquivo').onclick = () => chooseFile(IMG, trocarPor);
+/* Pergunta se nome, RG, placa e modelo do registrado vão para a ficha. O que o registro não tem não apaga o que já está nela */
+async function puxarFicha({ ficha, modelo }) {
+  const dados = [['nome', 'Nome', ficha.nome], ['rg', 'RG', ficha.rg], ['placas', 'Placa do veículo', ficha.placas], ['veiculos', 'Modelo do veículo', modelo]], corpo = el('dl', 'puxar');
+  for (const [, t, v] of dados) corpo.append(el('dt', '', t), el('dd', '', v || 'Não consta no registro'));
+  const sim = await ask({ title: 'Puxar também os dados?', text: 'Estes dados do registrado entram na ficha do suspeito, no lugar do que estiver escrito nesses campos.', corpo, ok: 'Puxar dados', nao: 'Só a foto' });
+  return sim && Object.fromEntries(dados.filter(([, , v]) => v).map(([k, , v]) => [k, v]));
+}
 $('trocaReg').onclick = () => {
   const c = cur, id = trocando;
   $('troca').close();
-  Registrados.escolher(falhaBanco, async ([r]) => { const f = await (await fetch(r.img)).blob(); if (cur === c && area === 'quadro') await setPhoto(id, f); }, true);
+  Registrados.escolher(falhaBanco, async ([r]) => {
+    const f = await (await fetch(r.img)).blob(), aqui = () => cur === c && area === 'quadro' && byId(id);
+    if (!aqui()) return;
+    const campos = byId(id).type === 'photo' && (byId(id).ficha || !byId(id).vitima) && await puxarFicha(r);
+    if (aqui()) await setPhoto(id, f, campos || null);
+  }, true);
 };
 $('swapPhoto').onclick = () => { if (isFoto(selected())) swapPhoto(sel.item); };
 $('stage').addEventListener('dragover', (e) => e.preventDefault());
@@ -954,7 +973,7 @@ function openArea(a, aberto = null) {
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
-  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=41'; $('registrar').focus(); }
+  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=42'; $('registrar').focus(); }
   else if (a === 'registrados') listaRegistrados.carregar();
   else if (a === 'compartilhado') Conteudo.entrar();
   else Contas.abrir();
