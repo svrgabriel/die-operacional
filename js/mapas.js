@@ -40,7 +40,7 @@ const Mapas = window.Mapas = (() => {
   const proprios = () => [...todos.values()].filter((m) => Equipe.espaco(m.id) === 'proprio').sort((a, b) => b.criado - a.criado);
   /* A tela só é carregada quando alguém precisa dela */
   function carregar() {
-    return carregou ||= new Promise((ok) => { const f = $('mapas'); f.onload = () => { if (tela()) ok(tela()); }; f.src = 'mapas/index.html?v=40'; });
+    return carregou ||= new Promise((ok) => { const f = $('mapas'); f.onload = () => { if (tela()) ok(tela()); }; f.src = 'mapas/index.html?v=41'; });
   }
   async function abrir(id) {
     const p = proprios(), ultimo = sessionStorage.getItem('die.mapa');
@@ -58,13 +58,28 @@ const Mapas = window.Mapas = (() => {
     return new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => { toast('Não foi possível abrir essa imagem.'); ok(null); }; r.readAsDataURL(f); });
   }
   const modelo = (nome, img) => ({ id: uid(), criado: Date.now(), nome, texto: '', img, items: [] });
-  async function novo(f) {
+  async function novo(f, nome = f.name.replace(/\.[^.]+$/, '').slice(0, 80)) {
     const img = await lerArquivo(f);
     if (!img) return;
-    const m = modelo(f.name.replace(/\.[^.]+$/, '').slice(0, 80) || 'Mapa', img);
+    const m = modelo(nome || 'Mapa', img);
     todos.set(m.id, m); Equipe.salvar('mapas', m.id);
     if (fora) openArea('mapas');
     sessionStorage.setItem('die.mapa', m.id); aberto = m.id; tela()?.abrir();
+  }
+  /* Imagem copiada vira um mapa novo. aoColar: Ctrl+V na tela do mapa ou nesta página, com a aba aberta */
+  const podeColar = () => area === 'mapas' && !fora && me.cargo !== 'aluno';
+  function aoColar(e) {
+    if (!podeColar() || document.querySelector('dialog[open]')) return;
+    const d = e.clipboardData, f = [...d.files].find((x) => x.type.startsWith('image/'));
+    if (e.target.closest?.('input, textarea') && (!f || d.types.includes('text/plain'))) return;   // texto colado em um campo
+    e.preventDefault();
+    f ? novo(f, 'Mapa') : toast(SEM_IMAGEM);
+  }
+  document.addEventListener('paste', (e) => { if (me) aoColar(e); });
+  async function colar() {
+    const { img, erro } = await imagemCopiada();
+    if (!podeColar()) return;
+    img ? novo(img, 'Mapa') : toast(erro);
   }
   async function excluir() {
     const m = todos.get(aberto);
@@ -82,7 +97,7 @@ const Mapas = window.Mapas = (() => {
   }
   async function tirarIcone(id) { try { await Equipe.excluir('icones', id); icons = icons.filter((i) => i.id !== id); tela()?.icones(); } catch { toast(SEM_BANCO); } }
 
-  return { abrir, carregar, salvar, flush, novo, modelo, lerArquivo, excluir, novoIcone, tirarIcone, VAZIA: () => VAZIA, avisar: (t) => toast(t), novoId: () => uid(),
+  return { abrir, carregar, salvar, flush, novo, colar, aoColar, modelo, lerArquivo, excluir, novoIcone, tirarIcone, VAZIA: () => VAZIA, avisar: (t) => toast(t), novoId: () => uid(),
     receber: (m) => { todos.set(m.id, m); Equipe.resolver(m).then((x) => { if (x && aberto === m.id) tela()?.atualizar(); }); },
     atual: () => todos.get(aberto) || null, escolher: (id) => { sessionStorage.setItem('die.mapa', id); abrir(); }, pegar: (id) => todos.get(id), proprios, todos: () => [...todos.values()].filter((m) => Equipe.espaco(m.id) !== 'outro'),
     podeEditar: () => !aberto || Equipe.podeEditar(aberto), ehFora: () => !!fora, podeExcluir: () => podeExcluir(), podeMover: () => me.admin && !fora, mover: () => Conteudo.mover('mapas', aberto),

@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="../img/icone-192.png">
 <!-- Esta página abre dentro do site da DIE, depois do login. Aberta sozinha, volta para a entrada. -->
 <script>if (top === self) location.replace("../operacional.html");</script>
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 <main>
@@ -17,6 +17,7 @@
     <section class="proprios">
       <h2>Mapas</h2>
       <label class="upload strong">+ Enviar mapa (png, jpg, jpeg)<input id="mapUpload" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" multiple hidden></label>
+      <button id="mapColar" class="cheio" type="button">Colar mapa copiado (Ctrl+V)</button>
       <div id="maps" class="grid maps"></div>
     </section>
     <section id="mapaAtual" hidden>
@@ -59,13 +60,13 @@
     </section>
   </aside>
   <div id="workspace">
-    <label id="empty" for="mapUpload">Envie um mapa (png, jpg, jpeg) para começar</label>
+    <label id="empty" for="mapUpload">Cole a imagem do mapa com Ctrl+V ou clique aqui para enviar um arquivo (png, jpg, jpeg)</label>
     <div id="board" hidden>
       <div id="stage"><img id="map" alt="Mapa" draggable="false"></div>
       <textarea id="caption" rows="2" placeholder="Digite aqui o texto que aparece abaixo do mapa"></textarea>
     </div>
   </div>
 </main>
-<script src="app.js?v=40"></script>
+<script src="app.js?v=41"></script>
 </body>
 </html>

@@ -45,7 +45,7 @@ O registro que não foi enviado fica como rascunho, com fotos, no IndexedDB do n
 
 ## Mapas
 
-A pasta `mapas/` é o marcador de perímetro, vindo do repositório [bope-marcador-de-mapas](https://github.com/svrgabriel/bope-marcador-de-mapas). Os mapas ficam salvos no banco (`js/mapas.js`).
+A pasta `mapas/` é o marcador de perímetro, vindo do repositório [bope-marcador-de-mapas](https://github.com/svrgabriel/bope-marcador-de-mapas). Os mapas ficam salvos no banco (`js/mapas.js`). Uma imagem copiada, colada com Ctrl+V, vira um mapa novo.
 
 ## Relatórios
 

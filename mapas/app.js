@@ -240,6 +240,8 @@ function readFiles(input, cb) {
 }
 readFiles($('mapUpload'), M.novo);
 readFiles($('iconUpload'), M.novoIcone);
+$('mapColar').onclick = () => M.colar();
+document.addEventListener('paste', M.aoColar);
 
 const caption = $('caption');
 const FONT_K = 0.024;
