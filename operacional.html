@@ -7,8 +7,8 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/style.css?v=28">
-<link rel="stylesheet" href="css/registrados.css?v=28">
+<link rel="stylesheet" href="css/style.css?v=29">
+<link rel="stylesheet" href="css/registrados.css?v=29">
 </head>
 <body>
 
@@ -69,6 +69,7 @@
       <button type="button" class="nao-aluno" data-area="quadro">Investigações</button>
       <button type="button" class="nao-aluno" data-area="mapas">Mapas</button>
       <button type="button" class="nao-aluno" data-area="relatorios">Relatórios</button>
+      <button type="button" data-area="registrar">Registrar QRA</button>
       <button type="button" class="nao-aluno" data-area="registrados">Registrados</button>
       <button type="button" data-area="compartilhado">Conteúdo compartilhado</button>
     </nav>
@@ -237,10 +238,13 @@
     <div id="compLista" class="cartoes"></div>
   </main>
 
+  <!-- REGISTRAR QRA: a página registrar-qra.html, carregada quando a área é aberta -->
+  <iframe id="registrar" title="Registrar QRA" hidden></iframe>
+
   <!-- REGISTRADOS: feitos em registrar-qra.html -->
   <main id="registrados" class="pagina" hidden>
     <h1>Registrados</h1>
-    <p>Para usar a foto do rosto, abra um quadro ou relatório e clique em "+ Foto dos registrados". Para registrar alguém, vá em <a href="registrar-qra.html">Registrar QRA</a>.</p>
+    <p>Para usar a foto do rosto, abra um quadro ou relatório e clique em "+ Foto dos registrados". Para registrar alguém, use a aba "Registrar QRA".</p>
     <div id="regLista"></div>
   </main>
 
@@ -327,17 +331,17 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=28"></script>
-<script src="js/art.js?v=28"></script>
-<script src="js/config.js?v=28"></script>
-<script src="js/compartilhar.js?v=28"></script>
-<script src="js/equipe.js?v=28"></script>
-<script src="js/registrados.js?v=28"></script>
-<script src="js/relatorio-pdf.js?v=28"></script>
-<script src="js/relatorios.js?v=28"></script>
-<script src="js/mapas.js?v=28"></script>
-<script src="js/contas.js?v=28"></script>
-<script src="js/conteudo.js?v=28"></script>
-<script src="js/board.js?v=28"></script>
+<script src="js/auth.js?v=29"></script>
+<script src="js/art.js?v=29"></script>
+<script src="js/config.js?v=29"></script>
+<script src="js/compartilhar.js?v=29"></script>
+<script src="js/equipe.js?v=29"></script>
+<script src="js/registrados.js?v=29"></script>
+<script src="js/relatorio-pdf.js?v=29"></script>
+<script src="js/relatorios.js?v=29"></script>
+<script src="js/mapas.js?v=29"></script>
+<script src="js/contas.js?v=29"></script>
+<script src="js/conteudo.js?v=29"></script>
+<script src="js/board.js?v=29"></script>
 </body>
 </html>

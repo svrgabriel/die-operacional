@@ -902,13 +902,13 @@ $('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', document
 /* ---------- áreas ---------- */
 let area = null;
 let fora = null;   // documento aberto a partir do conteúdo compartilhado ou de um membro: { tipo, id, volta }
-const AREAS = ['quadro', 'mapas', 'relatorios', 'registrados', 'compartilhado', 'contas'];
+const AREAS = ['quadro', 'mapas', 'relatorios', 'registrar', 'registrados', 'compartilhado', 'contas'];
 const listaRegistrados = Registrados.montar($('regLista'), { botao: 'btn', admin: () => me.admin, falha: falhaBanco,
   confirmar: (r) => ask({ title: `Excluir o registro de ${r.qra}?`, text: 'Os dados e as fotos do registro são apagados. Fotos já colocadas em quadros e relatórios continuam lá.', ok: 'Excluir', danger: true }) });
 const AREA_DE = { investigacoes: 'quadro', relatorios: 'relatorios', mapas: 'mapas' };
 const podeExcluir = () => !fora || (me.admin && Equipe.espaco(fora.id) === 'comp');
 function openArea(a, aberto = null) {
-  if (!AREAS.includes(a) || (a === 'contas' && !me.admin) || (me.cargo === 'aluno' && !aberto)) a = me.cargo === 'aluno' ? 'compartilhado' : AREAS.includes(a) && a !== 'contas' ? a : 'quadro';
+  if (!AREAS.includes(a) || (a === 'contas' && !me.admin) || (me.cargo === 'aluno' && !aberto && a !== 'registrar')) a = me.cargo === 'aluno' ? 'compartilhado' : AREAS.includes(a) && a !== 'contas' ? a : 'quadro';
   if (busy) document.activeElement.blur();   // termina um texto em edição
   if (cur) { setMode(null); select(null); flush(); }
   Relatorios.flush(); Mapas.flush();
@@ -920,13 +920,14 @@ function openArea(a, aberto = null) {
   document.body.classList.toggle('fora', !!aberto); document.body.classList.toggle('so-ver', so);
   $('side').hidden = a !== 'quadro' || so; document.querySelector('.stage-wrap').hidden = a !== 'quadro';
   $('relSide').hidden = a !== 'relatorios' || so; $('relStage').hidden = a !== 'relatorios';
-  $('mapas').hidden = a !== 'mapas'; $('comp').hidden = a !== 'compartilhado'; $('registrados').hidden = a !== 'registrados'; $('contas').hidden = a !== 'contas';
+  $('mapas').hidden = a !== 'mapas'; $('comp').hidden = a !== 'compartilhado'; $('registrados').hidden = a !== 'registrados'; $('registrar').hidden = a !== 'registrar'; $('contas').hidden = a !== 'contas';
   $('menuBtn').hidden = !['quadro', 'relatorios'].includes(a) || so;
   for (const n of document.querySelectorAll('.so-dono')) n.hidden = !podeExcluir();
   for (const n of document.querySelectorAll('.so-mover')) n.hidden = !me.admin || !!aberto;
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
+  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=29'; $('registrar').focus(); }
   else if (a === 'registrados') listaRegistrados.carregar();
   else if (a === 'compartilhado') Conteudo.entrar();
   else Contas.abrir();
@@ -940,6 +941,11 @@ for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => ope
 $('accountsBtn').onclick = () => openArea('contas');
 $('logoutBtn').onclick = async () => {
   if (busy) document.activeElement.blur();
+  const reg = $('registrar').contentWindow?.registroAberto;
+  if (reg?.temAlgo()) {
+    if (!await ask({ title: 'Sair sem registrar?', text: 'O que você preencheu em Registrar QRA será perdido.', ok: 'Sair assim mesmo', danger: true })) return;
+    reg.limpar();
+  }
   flush(); await Relatorios.flush(); Mapas.flush();
   if (Equipe.pendente()) toast('Enviando as últimas mudanças...');
   if (!await Equipe.esperar() && !await ask({ title: 'Sair sem enviar?', text: 'As últimas mudanças ainda não chegaram ao banco. Se sair agora, elas se perdem.', ok: 'Sair assim mesmo', danger: true })) return;
@@ -1010,6 +1016,7 @@ Equipe.colecoes.icones = {
 };
 
 /* Aviso de "Salvo" no topo */
+window.sessaoAcabou = () => mostrarSituacao('sessao');   // chamado por registrar-qra.html quando aberta aqui dentro
 function mostrarSituacao(motivo) {
   if (motivo === 'sessao') { Auth.logout(); $('sinc').textContent = 'Entre de novo'; return ask({ title: 'Entre de novo', text: 'Sua sessão terminou ou o admin mudou a sua conta.', ok: 'Entrar' }).then(() => location.reload()); }
   const s = $('sinc');

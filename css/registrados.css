@@ -2,7 +2,6 @@
 .reg-filtros{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
 .reg-filtros button{width:auto}
 .reg-filtros [aria-pressed=true]{background:#5c1010;border-color:var(--red)}
-#registrados>p a{color:#fff}
 .reg-txt{color:var(--muted)}
 .registro{border-top:1px solid var(--line)}
 .registro summary{display:grid;grid-template-columns:minmax(0,1.3fr) 100px 110px minmax(0,2fr) auto;gap:4px 18px;padding:14px 4px;cursor:pointer;overflow-wrap:anywhere}
