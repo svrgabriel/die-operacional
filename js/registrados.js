@@ -5,6 +5,7 @@ const Registrados = (() => {
   const TIPOS = { apreensao: 'Apreensão', individuo: 'Indivíduo' };
   const simples = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const ler = async () => Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}), itens: Object.values(r.itens || {}) })).sort((a, b) => b.criado - a.criado);
+  const semQtd = (item) => item.replace(/^\d+x /, '');   // "2x AK-47" e "AK-47" são o mesmo no filtro
   const quando = (r) => new Date(r.criado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   const tudo = (r) => simples([r.qra, r.rg, TIPOS[r.tipo], ...r.artigos, ...r.itens, r.afiliacao, r.placa, r.modelo, r.cor, r.usuario, quando(r)].filter(Boolean).join(' '));
   function achar(lista, texto, passa) {
@@ -38,11 +39,11 @@ const Registrados = (() => {
     const unicos = (vs) => [...new Map(vs.filter(Boolean).map((v) => [simples(v), v])).entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }));
     const encher = (s, ops) => { const v = s.value; s.replaceChildren(op('', 'Todos'), ...ops); s.value = v; if (s.selectedIndex < 0) s.value = ''; s.disabled = !ops.length; };
     function ler(rs) {
-      encher(sI, unicos(rs.flatMap((r) => r.itens)).map(([v, t]) => op(v, t)));
+      encher(sI, unicos(rs.flatMap((r) => r.itens.map(semQtd))).map(([v, t]) => op(v, t)));
       encher(sR, unicos(rs.flatMap((r) => r.artigos)).map(([v, t]) => op(v, t)));
       encher(sA, unicos(rs.map((r) => r.afiliacao)).map(([v, t]) => op(v, t)));
     }
-    const passa = (r) => (!tipo || r.tipo === tipo) && (!sI.value || r.itens.some((x) => simples(x) === sI.value)) && (!sR.value || r.artigos.some((x) => simples(x) === sR.value))
+    const passa = (r) => (!tipo || r.tipo === tipo) && (!sI.value || r.itens.some((x) => simples(semQtd(x)) === sI.value)) && (!sR.value || r.artigos.some((x) => simples(x) === sR.value))
       && (!sA.value || simples(r.afiliacao || '') === sA.value);
     return { cx, passa, ler };
   }

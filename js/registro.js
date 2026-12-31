@@ -99,23 +99,19 @@ document.addEventListener('paste', (e) => {
 // soltar uma imagem fora dos quadros abriria o arquivo e apagaria o formulário
 for (const t of ['dragover', 'drop']) addEventListener(t, (e) => e.preventDefault());
 
-/* ---------- artigos e itens: campos com sugestões, em que dá para escolher vários ---------- */
-/* livre: aceita também o que não está nas sugestões */
-function campoLista(id, opcoes, livre, max) {
+/* ---------- artigos: campo com sugestões, em que dá para escolher vários ---------- */
+function campoLista(id, opcoes) {
   const campo = $(id), sug = $(id + 'Sugestoes'), ul = $(id + 'Escolhidos');
   let escolhidos = [], vistos = [], marcado = -1;
-  const tem = (a) => escolhidos.some((k) => simples(k) === simples(a));
   function filtrar() {
-    const texto = campo.value.trim().replace(/\s+/g, ' ').slice(0, 60), ps = simples(texto).split(' ').filter(Boolean);
-    vistos = opcoes.filter((a) => !tem(a) && ps.every((p) => simples(a).includes(p)));
-    const novo = livre && texto && !tem(texto) && !vistos.some((a) => simples(a) === simples(texto));
-    if (novo) vistos.unshift(texto);   // o que foi escrito vem primeiro: Enter adiciona exatamente isso
+    const texto = campo.value, ps = simples(texto).split(/\s+/).filter(Boolean);
+    vistos = opcoes.filter((a) => !escolhidos.includes(a) && ps.every((p) => simples(a).includes(p)));
     marcado = ps.length && vistos.length ? 0 : -1;
     sug.replaceChildren(...(vistos.length ? vistos.map((a, i) => {
-      const li = el('li', '', novo && !i ? `Adicionar "${a}"` : a); li.id = id + 'Sug' + i; li.setAttribute('role', 'option');
+      const li = el('li', '', a); li.id = id + 'Sug' + i; li.setAttribute('role', 'option');
       li.onmousedown = (e) => { e.preventDefault(); escolher(a); };
       return li;
-    }) : [el('li', 'nada', livre ? 'Esse item já foi adicionado' : 'Nenhum artigo encontrado')]));
+    }) : [el('li', 'nada', 'Nenhum artigo encontrado')]));
     sug.hidden = false; campo.setAttribute('aria-expanded', 'true'); marcar();
   }
   function marcar() {
@@ -123,10 +119,7 @@ function campoLista(id, opcoes, livre, max) {
     if (marcado >= 0) { campo.setAttribute('aria-activedescendant', id + 'Sug' + marcado); $(id + 'Sug' + marcado).scrollIntoView({ block: 'nearest' }); } else campo.removeAttribute('aria-activedescendant');
   }
   function fechar() { sug.hidden = true; campo.setAttribute('aria-expanded', 'false'); campo.removeAttribute('aria-activedescendant'); }
-  function escolher(a) {
-    if (escolhidos.length >= max) return erro(id, `São no máximo ${max}.`);
-    escolhidos.push(a); campo.value = ''; erro(id, ''); pintar(); fechar();
-  }
+  function escolher(a) { escolhidos.push(a); campo.value = ''; erro(id, ''); pintar(); fechar(); }
   function pintar() {
     ul.replaceChildren(...escolhidos.map((a) => {
       const li = el('li', '', a), x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remover ' + a);
@@ -134,11 +127,7 @@ function campoLista(id, opcoes, livre, max) {
       li.append(x); return li;
     }));
   }
-  /* Separa por vírgula o que ficou escrito sem Enter, para não se perder */
-  function soltos() { if (livre) for (const a of campo.value.split(/[,;]/)) { const x = a.trim().replace(/\s+/g, ' ').slice(0, 60); if (x && !tem(x) && escolhidos.length < max) escolhidos.push(x); } if (livre) campo.value = ''; pintar(); }
-  campo.oninput = () => { if (livre && /[,;]/.test(campo.value)) { soltos(); erro(id, ''); } filtrar(); };
-  campo.onfocus = campo.onclick = filtrar;
-  campo.onblur = () => { if (livre && campo.value.trim()) soltos(); fechar(); };
+  campo.oninput = campo.onfocus = campo.onclick = filtrar; campo.onblur = fechar;
   campo.onkeydown = (e) => {
     if (e.key === 'Escape') return fechar();
     if (e.key === 'Enter') { e.preventDefault(); if (!sug.hidden && marcado >= 0) escolher(vistos[marcado]); return; }
@@ -147,9 +136,36 @@ function campoLista(id, opcoes, livre, max) {
     if (sug.hidden) filtrar();
     if (vistos.length) { marcado = e.key === 'ArrowDown' ? (marcado + 1) % vistos.length : (marcado <= 0 ? vistos.length : marcado) - 1; marcar(); }
   };
-  return { valores: () => { soltos(); return escolhidos; }, tem: () => escolhidos.length > 0 || (livre && !!campo.value.trim()), limpar: () => { escolhidos = []; campo.value = ''; pintar(); } };
+  return { valores: () => escolhidos, tem: () => escolhidos.length > 0, limpar: () => { escolhidos = []; campo.value = ''; pintar(); } };
 }
-const artigos = campoLista('artigo', ARTIGOS, false, 100), itens = campoLista('item', ITENS, true, 50);
+const artigos = campoLista('artigo', ARTIGOS);
+
+/* ---------- itens ilícitos: texto e quantidade, um por linha ---------- */
+/* No banco cada item é um texto só, com a quantidade na frente: "2x AK-47" */
+const itens = (() => {
+  const cx = $('itens'), MAX = 50;
+  function linha() {
+    const l = el('div', 'item'), t = el('input'), q = el('input'), x = el('button', 'simples', '×');
+    t.maxLength = 50; t.placeholder = 'Arma, C4, droga...'; t.setAttribute('aria-label', 'Item ilícito');
+    q.inputMode = 'numeric'; q.placeholder = 'Quantidade'; q.setAttribute('aria-label', 'Quantidade');
+    q.oninput = () => { q.value = q.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 5); };
+    x.type = 'button'; x.setAttribute('aria-label', 'Remover item');
+    x.onclick = () => { l.remove(); if (!cx.children.length) linha(); $('maisItem').hidden = false; if (!itens.semNome()) erro('itens', ''); cx.lastChild.querySelector('input').focus(); };
+    t.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); q.focus(); } };
+    q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); mais(); } };
+    l.append(t, q, x); cx.append(l); $('maisItem').hidden = cx.children.length >= MAX;
+    return t;
+  }
+  const ler = () => [...cx.children].map((l) => [...l.querySelectorAll('input')].map((i) => i.value.trim().replace(/\s+/g, ' ')));
+  /* Se já há uma linha sem nome, vai para ela em vez de criar outra */
+  function mais() { const vazia = [...cx.children].find((l) => !l.firstChild.value.trim()); (vazia ? vazia.firstChild : cx.children.length < MAX ? linha() : $('maisItem')).focus(); }
+  $('maisItem').onclick = mais;
+  cx.addEventListener('input', () => { if (!itens.semNome()) erro('itens', ''); });
+  const limpar = () => { cx.replaceChildren(); linha(); };
+  limpar();
+  return { limpar, valores: () => ler().filter(([t]) => t).map(([t, q]) => (q ? `${q}x ${t}` : t)), tem: () => ler().some(([t, q]) => t || q),
+    semNome: () => ler().some(([t, q]) => !t && q) };
+})();
 
 /* ---------- registrar ---------- */
 $('rg').oninput = () => { $('rg').value = $('rg').value.replace(/\D/g, '').slice(0, 8); };
@@ -170,10 +186,11 @@ $('novo').onsubmit = async (e) => {
   const v = Object.fromEntries(TEXTOS.map((k) => [k, $(k).value.trim()]));
   const faltas = { qra: v.qra ? '' : 'Preencha o QRA.', rg: v.rg ? '' : 'Preencha o RG.', rosto: fotos.rosto.length ? '' : 'Coloque a foto do rosto.', bolso: fotos.bolso.length || tipo === 'individuo' ? '' : 'Coloque a foto do bolso ou da mochila.',
     artigo: !artigos.valores().length && tipo !== 'individuo' ? 'Escolha pelo menos um artigo da lista.' : '' };
+  faltas.itens = itens.semNome() ? 'Escreva o nome do item que está só com a quantidade.' : '';
   for (const k in faltas) erro(k, faltas[k]);
   $('novoErro').textContent = '';
   const falta = Object.keys(faltas).find((k) => faltas[k]);
-  if (falta) return ($(falta) || $('z_' + falta)).focus();
+  if (falta) return (falta === 'itens' ? $('maisItem') : $(falta) || $('z_' + falta))[falta === 'itens' ? 'click' : 'focus']();
   b.disabled = true; b.textContent = 'Registrando...';
   const id = Date.now().toString(36) + hex(crypto.getRandomValues(new Uint8Array(6)));
   const dados = { criado: { '.sv': 'timestamp' }, por: me.mid, usuario: me.user, tipo, qra: v.qra, rg: v.rg };
@@ -199,7 +216,7 @@ addEventListener('beforeunload', (e) => { if (temAlgo()) e.preventDefault(); });
 /* ---------- telas ---------- */
 function escolherTipo(t) {   // trocar o tipo mantém o que já foi preenchido
   tipo = t; $('novo').className = t; $('novoTit').textContent = TIPOS[t].titulo;
-  for (const k of ['qra', 'rg', 'rosto', 'bolso', 'artigo', 'item']) erro(k, '');
+  for (const k of ['qra', 'rg', 'rosto', 'bolso', 'artigo', 'itens']) erro(k, '');
   $('novoErro').textContent = ''; ativar('rosto'); aba('novo'); $('novoTit').focus();
 }
 for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = () => escolherTipo(b.dataset.tipo);

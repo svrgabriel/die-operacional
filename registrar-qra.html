@@ -8,9 +8,9 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=31">
-<link rel="stylesheet" href="css/registro.css?v=31">
-<link rel="stylesheet" href="css/registrados.css?v=31">
+<link rel="stylesheet" href="css/portal.css?v=32">
+<link rel="stylesheet" href="css/registro.css?v=32">
+<link rel="stylesheet" href="css/registrados.css?v=32">
 <script>if (parent !== window) document.documentElement.classList.add('dentro');</script>
 </head>
 <body>
@@ -85,13 +85,12 @@
         <p id="e_artigo" class="erro"></p>
       </div>
 
-      <div class="campo-lista">
-        <label for="item">Itens ilícitos <span>(opcional)</span></label>
-        <ul id="itemEscolhidos" class="escolhidos"></ul>
-        <input id="item" role="combobox" aria-expanded="false" aria-controls="itemSugestoes" aria-autocomplete="list" aria-describedby="e_item" placeholder="Armas, C4, drogas... Escreva e aperte Enter">
-        <ul id="itemSugestoes" class="sugestoes" role="listbox" aria-label="Itens ilícitos" hidden></ul>
-        <p id="e_item" class="erro"></p>
-      </div>
+      <fieldset class="itens">
+        <legend>Itens ilícitos <span>(opcional)</span></legend>
+        <div id="itens"></div>
+        <button id="maisItem" class="simples" type="button">+ Adicionar outro item</button>
+        <p id="e_itens" class="erro"></p>
+      </fieldset>
 
       <div class="campos">
         <div><label for="afiliacao">Afiliação <span>(opcional)</span></label><input id="afiliacao" maxlength="60" placeholder="Gangue, facção, família, etc."></div>
@@ -122,11 +121,11 @@
 <footer>Corporação do Legacy RP (Multi Theft Auto)</footer>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=31"></script>
-<script src="js/auth.js?v=31"></script>
-<script src="js/equipe.js?v=31"></script>
-<script src="js/registrados.js?v=31"></script>
-<script src="js/artigos.js?v=31"></script>
-<script src="js/registro.js?v=31"></script>
+<script src="js/config.js?v=32"></script>
+<script src="js/auth.js?v=32"></script>
+<script src="js/equipe.js?v=32"></script>
+<script src="js/registrados.js?v=32"></script>
+<script src="js/artigos.js?v=32"></script>
+<script src="js/registro.js?v=32"></script>
 </body>
 </html>
