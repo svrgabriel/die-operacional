@@ -217,6 +217,24 @@ $('telefone').oninput = () => {
   $('telefone').value = n.length > 3 ? n.slice(0, 3) + '-' + n.slice(3) : n;
   if (!n || n.length === 6) erro('telefone', '');
 };
+/* Só no tipo indivíduo: o obrigatório que falta vira N/A, ou uma imagem com interrogação, para alguém completar depois */
+const { NA } = Registrados;
+function fotoVazia() {
+  const c = el('canvas'), x = c.getContext('2d'); c.width = c.height = 600;
+  x.fillStyle = '#000'; x.fillRect(0, 0, 600, 600);
+  x.fillStyle = '#d00000'; x.font = '700 380px Arial, Helvetica, sans-serif'; x.textAlign = 'center';
+  const m = x.measureText('?'); x.fillText('?', 300, 300 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  return c.toDataURL('image/jpeg', .85);
+}
+$('completar').onclick = () => {
+  const feitos = [];
+  for (const [k, nome] of [['qra', 'QRA'], ['rg', 'RG']]) if (!$(k).value.trim()) { $(k).value = NA; erro(k, ''); feitos.push(nome); }
+  if (!$('data').value) { dataTrocada = false; porHoje(); erro('data', ''); feitos.push('data de hoje'); }
+  if (!fotos.rosto.length) { fotos.rosto = [fotoVazia()]; erro('rosto', ''); pintarFotos('rosto'); feitos.push('foto do rosto'); }
+  $('completarInfo').textContent = feitos.length ? `Completado: ${feitos.join(', ')}. Confira e clique em ${editando ? 'Salvar mudanças' : 'Registrar'}.` : 'Os campos obrigatórios já estão preenchidos.';
+  mudou();
+};
+for (const k of ['qra', 'rg']) $(k).addEventListener('focus', () => { if ($(k).value === NA) $(k).select(); });
 /* A observação só aparece quando alguém pede ou quando já há uma escrita */
 function mostrarObs(sim) { $('campoObs').hidden = !sim; $('maisObs').hidden = sim; }
 $('maisObs').onclick = () => { mostrarObs(true); $('observacao').focus(); };
@@ -387,7 +405,7 @@ function escolherTipo(t) {   // trocar o tipo mantém o que já foi preenchido
   tipo = t; $('novo').className = t; $('novoTit').textContent = editando ? TIPOS[t].editar : TIPOS[t].titulo; $('enviar').textContent = editando ? 'Salvar mudanças' : 'Registrar';
   for (const k of ['qra', 'rg', 'data', 'rosto', 'bolso', 'artigo', 'itens', 'telefone']) erro(k, '');
   if (!editando) { rascunhoTipo = t; mudou(); }
-  mostrarObs(!!$('observacao').value);
+  mostrarObs(!!$('observacao').value); $('completarInfo').textContent = '';
   $('novoErro').textContent = ''; porHoje(); ativar('rosto'); aba('novo'); $('novoTit').focus();
 }
 for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = async () => {
@@ -416,8 +434,11 @@ function aba(a) {
 for (const b of document.querySelectorAll('[data-aba]')) b.onclick = () => aba(b.dataset.aba);
 $('outra').onclick = () => aba('novo');
 $('ajudaAbrir').onclick = () => { $('ajuda').showModal(); $('ajuda').querySelector('.ajuda-corpo').scrollTop = 0; };
-for (const b of document.querySelectorAll('.ajuda-fechar')) b.onclick = () => $('ajuda').close();
-$('ajuda').onclick = (e) => { if (e.target === $('ajuda')) $('ajuda').close(); };   // clique fora da janela
+$('completarAjuda').onclick = () => $('completarPop').showModal();
+for (const d of document.querySelectorAll('dialog.ajuda')) {
+  d.onclick = (e) => { if (e.target === d) d.close(); };   // clique fora da janela
+  for (const b of d.querySelectorAll('.ajuda-fechar')) b.onclick = () => d.close();
+}
 
 ativar('rosto'); porHoje();
 const entrada = iniciar();

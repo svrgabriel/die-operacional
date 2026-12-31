@@ -39,6 +39,8 @@ No Operacional, a aba "Registrar QRA" abre essa mesma página ali dentro, e a ab
 
 Itens ilícitos, afiliação, observação e telefone (só no tipo indivíduo, "000-000") são opcionais. A data vem preenchida com o dia de hoje e só é gravada quando alguém a troca; sem ela, vale o dia do registro. As regras aceitam campos novos de texto curto em `die/registros/`. A lista pesquisa em tudo, por tipo e em cada campo, com um campo de texto para cada um; o que for preenchido vale junto. As sugestões de artigos ficam em `js/artigos.js`. As regras de quais artigos não somam com os roubos ficam em `NAO_SOMAM`, no mesmo arquivo. Cada item ilícito é gravado como texto, com a quantidade na frente ("2x AK-47"). No banco, os dados ficam em `die/registros/` e as fotos em `die/registrosFotos/`. `registrar-apreensao.html` só encaminha para o endereço novo.
 
+No tipo indivíduo, "Completar informações não preenchidas" põe "N/A" no QRA e no RG vazios e uma imagem com interrogação no lugar da foto do rosto, para completar depois. As regras só aceitam RG "N/A" nesse tipo.
+
 "Veja como criar um registro", abaixo da escolha do tipo, abre a ajuda, escrita em `registrar-qra.html`, com as fotos `img/exemplo-*.webp`. Ao mudar um campo do formulário, mude também a ajuda.
 
 O registro que não foi enviado fica como rascunho, com fotos, no IndexedDB do navegador (`die-rascunhos`), um por conta. Ao abrir a página, dá para continuar ou descartar. Ele não passa pelo banco, então não aparece em outro computador. A edição de um registro não gera rascunho.

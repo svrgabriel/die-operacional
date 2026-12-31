@@ -103,7 +103,14 @@ button,input,textarea{font:inherit;color:inherit}
 .item button{min-height:48px;padding:0;font-size:20px}
 #maisObs{display:block;margin-top:24px}
 #novo>.erro{margin-top:22px}
-#novo>.botao{margin-top:26px}
+.fim{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:26px}
+.fim #completar{min-height:52px}
+.fim .ajuda-link{display:block;margin-top:2px;font-size:15px}
+#completarInfo{margin:8px 0 0}
+#completarInfo:empty{display:none}
+#completarPop{width:min(560px,calc(100vw - 24px))}
+#completarPop p,#completarPop li{color:#ddd}
+.ajuda ul{margin:0 0 14px;padding-left:22px}
 #feitoTxt{margin:16px 0 26px;color:var(--muted)}
 
 #regLista>label{margin-top:22px}
