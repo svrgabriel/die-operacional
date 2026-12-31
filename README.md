@@ -45,6 +45,10 @@ No tipo indivíduo, "Completar informações não preenchidas" põe "N/A" no QRA
 
 O registro que não foi enviado fica como rascunho, com fotos, no IndexedDB do navegador (`die-rascunhos`), um por conta. Ao abrir a página, dá para continuar ou descartar. Ele não passa pelo banco, então não aparece em outro computador. A edição de um registro não gera rascunho. "Limpar Campos" apaga também o rascunho e não aparece na edição.
 
+## Integrantes
+
+A página inicial mostra a lista de integrantes a qualquer visitante, sem login. O admin edita no Operacional, no botão "Integrantes" (`js/integrantes.js`). Fica em `die/integrantes`: cada grupo é um texto com um nome por linha. Enquanto o admin não salvar, vale a lista `PADRAO` desse arquivo.
+
 ## Mapas
 
 A pasta `mapas/` é o marcador de perímetro, vindo do repositório [bope-marcador-de-mapas](https://github.com/svrgabriel/bope-marcador-de-mapas). Os mapas ficam salvos no banco (`js/mapas.js`). Uma imagem copiada, colada com Ctrl+V, vira um mapa novo.

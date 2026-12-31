@@ -13,7 +13,7 @@ antigo(); addEventListener('hashchange', antigo);
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=47">
+<link rel="stylesheet" href="css/portal.css?v=48">
 </head>
 <body>
 <header class="topo">
@@ -43,12 +43,18 @@ antigo(); addEventListener('hashchange', antigo);
 <path d="M652 296L682 296M651 313L667 314M649 330L665 333M645 347L661 351M640 363L655 369M634 379L648 386M626 394L652 409M617 408L630 418M606 422L618 432M595 435L606 446M582 446L592 458M568 457L578 470M554 466L569 492M539 474L546 488M523 480L529 495M507 485L511 501M490 489L493 505M473 491L474 507M456 492L456 522M439 491L438 507M422 489L419 505M405 485L401 501M389 480L383 495M373 474L366 488M358 466L343 492M344 457L334 470M330 446L320 458M317 435L306 446M306 422L294 432M295 408L282 418M286 394L260 409M278 379L264 386M272 363L257 369M267 347L251 351M263 330L247 333M261 313L245 314M260 296L230 296M261 279L245 278M263 262L247 259M267 245L251 241M272 229L257 223M278 213L264 206M286 198L260 183M295 184L282 174M306 170L294 160M317 157L306 146M330 146L320 134M344 135L334 122M358 126L343 100M373 118L366 104M389 112L383 97M405 107L401 91M422 103L419 87M439 101L438 85M456 100L456 70M473 101L474 85M490 103L493 87M507 107L511 91M523 112L529 97M539 118L546 104M554 126L569 100M568 135L578 122M582 146L592 134M595 157L606 146M606 170L618 160M617 184L630 174M626 198L652 183M634 213L648 206M640 229L655 223M645 245L661 241M649 262L665 259M651 279L667 278" stroke="#c40000" stroke-width="3" opacity=".75"/>
 <path d="M456 0V84M456 508V560" stroke="#e00808" stroke-width="4"/></svg>
 </main>
-<nav class="acessos" aria-label="Áreas da DIE">
-  <a href="operacional.html"><strong>Operacional</strong><span>Investigações, mapas e relatórios. Entrada com login.</span></a>
-  <a href="registrar-qra.html"><strong>Registrar QRA</strong><span>Apreensões e indivíduos. Entrada com login.</span></a>
-  <a href="inscricao.html"><strong>Inscrição</strong><span>Em manutenção</span></a>
-</nav>
+<section class="integrantes" aria-labelledby="intTit">
+  <h2 id="intTit">Integrantes da Divisão de Inteligência e Estratégia</h2>
+  <div class="grupos">
+    <div><h3>Responsáveis pela Divisão</h3><ul data-grupo="responsaveis"><li class="vazio">Carregando...</li></ul></div>
+    <div><h3>Membros da Divisão</h3><ul data-grupo="membros"><li class="vazio">Carregando...</li></ul></div>
+    <div><h3>Alunos da Divisão</h3><ul data-grupo="alunos"><li class="vazio">Carregando...</li></ul></div>
+  </div>
+</section>
 <footer>Corporação do Legacy RP (Multi Theft Auto)</footer>
+<script src="js/config.js?v=48"></script>
+<script src="js/integrantes.js?v=48"></script>
+<script>Integrantes.mostrar(document.querySelector('.integrantes'));</script>
 <script>
 /* A íris acompanha o mouse */
 if (matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches) {
