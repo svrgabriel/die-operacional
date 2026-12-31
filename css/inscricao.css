@@ -1,0 +1,32 @@
+/* Página de inscrição do candidato. O resto do visual vem de css/portal.css e css/registro.css. */
+.insc{max-width:760px}
+.insc .estado{margin:14px 0 0;font:600 26px/1.2 var(--titulo)}
+.insc #fechadaTxt{margin:8px 0 0;color:var(--muted)}
+.prazo{margin:14px 0 0;padding-left:12px;border-left:3px solid var(--red)}
+.texto{margin:20px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+.texto:empty{display:none}
+.insc .quando{margin:16px 0 0}
+.pergunta{margin:28px 0 0;padding:0;border:0}
+.insc .pergunta>label:not(.opcao),.pergunta>legend{display:block;margin-bottom:8px;padding:0;font-size:17px;color:#fff;overflow-wrap:anywhere}
+.pergunta>legend span,.insc .pergunta>label:not(.opcao) span{color:var(--muted);font-size:15px}
+.insc .opcao{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;padding:6px 0;font-size:17px;color:#eee;cursor:pointer;overflow-wrap:anywhere}
+.insc .opcao input{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--red)}
+#fichaErro{margin-top:22px}
+.protocolo{margin:10px 0 18px;font:600 clamp(40px,9vw,68px)/1.05 var(--titulo);letter-spacing:.03em;user-select:all}
+.guardar{margin-top:28px;padding:18px 20px;background:#171010;border:1px solid var(--red);border-radius:4px}
+.guardar h2,.resultado h2,.consulta h2{margin:0;font:600 26px/1.15 var(--titulo)}
+.guardar p{margin:10px 0 0;color:#ddd}
+.consulta{margin-top:44px;padding-top:26px;border-top:1px solid var(--line)}
+.consulta form{margin-top:14px}
+.consulta-linha{display:flex;gap:10px;max-width:420px}
+.consulta-linha input{flex:1}
+.consulta-linha button{flex:none}
+#consultaRes{margin:14px 0 0}
+#consultaRes strong{display:block;font:600 24px/1.2 var(--titulo)}
+.resultado{margin-top:32px}
+.resultado p{margin:10px 0 0;color:#ddd}
+.resultado a{color:#fff;text-underline-offset:3px;text-decoration-color:var(--red)}
+.resultado ul{margin:12px 0 0;padding:0;list-style:none}
+.resultado li{padding:10px 0;border-top:1px solid var(--line)}
+.resultado li strong{margin-left:8px;user-select:all}
+.contato{display:block;margin-top:6px}

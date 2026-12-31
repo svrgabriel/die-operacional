@@ -333,7 +333,7 @@ input[type=checkbox].x,label.marca input:not([type=range]):not([type=file]){widt
 .pes-lista fieldset{margin:0 0 12px;padding:0;border:0}
 .pes-lista legend{padding:0;margin-bottom:4px;color:#ff7a7a;font-size:13px;font-weight:700}
 .pes-lista p{margin:4px 0}
-@media (max-width:1440px){.tabs button{padding:0 10px}}
+@media (max-width:1480px){.brand span{display:none}.tabs button{padding:0 10px}}
 @media (max-width:1340px){.tabs button{padding:0 9px;font-size:13px}.tabs{margin-left:4px}}
 @media (max-width:600px){.pagina{padding:18px 14px 50px}.conta-campos{grid-template-columns:1fr;gap:0}.fora-bar{padding:8px 12px;flex-wrap:wrap;gap:6px 10px}.fora-bar span{order:3;flex-basis:100%}.fora-bar .btn+span+.btn{margin-left:auto}}
 
@@ -382,3 +382,31 @@ input[type=checkbox].x,label.marca input:not([type=range]):not([type=file]){widt
   .b-titulo{break-after:avoid}
   .link-video{white-space:normal;overflow-wrap:anywhere}
 }
+
+/* inscrições (admin) */
+.pagina a{color:#fff}
+#inscCarga:empty{display:none}
+.insc-abas{margin-bottom:18px}
+.insc-prazo,.insc-modelos{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 12px;margin-bottom:14px}
+.insc-prazo>div{flex:0 1 190px}.insc-modelos>div{flex:1 1 220px}
+#inscricoes .insc-prazo input,.insc-modelos select{margin:0}
+.insc-prazo .btn,.insc-modelos .btn{min-height:42px}
+#inscEstado.aberta::before{content:"";display:inline-block;width:10px;height:10px;margin-right:9px;border-radius:50%;background:#3ecf6b}
+#inscricoes label:not(.marca){display:block;margin-bottom:5px;font-size:13px;color:#ccc}
+#inscricoes textarea,#inscricoes select{display:block;width:100%;padding:9px 11px;margin-bottom:14px;background:#0c0c0c;color:#fff;border:1px solid #333;border-radius:4px;font:inherit;font-size:16px}
+#inscricoes textarea{line-height:1.5;resize:vertical}
+#inscricoes select{min-height:42px}
+#inscricoes textarea:focus,#inscricoes select:focus{border-color:var(--red);outline:none}
+#inscricoes .insc-modelos select{margin:0}
+#inscricoes input[type=date],#inscricoes input[type=time]{min-height:42px}
+.insc-perg{min-width:0;margin:0 0 14px;padding:12px 16px 14px;border:1px solid var(--line);border-radius:4px;background:#0d0d0d}
+.insc-perg legend{padding:0 6px;font-weight:600}
+.insc-linha{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:0 12px}
+.insc-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.insc-editor #inscErro{margin-top:12px}.insc-editor>.conta-acoes{margin-top:14px}
+#inscRecebidas>p{margin:0 0 16px;color:var(--muted)}
+#inscLista summary{grid-template-columns:minmax(0,1.6fr) 215px 110px 170px}
+.registro summary .insc-aprovada{color:#5fd98a}.registro summary .insc-reprovada{color:#ff7a7a}
+#inscLista dl{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.insc-rec dt{overflow-wrap:anywhere}.insc-rec .nada{color:var(--muted)}
+@media (max-width:700px){.insc-linha,#inscLista dl{grid-template-columns:minmax(0,1fr)}.insc-rec dd{margin-bottom:8px}}

@@ -7,9 +7,9 @@ Site da DIE, corporação BOPE do Legacy RP (Multi Theft Auto).
 | Página inicial, com o menu | `index.html` |
 | Operacional: investigações, mapas e relatórios, com login | `operacional.html` |
 | Registrar QRA, com login | `registrar-qra.html` |
-| Inscrição (em manutenção) | `inscricao.html` |
+| Inscrição, sem login | `inscricao.html` |
 
-O Operacional ficava em `index.html`. Os links de relatório antigos (`/#relatorio=...` e `/#quadro=...`) continuam valendo: a página inicial os encaminha para `operacional.html`. Não remova esse trecho. O visual da página inicial e das páginas em manutenção fica em `css/portal.css`.
+O Operacional ficava em `index.html`. Os links de relatório antigos (`/#relatorio=...` e `/#quadro=...`) continuam valendo: a página inicial os encaminha para `operacional.html`. Não remova esse trecho. O visual da página inicial fica em `css/portal.css`.
 
 HTML, CSS e JavaScript puros, sem instalação. No ar pelo GitHub Pages; é preciso internet para entrar.
 
@@ -48,6 +48,16 @@ O registro que não foi enviado fica como rascunho, com fotos, no IndexedDB do n
 ## Integrantes
 
 A página inicial mostra a lista de integrantes a qualquer visitante, sem login. O admin edita no Operacional, no botão "Integrantes" (`js/integrantes.js`). Fica em `die/integrantes`: cada grupo é um texto com um nome por linha. Enquanto o admin não salvar, vale a lista `PADRAO` desse arquivo.
+
+## Inscrição
+
+O admin cuida de tudo no Operacional, no botão "Inscrições" (`js/inscricoes.js`): monta o formulário do zero ou de um modelo salvo, abre com data e horário de encerramento (sempre no horário de Brasília), fecha antes se quiser e avalia o que chegou. O candidato usa `inscricao.html` (`js/inscricao.js`), sem conta.
+
+- `die/inscricao` guarda o formulário e o prazo (`fecha`). As regras só entregam o formulário e só aceitam envio antes do prazo, pelo relógio do Firebase. Fechar agora é pôr o prazo no momento atual.
+- `die/inscricoesModelos` guarda os modelos. Só o admin lê.
+- `die/inscricoes/<protocolo>` guarda cada inscrição, com o texto da pergunta junto da resposta: mudar o formulário não altera as recebidas. Só o admin lê as respostas.
+- O aviso do Discord e os contatos dos responsáveis ficam escritos em `inscricao.html`. A consulta de uma inscrição aprovada usa a mesma lista de contatos.
+- O protocolo tem 12 números sorteados. Com ele, qualquer pessoa lê só a situação (em análise, aprovada ou reprovada). O número também fica no navegador do candidato (`die.protocolo`).
 
 ## Mapas
 
