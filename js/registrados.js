@@ -117,11 +117,11 @@ const Registrados = (() => {
       descricao: [r.tipo === 'apreensao' && `Apreensão em ${dataDe(r)}: ${r.artigos.map((a) => a.split(' - ')[0]).join('; ')}`, r.itens.length && `Itens ilícitos: ${r.itens.join(', ')}`].filter(Boolean).join('\n') };
   }
   let montado = null;
-  /* Janela de escolha. usar recebe [{ ficha, img }] na ordem em que foram marcados */
-  async function escolher(falha, usar) {
+  /* Janela de escolha. usar recebe [{ ficha, img }] na ordem em que foram marcados. um: só dá para marcar um */
+  async function escolher(falha, usar, um = false) {
     const d = $('regEscolha'), corpo = $('regEscolhaCorpo'), ok = $('regEscolhaOk'), marcados = new Map();
     let registros = [], olho = null;
-    const conta = () => { ok.disabled = !marcados.size; ok.textContent = marcados.size ? `Adicionar (${marcados.size})` : 'Adicionar'; };
+    const conta = () => { ok.disabled = !marcados.size; ok.textContent = um ? 'Usar esta foto' : marcados.size ? `Adicionar (${marcados.size})` : 'Adicionar'; };
     if (!montado) {
       const f = filtros('regEscolha', 'btn', false, () => montado.pintar()), [l, i] = busca('regEscolhaBusca');
       i.oninput = () => montado.pintar(); $('regEscolhaTopo').append(l, i, f.cx); montado = { f, i };
@@ -136,13 +136,13 @@ const Registrados = (() => {
       corpo.replaceChildren(...(rs.length ? rs.map((r) => {
         const b = el('button', 'pick'), v = el('span', 'pick-img'); b.type = 'button'; v.dataset.id = r.id; b.setAttribute('aria-pressed', marcados.has(r.id));
         b.append(v, el('span', 'name', r.qra), el('span', 'name reg-det', `RG ${r.rg} · ${TIPOS[r.tipo]}`));
-        b.onclick = () => { if (!marcados.delete(r.id)) marcados.set(r.id, r); b.setAttribute('aria-pressed', marcados.has(r.id)); conta(); };
+        b.onclick = () => { if (!marcados.delete(r.id)) { if (um) { marcados.clear(); for (const x of corpo.children) x.setAttribute('aria-pressed', false); } marcados.set(r.id, r); } b.setAttribute('aria-pressed', marcados.has(r.id)); conta(); };
         olho.observe(v); return b;
       }) : [el('p', '', registros.length ? 'Nada encontrado com essa pesquisa e esses filtros.' : 'Nenhum registro ainda. Registre alguém em Registrar QRA.')]));
     };
     corpo.replaceChildren(el('p', '', 'Carregando...'));
     ok.onclick = async () => {
-      ok.disabled = true; ok.textContent = 'Adicionando...';
+      ok.disabled = true; ok.textContent = um ? 'Trocando...' : 'Adicionando...';
       try {
         const rs = await Promise.all([...marcados.values()].map(async (r) => { const img = await rosto(r.id); if (!img) throw new Error('foto'); return { ficha: ficha(r), img }; }));
         d.close(); await usar(rs);

@@ -7,8 +7,8 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/style.css?v=38">
-<link rel="stylesheet" href="css/registrados.css?v=38">
+<link rel="stylesheet" href="css/style.css?v=39">
+<link rel="stylesheet" href="css/registrados.css?v=39">
 </head>
 <body>
 
@@ -288,6 +288,17 @@
   <p id="regEscolhaErro" class="error" role="alert"></p>
   <div class="two"><button id="regEscolhaNao" class="btn" type="button">Cancelar</button><button id="regEscolhaOk" class="btn red" type="button">Adicionar</button></div>
 </dialog>
+<dialog id="troca" aria-labelledby="trocaTit">
+  <h3 id="trocaTit">Trocar foto</h3>
+  <p>Só a imagem muda. O que está escrito continua igual.</p>
+  <div class="troca-opcoes">
+    <button id="trocaColar" class="btn" type="button">Colar foto copiada (Ctrl+V)</button>
+    <button id="trocaReg" class="btn" type="button">Escolher dos registrados</button>
+    <button id="trocaArquivo" class="btn" type="button">Escolher arquivo do computador</button>
+  </div>
+  <p id="trocaErro" class="error" role="alert"></p>
+  <button id="trocaNao" class="btn" type="button">Cancelar</button>
+</dialog>
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
 <dialog id="picker" class="picker" aria-labelledby="pickTit">
   <h3 id="pickTit">Escolher imagens</h3>
@@ -331,17 +342,17 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=38"></script>
-<script src="js/art.js?v=38"></script>
-<script src="js/config.js?v=38"></script>
-<script src="js/compartilhar.js?v=38"></script>
-<script src="js/equipe.js?v=38"></script>
-<script src="js/registrados.js?v=38"></script>
-<script src="js/relatorio-pdf.js?v=38"></script>
-<script src="js/relatorios.js?v=38"></script>
-<script src="js/mapas.js?v=38"></script>
-<script src="js/contas.js?v=38"></script>
-<script src="js/conteudo.js?v=38"></script>
-<script src="js/board.js?v=38"></script>
+<script src="js/auth.js?v=39"></script>
+<script src="js/art.js?v=39"></script>
+<script src="js/config.js?v=39"></script>
+<script src="js/compartilhar.js?v=39"></script>
+<script src="js/equipe.js?v=39"></script>
+<script src="js/registrados.js?v=39"></script>
+<script src="js/relatorio-pdf.js?v=39"></script>
+<script src="js/relatorios.js?v=39"></script>
+<script src="js/mapas.js?v=39"></script>
+<script src="js/contas.js?v=39"></script>
+<script src="js/conteudo.js?v=39"></script>
+<script src="js/board.js?v=39"></script>
 </body>
 </html>

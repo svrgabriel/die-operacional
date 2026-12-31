@@ -718,6 +718,7 @@ $('sendIcon').onclick = () => chooseFile(IMG, async (f) => {
   renderIcons();
 });
 async function setPhoto(id, file) {
+  if (!byId(id)) return;
   const c = cur, img = await shrink(file, byId(id).avulsa ? 640 : 480, 'image/jpeg');
   if (img && cur === c && byId(id)) change(() => { byId(id).img = img; sel = { item: id }; });
 }
@@ -735,7 +736,22 @@ $('regQuadro').onclick = () => {
       fotos.length > 1 && { x: clamp(c0.x + (i % 5 - (n - 1) / 2) * 270, 130, W - 130), y: clamp(c0.y - 60 + Math.floor(i / 5) * 60, 0, H) }));
   });
 };
-const swapPhoto = (id) => chooseFile(IMG, (f) => setPhoto(id, f));
+/* Trocar foto: colar, foto dos registrados ou arquivo. Só a imagem muda; a ficha e a legenda ficam */
+let trocando = null;   // id da foto, com a janela aberta
+function swapPhoto(id) { trocando = id; $('trocaErro').textContent = ''; $('troca').showModal(); }
+function trocarPor(file) { const id = trocando; $('troca').close(); return setPhoto(id, file); }
+$('trocaNao').onclick = () => $('troca').close();
+$('trocaColar').onclick = async () => {
+  const { img, erro } = await imagemCopiada();
+  if (!$('troca').open) return;
+  if (img) trocarPor(img); else $('trocaErro').textContent = erro;
+};
+$('trocaArquivo').onclick = () => chooseFile(IMG, trocarPor);
+$('trocaReg').onclick = () => {
+  const c = cur, id = trocando;
+  $('troca').close();
+  Registrados.escolher(falhaBanco, async ([r]) => { const f = await (await fetch(r.img)).blob(); if (cur === c && area === 'quadro') await setPhoto(id, f); }, true);
+};
 $('swapPhoto').onclick = () => { if (isFoto(selected())) swapPhoto(sel.item); };
 $('stage').addEventListener('dragover', (e) => e.preventDefault());
 $('stage').addEventListener('drop', (e) => { e.preventDefault(); 
@@ -757,18 +773,21 @@ document.addEventListener('paste', (e) => {
   if (!me || area !== 'quadro' || !Equipe.podeEditar(cur.id) || busy || $('dlg').open || $('regEscolha').open || e.target.closest?.('input, .editing')) return;
   e.preventDefault();
   const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
+  if ($('troca').open) { if (f) trocarPor(f); else $('trocaErro').textContent = SEM_IMAGEM; return; }
   f ? pastePhoto(f) : toast(SEM_IMAGEM);
 });
-$('pastePhoto').onclick = async () => {
+/* Para os botões de colar: { img } ou { erro } */
+async function imagemCopiada() {
   let itens;
   try { itens = await navigator.clipboard.read(); }
-  catch { return toast('O navegador não liberou a área de transferência. Use Ctrl+V no quadro.'); }
+  catch { return { erro: 'O navegador não liberou a área de transferência. Aperte Ctrl+V.' }; }
   for (const i of itens) {
     const t = i.types.find((x) => /^image\/(png|jpeg|webp)$/.test(x));
-    if (t) return pastePhoto(await i.getType(t));
+    if (t) return { img: await i.getType(t) };
   }
-  toast(SEM_IMAGEM);
-};
+  return { erro: SEM_IMAGEM };
+}
+$('pastePhoto').onclick = async () => { const { img, erro } = await imagemCopiada(); img ? pastePhoto(img) : toast(erro); };
 
 $('exportBtn').onclick = () => {
   const a = el('a');
@@ -868,7 +887,7 @@ $('toFront').onclick = () => reorder(true);
 $('toBack').onclick = () => reorder(false);
 
 addEventListener('keydown', (e) => {
-  if ($('app').hidden || area !== 'quadro' || !Equipe.podeEditar(cur.id) || $('dlg').open || e.target.isContentEditable) return;
+  if ($('app').hidden || area !== 'quadro' || !Equipe.podeEditar(cur.id) || document.querySelector('dialog[open]') || e.target.isContentEditable) return;
   if (e.key === 'Escape') { setMode(null); select(null); return closeSide(); }
   if (busy) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
@@ -935,7 +954,7 @@ function openArea(a, aberto = null) {
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
-  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=38'; $('registrar').focus(); }
+  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=39'; $('registrar').focus(); }
   else if (a === 'registrados') listaRegistrados.carregar();
   else if (a === 'compartilhado') Conteudo.entrar();
   else Contas.abrir();
