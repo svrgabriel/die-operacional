@@ -110,7 +110,7 @@ $('consultaForm').onsubmit = async (e) => {
   b.disabled = true; res('Consultando...');
   try {
     const s = SITUACOES[await ler(`inscricoes/${n}/situacao`)];
-    if (s) res(el('strong', '', s[0]), s[1], ...(s === SITUACOES.aprovada ? [...$('responsaveis').children].map((r) => el('span', 'contato', r.textContent)) : [])); else res('Nenhuma inscrição com esse protocolo. Confira o número.');
+    if (s) res(el('strong', '', s[0]), s[1], ...(s === SITUACOES.aprovada ? [...$('responsaveis').children].map((r) => { const c = el('span', 'contato'); c.append(...r.cloneNode(true).childNodes); return c; }) : [])); else res('Nenhuma inscrição com esse protocolo. Confira o número.');
   } catch (x) { console.error(x); res(SEM_BANCO); }
   b.disabled = false;
 };
