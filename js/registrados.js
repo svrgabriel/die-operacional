@@ -52,7 +52,7 @@ const Registrados = (() => {
   }
 
   /* ---------- lista ---------- */
-  /* o: { botao: classe dos botões, admin(), confirmar(registro), falha(erro) -> texto } */
+  /* o: { botao: classe dos botões, admin(), editar(id), confirmar(registro), falha(erro) -> texto } */
   function montar(raiz, o) {
     let registros = [];
     const f = filtros(raiz.id, o.botao, () => pintar()), [l, i] = busca(raiz.id + 'Busca'), txt = el('p', 'reg-txt'), itens = el('div');
@@ -72,10 +72,12 @@ const Registrados = (() => {
       const d = el('details', 'registro'), s = el('summary');
       s.append(el('strong', '', r.qra), el('span', '', TIPOS[r.tipo]), el('span', '', 'RG ' + r.rg), el('span', '', r.artigos.join('; ')), el('span', '', dataDe(r)));
       const dl = el('dl');
-      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Itens ilícitos', r.itens.join(', ')], ['Afiliação', r.afiliacao], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Data', dataDe(r)], ['Registrado por', `${r.usuario}, em ${quando(r)}`]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
+      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Itens ilícitos', r.itens.join(', ')], ['Afiliação', r.afiliacao], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Data', dataDe(r)], ['Registrado por', `${r.usuario}, em ${quando(r)}`], ['Editado', r.editado && `pelo admin, em ${quando({ criado: r.editado })}`]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
       const fs = el('div', 'registro-fotos'); d.append(s, dl, fs);
       if (o.admin()) {
-        const x = el('button', o.botao + ' reg-excluir', 'Excluir registro'); x.type = 'button'; d.append(x);
+        const x = el('button', o.botao + ' reg-excluir', 'Excluir registro'); x.type = 'button';
+        const e = el('button', o.botao, 'Editar registro'), acoes = el('div', 'reg-acoes'); e.type = 'button'; e.onclick = () => o.editar(r.id);
+        acoes.append(e, x); d.append(acoes);
         x.onclick = async () => {
           if (!await o.confirmar(r)) return;
           x.disabled = true;
@@ -139,5 +141,5 @@ const Registrados = (() => {
     try { registros = await ler(); } catch (e) { console.error(e); corpo.replaceChildren(); $('regEscolhaErro').textContent = falha(e); return; }
     if (d.open) { montado.f.ler(registros); montado.pintar(); }
   }
-  return { montar, escolher, simples };
+  return { montar, escolher, simples, esquecer: (id) => rostos.delete(id) };
 })();

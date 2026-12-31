@@ -903,9 +903,17 @@ $('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', document
 let area = null;
 let fora = null;   // documento aberto a partir do conteúdo compartilhado ou de um membro: { tipo, id, volta }
 const AREAS = ['quadro', 'mapas', 'relatorios', 'registrar', 'registrados', 'compartilhado', 'contas'];
-const listaRegistrados = Registrados.montar($('regLista'), { botao: 'btn', admin: () => me.admin, falha: falhaBanco,
+const listaRegistrados = Registrados.montar($('regLista'), { botao: 'btn', admin: () => me.admin, editar: editarRegistro, falha: falhaBanco,
   confirmar: (r) => ask({ title: `Excluir o registro de ${r.qra}?`, text: 'Os dados e as fotos do registro são apagados. Fotos já colocadas em quadros e relatórios continuam lá.', ok: 'Excluir', danger: true }) });
 const AREA_DE = { investigacoes: 'quadro', relatorios: 'relatorios', mapas: 'mapas' };
+/* A edição usa o formulário de registrar-qra.html, na área Registrar QRA */
+async function editarRegistro(id) {
+  openArea('registrar');
+  const f = $('registrar');
+  if (!f.contentWindow.registroAberto) await new Promise((ok) => f.addEventListener('load', ok, { once: true }));
+  f.contentWindow.registroAberto.editar(id);
+}
+window.voltarAosRegistrados = (salvo) => { openArea('registrados'); if (salvo) { Registrados.esquecer(salvo); toast('Registro atualizado.'); } };
 const podeExcluir = () => !fora || (me.admin && Equipe.espaco(fora.id) === 'comp');
 function openArea(a, aberto = null) {
   if (!AREAS.includes(a) || (a === 'contas' && !me.admin) || (me.cargo === 'aluno' && !aberto && a !== 'registrar')) a = me.cargo === 'aluno' ? 'compartilhado' : AREAS.includes(a) && a !== 'contas' ? a : 'quadro';
@@ -927,7 +935,7 @@ function openArea(a, aberto = null) {
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
-  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=34'; $('registrar').focus(); }
+  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=35'; $('registrar').focus(); }
   else if (a === 'registrados') listaRegistrados.carregar();
   else if (a === 'compartilhado') Conteudo.entrar();
   else Contas.abrir();

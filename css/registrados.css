@@ -17,7 +17,8 @@
 .registro-fotos figure{margin:0}
 .registro-fotos img{display:block;width:100%;max-height:420px;object-fit:contain;background:#000}
 .registro-fotos figcaption{margin-top:4px;color:var(--muted);font-size:14px}
-.registro>.reg-excluir{width:auto;margin:0 4px 20px}
+.reg-acoes{display:flex;flex-wrap:wrap;gap:10px;margin:0 4px 20px}
+.reg-acoes button{width:auto}
 
 @media (max-width:700px){
   .registro summary{display:flex;flex-wrap:wrap}

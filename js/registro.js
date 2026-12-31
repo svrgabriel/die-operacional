@@ -2,8 +2,8 @@
    Cada registro fica em die/registros/<id>; as fotos ficam à parte, em die/registrosFotos/<id>, e só são baixadas ao abrir. */
 const CONSULTA = ['admin', 'membro'];
 const TIPOS = {
-  apreensao: { titulo: 'Registrar apreensão', feito: 'Apreensão registrada' },
-  individuo: { titulo: 'Registrar indivíduo', feito: 'Indivíduo registrado' },   // sem artigos e sem foto do bolso
+  apreensao: { titulo: 'Registrar apreensão', editar: 'Editar apreensão', feito: 'Apreensão registrada' },
+  individuo: { titulo: 'Registrar indivíduo', editar: 'Editar indivíduo', feito: 'Indivíduo registrado' },   // sem artigos e sem foto do bolso
 };
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -139,7 +139,7 @@ function campoLista(id, opcoes, mudou) {
     if (sug.hidden) filtrar();
     if (vistos.length) { marcado = e.key === 'ArrowDown' ? (marcado + 1) % vistos.length : (marcado <= 0 ? vistos.length : marcado) - 1; marcar(); }
   };
-  return { valores: () => escolhidos, tem: () => escolhidos.length > 0, pintar, focar, tirar: (a) => { escolhidos = escolhidos.filter((k) => k !== a); pintar(); }, limpar: () => { escolhidos = []; campo.value = ''; pintar(); } };
+  return { valores: () => escolhidos, tem: () => escolhidos.length > 0, definir: (l) => { escolhidos = [...l]; pintar(); }, pintar, focar, tirar: (a) => { escolhidos = escolhidos.filter((k) => k !== a); pintar(); }, limpar: () => { escolhidos = []; campo.value = ''; pintar(); } };
 }
 
 /* Regras de soma (NAO_SOMAM em js/artigos.js), em qualquer ordem de escolha: o que nunca soma com o roubo sai da lista, com aviso;
@@ -196,7 +196,12 @@ const itens = (() => {
   cx.addEventListener('input', () => { if (!itens.semNome()) erro('itens', ''); });
   const limpar = () => { cx.replaceChildren(); linha(); };
   limpar();
-  return { limpar, valores: () => ler().filter(([t]) => t).map(([t, q]) => (q ? `${q}x ${t}` : t)), tem: () => ler().some(([t, q]) => t || q),
+  function definir(lista) {
+    cx.replaceChildren();
+    for (const item of lista) { const t = linha(), [, q, nome] = item.match(/^(?:(\d{1,5})x )?(.*)$/); t.value = nome; t.nextSibling.value = q || ''; }
+    if (!lista.length) linha();
+  }
+  return { limpar, definir, valores: () => ler().filter(([t]) => t).map(([t, q]) => (q ? `${q}x ${t}` : t)), tem: () => ler().some(([t, q]) => t || q),
     semNome: () => ler().some(([t, q]) => !t && q) };
 })();
 
@@ -205,16 +210,21 @@ $('rg').oninput = () => { $('rg').value = $('rg').value.replace(/\D/g, '').slice
 $('placa').oninput = () => { $('placa').value = simples($('placa').value).replace(/[^a-z0-9]/g, '').slice(0, 8).toUpperCase(); };
 const TEXTOS = ['qra', 'rg', 'afiliacao', 'placa', 'modelo', 'cor'];
 /* A data é sempre a de hoje, até alguém trocar */
-const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const diaDe = (ms) => { const d = new Date(ms); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const hoje = () => diaDe(Date.now());
 let dataTrocada = false;
 function porHoje() { $('data').max = hoje(); if (!dataTrocada) $('data').value = hoje(); }
 $('data').oninput = () => { dataTrocada = true; if ($('data').checkValidity()) erro('data', ''); };
-const temAlgo = () => TEXTOS.some((k) => $(k).value.trim()) || artigos.tem() || itens.tem() || fotos.rosto.length + fotos.bolso.length > 0;
+/* Edição, só do admin: { id, r (como está no banco), rosto, bolso, antes (o formulário ao abrir) } */
+let editando = null;
+const estado = () => JSON.stringify([TEXTOS.map((k) => $(k).value.trim()), $('data').value, artigos.valores(), itens.valores(), fotos]);
+const temAlgo = () => (editando ? estado() !== editando.antes : temNovo());
+const temNovo = () => TEXTOS.some((k) => $(k).value.trim()) || artigos.tem() || itens.tem() || fotos.rosto.length + fotos.bolso.length > 0;
 function erro(campo, texto) { $('e_' + campo).textContent = texto; const alvo = $(campo) || $('z_' + campo); if (alvo.matches('input')) alvo.setAttribute('aria-invalid', !!texto); }
 for (const k of ['qra', 'rg']) $(k).addEventListener('input', () => { if ($(k).value.trim()) erro(k, ''); });
 function limpar() {
   for (const k of TEXTOS) $(k).value = '';
-  dataTrocada = false; porHoje(); erro('data', '');
+  editando = null; dataTrocada = false; porHoje(); erro('data', '');
   artigos.limpar(); itens.limpar(); fotos.rosto = []; fotos.bolso = [];
   pintarFotos('rosto'); pintarFotos('bolso'); ativar('rosto');
 }
@@ -231,16 +241,21 @@ $('novo').onsubmit = async (e) => {
   $('novoErro').textContent = '';
   const falta = Object.keys(faltas).find((k) => faltas[k]);
   if (falta) return (falta === 'itens' ? $('maisItem') : $(falta) || $('z_' + falta))[falta === 'itens' ? 'click' : 'focus']();
-  b.disabled = true; b.textContent = 'Registrando...';
-  const id = Date.now().toString(36) + hex(crypto.getRandomValues(new Uint8Array(6)));
+  b.disabled = true; b.textContent = editando ? 'Salvando...' : 'Registrando...';
+  const ed = editando, id = ed ? ed.id : Date.now().toString(36) + hex(crypto.getRandomValues(new Uint8Array(6)));
   const dados = { criado: { '.sv': 'timestamp' }, por: me.mid, usuario: me.user, tipo, qra: v.qra, rg: v.rg };
-  if (data !== hoje()) dados.data = data;   // sem data gravada, vale o dia em que foi registrado
+  if (ed) Object.assign(dados, { criado: ed.r.criado, por: ed.r.por, usuario: ed.r.usuario, editado: { '.sv': 'timestamp' } });
+  if (data !== (ed ? diaDe(ed.r.criado) : hoje())) dados.data = data;   // sem data gravada, vale o dia em que foi registrado
   const imagens = { rosto: fotos.rosto[0] };
   if (tipo === 'apreensao') { dados.artigos = artigos.valores(); imagens.bolso = fotos.bolso; }
   if (itens.valores().length) dados.itens = itens.valores();
   for (const k of ['afiliacao', 'placa', 'modelo', 'cor']) if (v[k]) dados[k] = v[k];
   try {
-    await Equipe.pedir('PATCH', 'die', { ['registros/' + id]: dados, ['registrosFotos/' + id]: imagens }, '&print=silent');
+    const mudancas = { ['registros/' + id]: dados };
+    if (!ed || JSON.stringify([imagens.rosto, imagens.bolso || []]) !== JSON.stringify([ed.rosto, ed.bolso])) mudancas['registrosFotos/' + id] = imagens;
+    await Equipe.pedir('PATCH', 'die', mudancas, '&print=silent');
+    Registrados.esquecer(id);
+    if (ed) { limpar(); tipo = null; return voltarParaLista(id); }
     $('feitoTxt').textContent = `${v.qra}, RG ${v.rg}.`;
     $('feitoTit').textContent = TIPOS[tipo].feito;
     limpar(); tipo = null; $('novo').hidden = true; $('feito').hidden = false; $('feitoTit').focus();
@@ -248,23 +263,51 @@ $('novo').onsubmit = async (e) => {
     console.error(x);
     if (x.message === 'sessao') pedirLogin('Sua sessão terminou. Entre de novo; o que você preencheu continua aqui.');
     else $('novoErro').textContent = mensagem(x) + ' O que você preencheu continua aqui.';
-  }
-  b.disabled = false; b.textContent = 'Registrar';
+  } finally { b.disabled = false; b.textContent = editando ? 'Salvar mudanças' : 'Registrar'; }
 };
-window.registroAberto = { temAlgo, limpar };   // o Operacional confere antes de sair
+window.registroAberto = { temAlgo, limpar, editar };   // o Operacional confere antes de sair
 addEventListener('beforeunload', (e) => { if (temAlgo()) e.preventDefault(); });
+
+/* ---------- editar ---------- */
+/* Volta para a lista: a desta página ou a aba do Operacional. salvo: id do registro que mudou */
+function voltarParaLista(salvo) {
+  if (parent !== window && parent.voltarAosRegistrados) { aba('novo'); parent.voltarAosRegistrados(salvo); } else aba('lista');
+}
+async function editar(id) {
+  await entrada;
+  if (!me?.admin) return;
+  if (temAlgo() && !confirm('Editar outro registro? O que você preencheu e não salvou será perdido.')) return;
+  let r, f;
+  try { [r, f] = await Promise.all([Equipe.pedir('GET', 'die/registros/' + id), Equipe.pedir('GET', 'die/registrosFotos/' + id)]); }
+  catch (e) { console.error(e); return alert(mensagem(e)); }
+  if (!r || !f) return alert('Esse registro não existe mais.');
+  limpar();
+  const as = Object.values(r.artigos || {});
+  for (const g of NAO_SOMAM) for (const n in g.artigos) if (g.artigos[n]) somaConfirmada.add(g.roubo + '+' + n);   // o que já foi registrado não pergunta de novo
+  artigos.definir(as); itens.definir(Object.values(r.itens || {}));
+  for (const k of TEXTOS) $(k).value = r[k] || '';
+  dataTrocada = true; $('data').value = r.data || diaDe(r.criado);
+  fotos.rosto = [f.rosto]; fotos.bolso = Object.values(f.bolso || {}); pintarFotos('rosto'); pintarFotos('bolso');
+  editando = { id, r, rosto: f.rosto, bolso: [...fotos.bolso] };
+  escolherTipo(r.tipo);
+  editando.antes = estado();
+}
 
 /* ---------- telas ---------- */
 function escolherTipo(t) {   // trocar o tipo mantém o que já foi preenchido
-  tipo = t; $('novo').className = t; $('novoTit').textContent = TIPOS[t].titulo;
+  tipo = t; $('novo').className = t; $('novoTit').textContent = editando ? TIPOS[t].editar : TIPOS[t].titulo; $('enviar').textContent = editando ? 'Salvar mudanças' : 'Registrar';
   for (const k of ['qra', 'rg', 'data', 'rosto', 'bolso', 'artigo', 'itens']) erro(k, '');
   $('novoErro').textContent = ''; porHoje(); ativar('rosto'); aba('novo'); $('novoTit').focus();
 }
 for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = () => escolherTipo(b.dataset.tipo);
-$('voltar').onclick = () => { tipo = null; aba('novo'); };
+$('voltar').onclick = () => {
+  if (!editando) { tipo = null; return aba('novo'); }
+  if (temAlgo() && !confirm('Voltar sem salvar? As mudanças serão perdidas.')) return;
+  limpar(); tipo = null; voltarParaLista();
+};
 
 /* ---------- registrados ---------- */
-const lista = Registrados.montar($('regLista'), { botao: 'simples', admin: () => me.admin, confirmar: (r) => confirm(`Excluir o registro de ${r.qra}? Não dá para desfazer.`),
+const lista = Registrados.montar($('regLista'), { botao: 'simples', admin: () => me.admin, editar, confirmar: (r) => confirm(`Excluir o registro de ${r.qra}? Não dá para desfazer.`),
   falha: (e) => { if (e.message === 'sessao') pedirLogin('Sua sessão terminou. Entre de novo.'); return mensagem(e); } });
 function aba(a) {
   for (const b of document.querySelectorAll('[data-aba]')) b.setAttribute('aria-pressed', b.dataset.aba === a);
@@ -275,4 +318,4 @@ for (const b of document.querySelectorAll('[data-aba]')) b.onclick = () => aba(b
 $('outra').onclick = () => aba('novo');
 
 ativar('rosto'); porHoje();
-iniciar();
+const entrada = iniciar();
