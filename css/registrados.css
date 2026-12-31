@@ -15,7 +15,7 @@
 .registro summary:hover{background:#171010}
 .registro summary span{color:var(--muted);font-size:15px}
 .registro dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px;margin:6px 4px 18px}
-.registro dt{color:var(--muted)}.registro dd{margin:0;overflow-wrap:anywhere}
+.registro dt{color:var(--muted)}.registro dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
 .registro-fotos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0 4px 16px}
 .registro-fotos figure{margin:0}
 .registro-fotos img{display:block;width:100%;max-height:420px;object-fit:contain;background:#000}

@@ -9,7 +9,7 @@ const Registrados = (() => {
   const dataDe = (r) => (r.data ? r.data.split('-').reverse().join('/') : new Date(r.criado).toLocaleDateString('pt-BR'));
   const ordem = (r) => (r.data ? +new Date(r.data + 'T23:59:59') : r.criado);
   const quando = (r) => new Date(r.criado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  const tudo = (r) => simples([r.qra, r.rg, TIPOS[r.tipo], ...r.artigos, ...r.itens, r.afiliacao, r.placa, r.modelo, r.cor, r.usuario, dataDe(r), quando(r)].filter(Boolean).join(' '));
+  const tudo = (r) => simples([r.qra, r.rg, TIPOS[r.tipo], ...r.artigos, ...r.itens, r.afiliacao, r.placa, r.modelo, r.cor, r.telefone, r.telefone && r.telefone.replace('-', ''), r.observacao, r.usuario, dataDe(r), quando(r)].filter(Boolean).join(' '));
   function achar(lista, texto, passa) {
     const ps = simples(texto).split(/\s+/).filter(Boolean);
     return lista.filter((r) => { const t = tudo(r); return passa(r) && ps.every((p) => t.includes(p)); });
@@ -26,8 +26,8 @@ const Registrados = (() => {
   /* Um campo de texto para cada campo do registro: [id, rótulo, texto do registro, o que muda no que foi digitado] */
   const CAMPOS = [
     ['Qra', 'QRA', (r) => r.qra], ['Rg', 'RG', (r) => r.rg, (t) => t.replace(/\D/g, '')], ['Artigo', 'Artigo', (r) => r.artigos.join(' ')], ['Item', 'Item ilícito', (r) => r.itens.join(' ')],
-    ['Af', 'Afiliação', (r) => r.afiliacao], ['Placa', 'Placa', (r) => r.placa, (t) => t.replace(/[^a-z0-9]/g, '')], ['Modelo', 'Modelo', (r) => r.modelo], ['Cor', 'Cor', (r) => r.cor],
-    ['Data', 'Data', dataDe, (t) => t.replace(/(^|\D)(?=\d\/)/g, (x) => x + '0')], ['Por', 'Registrado por', (r) => r.usuario],   // "5/12" acha 05/12
+    ['Tel', 'Telefone', (r) => (r.telefone || '').replace('-', ''), (t) => t.replace(/\D/g, '')], ['Af', 'Afiliação', (r) => r.afiliacao], ['Placa', 'Placa', (r) => r.placa, (t) => t.replace(/[^a-z0-9]/g, '')], ['Modelo', 'Modelo', (r) => r.modelo], ['Cor', 'Cor', (r) => r.cor],
+    ['Data', 'Data', dataDe, (t) => t.replace(/(^|\D)(?=\d\/)/g, (x) => x + '0')], ['Obs', 'Observação', (r) => r.observacao], ['Por', 'Registrado por', (r) => r.usuario],   // "5/12" acha 05/12
   ];
   /* Em artigos, um número vale inteiro: "3" acha o Art. 3º, não o 30º nem o 13º */
   const tem = (texto, p, campo) => (campo === 'Artigo' && /^\d+$/.test(p) ? texto.split(/\D+/).includes(p) : texto.includes(p));
@@ -83,7 +83,7 @@ const Registrados = (() => {
       const d = el('details', 'registro'), s = el('summary');
       s.append(el('strong', '', r.qra), el('span', '', TIPOS[r.tipo]), el('span', '', 'RG ' + r.rg), el('span', '', r.artigos.join('; ')), el('span', '', dataDe(r)));
       const dl = el('dl');
-      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Itens ilícitos', r.itens.join(', ')], ['Afiliação', r.afiliacao], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Data', dataDe(r)], ['Registrado por', `${r.usuario}, em ${quando(r)}`], ['Editado', r.editado && `pelo admin, em ${quando({ criado: r.editado })}`]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
+      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Itens ilícitos', r.itens.join(', ')], ['Telefone', r.telefone], ['Afiliação', r.afiliacao], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Observação', r.observacao], ['Data', dataDe(r)], ['Registrado por', `${r.usuario}, em ${quando(r)}`], ['Editado', r.editado && `pelo admin, em ${quando({ criado: r.editado })}`]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
       const fs = el('div', 'registro-fotos'); d.append(s, dl, fs);
       if (o.admin()) {
         const x = el('button', o.botao + ' reg-excluir', 'Excluir registro'); x.type = 'button';
@@ -113,7 +113,7 @@ const Registrados = (() => {
   /* ---------- pôr em um quadro ou relatório (só no Operacional) ---------- */
   /* Os dados do registro nos campos da ficha do quadro */
   function ficha(r) {
-    return { nome: r.qra, rg: r.rg, veiculos: [r.modelo, r.cor].filter(Boolean).join(', '), placas: r.placa || '', afiliacao: r.afiliacao || '',
+    return { nome: r.qra, rg: r.rg, celular: r.telefone || '', veiculos: [r.modelo, r.cor].filter(Boolean).join(', '), placas: r.placa || '', afiliacao: r.afiliacao || '',
       descricao: [r.tipo === 'apreensao' && `Apreensão em ${dataDe(r)}: ${r.artigos.map((a) => a.split(' - ')[0]).join('; ')}`, r.itens.length && `Itens ilícitos: ${r.itens.join(', ')}`].filter(Boolean).join('\n') };
   }
   let montado = null;
