@@ -248,6 +248,8 @@ dialog{background:var(--panel);color:#fff;border:1px solid #333;border-top:3px s
 dialog::backdrop{background:#000a}
 dialog h3{margin:0 0 8px;font-size:17px}
 dialog p{margin:0 0 16px;color:#bbb}
+.troca-opcoes{display:grid;gap:8px;margin-bottom:16px}
+.troca-opcoes .btn{margin:0;min-height:46px}
 dialog label{display:block;font-size:13px;color:#ccc;margin-bottom:5px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);background:#1a1a1a;border:1px solid #444;border-left:3px solid var(--red);padding:10px 16px;border-radius:4px;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;z-index:20}
 .toast.show{opacity:1;transform:translate(-50%,0)}
