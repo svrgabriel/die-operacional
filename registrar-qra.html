@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registrar QRA | BOPE - DIE</title>
+<meta name="description" content="Registro de apreensões e indivíduos do BOPE no Legacy RP. Entrada com login.">
+<link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<link rel="stylesheet" href="css/portal.css?v=27">
+<link rel="stylesheet" href="css/registro.css?v=27">
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="./"><img src="img/emblema.png" alt=""> BOPE - DIE</a>
+  <nav class="menu" aria-label="Menu principal">
+    <a href="operacional.html">Operacional</a>
+    <a href="registrar-qra.html" aria-current="page">Registrar QRA</a>
+    <a href="inscricao.html">Inscrição</a>
+  </nav>
+</header>
+
+<main class="folha-ap">
+  <p id="carregando" role="status">Carregando...</p>
+
+  <form id="login" class="entrada" hidden>
+    <h1>Registrar QRA</h1>
+    <p>Entre com a sua conta para continuar.</p>
+    <label for="user">Usuário</label>
+    <input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="pass">Senha</label>
+    <input id="pass" name="password" type="password" autocomplete="current-password" required>
+    <p id="loginErro" class="erro" role="alert"></p>
+    <button class="botao" type="submit">Entrar</button>
+  </form>
+
+  <div id="area" hidden>
+    <div class="conta-ap"><span id="quem"></span><button id="sair" class="simples" type="button">Sair</button></div>
+    <div id="abas" class="abas" role="group" aria-label="Registros" hidden>
+      <button type="button" data-aba="novo" aria-pressed="true">Registrar</button>
+      <button type="button" data-aba="lista" aria-pressed="false">Registrados</button>
+    </div>
+
+    <section id="escolha">
+      <h1>Registrar QRA</h1>
+      <div class="opcoes">
+        <button type="button" data-tipo="apreensao"><strong>Registrar apreensão</strong><span>Indivíduo que foi julgado e encarcerado.</span></button>
+        <button type="button" data-tipo="individuo"><strong>Registrar indivíduo</strong><span>Alvo de investigação ou qualquer propósito futuro.</span></button>
+      </div>
+    </section>
+
+    <form id="novo" autocomplete="off" novalidate hidden>
+      <button id="voltar" class="simples" type="button">← Voltar</button>
+      <h1 id="novoTit" tabindex="-1"></h1>
+
+      <div class="campos dois">
+        <div><label for="qra">QRA(s)</label><input id="qra" maxlength="200" aria-describedby="e_qra"><p id="e_qra" class="erro"></p></div>
+        <div><label for="rg">RG</label><input id="rg" inputmode="numeric" placeholder="Até 8 números" aria-describedby="e_rg"><p id="e_rg" class="erro"></p></div>
+      </div>
+
+      <p class="dica">Para colar uma foto, copie a imagem, clique no quadro da foto e aperte Ctrl+V.</p>
+      <div class="campos dois">
+        <section id="z_rosto" class="zona" tabindex="0" aria-labelledby="t_rosto">
+          <h2 id="t_rosto">Foto do rosto do QRA</h2>
+          <div class="fotos"></div>
+          <div class="zona-acoes"><button type="button" class="simples colar">Colar foto</button><button type="button" class="simples arquivo">Escolher arquivo</button></div>
+          <p id="e_rosto" class="erro"></p>
+        </section>
+        <section id="z_bolso" class="zona so-apreensao" tabindex="0" aria-labelledby="t_bolso">
+          <h2 id="t_bolso">Foto do bolso e/ou mochila <span>(até 4)</span></h2>
+          <div class="fotos"></div>
+          <div class="zona-acoes"><button type="button" class="simples colar">Colar foto</button><button type="button" class="simples arquivo">Escolher arquivo</button></div>
+          <p id="e_bolso" class="erro"></p>
+        </section>
+      </div>
+
+      <div class="campo-artigo so-apreensao">
+        <label for="artigo">Artigo(s)</label>
+        <ul id="escolhidos" class="escolhidos"></ul>
+        <input id="artigo" role="combobox" aria-expanded="false" aria-controls="sugestoes" aria-autocomplete="list" aria-describedby="e_artigo" placeholder="Pesquise por número ou nome">
+        <ul id="sugestoes" class="sugestoes" role="listbox" aria-label="Artigos" hidden></ul>
+        <p id="e_artigo" class="erro"></p>
+      </div>
+
+      <div class="campos tres">
+        <div><label for="placa">Placa do veículo <span>(opcional)</span></label><input id="placa" autocapitalize="characters" spellcheck="false" placeholder="Até 8 letras e números"></div>
+        <div><label for="modelo">Modelo do veículo <span>(opcional)</span></label><input id="modelo" maxlength="60"></div>
+        <div><label for="cor">Cor do veículo <span>(opcional)</span></label><input id="cor" maxlength="40"></div>
+      </div>
+
+      <p id="novoErro" class="erro" role="alert"></p>
+      <button id="enviar" class="botao" type="submit">Registrar</button>
+    </form>
+
+    <div id="feito" hidden>
+      <h1 id="feitoTit" tabindex="-1"></h1>
+      <p id="feitoTxt"></p>
+      <button id="outra" class="botao" type="button">Fazer outro registro</button>
+    </div>
+
+    <section id="lista" hidden>
+      <h1>Registrados</h1>
+      <div class="filtros" role="group" aria-label="Filtrar por tipo">
+        <button type="button" class="simples" data-filtro="" aria-pressed="true">Todos</button>
+        <button type="button" class="simples" data-filtro="apreensao" aria-pressed="false">Apreensões</button>
+        <button type="button" class="simples" data-filtro="individuo" aria-pressed="false">Indivíduos</button>
+      </div>
+      <label for="busca">Pesquisar</label>
+      <input id="busca" type="search" placeholder="QRA, RG, artigo, placa ou quem registrou">
+      <p id="listaTxt" role="status"></p>
+      <div id="itens"></div>
+    </section>
+  </div>
+</main>
+<footer>Corporação do Legacy RP (Multi Theft Auto)</footer>
+<input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
+
+<script src="js/config.js?v=27"></script>
+<script src="js/auth.js?v=27"></script>
+<script src="js/equipe.js?v=27"></script>
+<script src="js/artigos.js?v=27"></script>
+<script src="js/registro.js?v=27"></script>
+</body>
+</html>

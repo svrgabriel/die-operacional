@@ -1020,6 +1020,7 @@ async function start() {
   try {
     const c = await Equipe.entrar(mostrarSituacao, () => { if (pronto) Conteudo.mudou(); });
     if (!c) { Auth.logout(); return location.reload(); }
+    if (c.cargo === 'militar') return location.replace('registrar-qra.html');   // militar não entra no Operacional
     Object.assign(me, c);
     await Equipe.ligar();
   } catch (e) {

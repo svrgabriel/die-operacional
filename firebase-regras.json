@@ -64,7 +64,7 @@
         "$id": {
           ".write": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('die/uids/' + auth.uid).exists() && root.child('die/contas/' + root.child('die/uids/' + auth.uid).val() + '/cargo').val() === 'membro') || (auth.token.email === 'membrodie@die-operacional.example.com' && !root.child('die/pronto').exists())) && ((newData.exists() && (!data.exists() || newData.val() === data.val())) || (!newData.exists() && auth.token.email === 'admin@die-operacional.example.com'))",
           ".validate": "$id.length === 40 && newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 9500000",
-          ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || root.child('die/uids/' + auth.uid).exists())"
+          ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('die/uids/' + auth.uid).exists() && root.child('die/contas/' + root.child('die/uids/' + auth.uid).val() + '/cargo').val() !== 'militar'))"
         }
       }
     },
@@ -93,7 +93,7 @@
         "$mid": {
           ".read": "auth != null && root.child('die/uids/' + auth.uid).val() === $mid",
           ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com' && $mid !== 'admin'",
-          ".validate": "newData.child('usuario').isString() && (newData.child('cargo').val() === 'membro' || newData.child('cargo').val() === 'aluno')"
+          ".validate": "newData.child('usuario').isString() && (newData.child('cargo').val() === 'membro' || newData.child('cargo').val() === 'aluno' || newData.child('cargo').val() === 'militar')"
         }
       },
       "pessoal": {
@@ -146,12 +146,72 @@
       "comp": {
         ".read": "auth != null && auth.token.email === 'admin@die-operacional.example.com'",
         "$id": {
-          ".read": "auth != null && root.child('die/uids/' + auth.uid).exists() && data.child('quem/' + root.child('die/uids/' + auth.uid).val()).exists()",
+          ".read": "auth != null && root.child('die/uids/' + auth.uid).exists() && data.child('quem/' + root.child('die/uids/' + auth.uid).val()).exists() && root.child('die/contas/' + root.child('die/uids/' + auth.uid).val() + '/cargo').val() !== 'militar'",
           ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com' && $id.length <= 40 && (!newData.exists() || newData.hasChildren(['tipo', 'corpo']))",
           ".validate": "newData.child('tipo').val() === 'investigacoes' || newData.child('tipo').val() === 'relatorios' || newData.child('tipo').val() === 'mapas'",
           "corpo": {
             ".write": "auth != null && (root.child('die/uids/' + auth.uid).exists() && root.child('die/contas/' + root.child('die/uids/' + auth.uid).val() + '/cargo').val() === 'membro') && data.parent().child('quem/' + root.child('die/uids/' + auth.uid).val()).exists() && newData.hasChild('criado')",
             ".validate": "newData.child('criado').isNumber()"
+          }
+        }
+      },
+      "registros": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('die/uids/' + auth.uid).exists() && root.child('die/contas/' + root.child('die/uids/' + auth.uid).val() + '/cargo').val() === 'membro'))",
+        "$id": {
+          ".write": "auth != null && ((auth.token.email === 'admin@die-operacional.example.com' && !newData.exists()) || (!data.exists() && newData.exists() && $id.length <= 40 && ((auth.token.email === 'admin@die-operacional.example.com' && newData.child('por').val() === 'admin' && newData.child('usuario').val() === 'admin') || (root.child('die/uids/' + auth.uid).exists() && newData.child('por').val() === root.child('die/uids/' + auth.uid).val() && newData.child('usuario').val() === root.child('die/contas/' + root.child('die/uids/' + auth.uid).val() + '/usuario').val()))))",
+          ".validate": "newData.hasChildren(['criado', 'por', 'usuario', 'tipo', 'qra', 'rg']) && newData.parent().parent().child('registrosFotos/' + $id + '/rosto').exists() && ((newData.child('tipo').val() === 'individuo' && !newData.hasChild('artigos') && !newData.parent().parent().child('registrosFotos/' + $id + '/bolso').exists()) || (newData.child('tipo').val() === 'apreensao' && newData.hasChild('artigos') && newData.parent().parent().child('registrosFotos/' + $id + '/bolso').exists()))",
+          "criado": {
+            ".validate": "newData.val() === now"
+          },
+          "por": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+          },
+          "usuario": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+          },
+          "qra": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+          },
+          "rg": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,8}$/)"
+          },
+          "artigos": {
+            "$n": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300 && $n.matches(/^[0-9]{1,2}$/)"
+            }
+          },
+          "placa": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{1,8}$/)"
+          },
+          "modelo": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+          },
+          "cor": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+          },
+          "$outro": {
+            ".validate": false
+          },
+          "tipo": {
+            ".validate": "newData.val() === 'apreensao' || newData.val() === 'individuo'"
+          }
+        }
+      },
+      "registrosFotos": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('die/uids/' + auth.uid).exists() && root.child('die/contas/' + root.child('die/uids/' + auth.uid).val() + '/cargo').val() === 'membro'))",
+        "$id": {
+          ".write": "auth != null && ((auth.token.email === 'admin@die-operacional.example.com' && !newData.exists()) || (!data.exists() && newData.exists() && !root.child('die/registros/' + $id).exists() && newData.parent().parent().child('registros/' + $id).exists() && (auth.token.email === 'admin@die-operacional.example.com' || root.child('die/uids/' + auth.uid).exists())))",
+          ".validate": "newData.hasChild('rosto')",
+          "rosto": {
+            ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 3000000"
+          },
+          "bolso": {
+            "$n": {
+              ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 3000000 && $n.matches(/^[0-3]$/)"
+            }
+          },
+          "$outro": {
+            ".validate": false
           }
         }
       }
