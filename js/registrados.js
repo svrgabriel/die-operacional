@@ -6,8 +6,7 @@ const Registrados = (() => {
   const simples = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const ler = async () => Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}), itens: Object.values(r.itens || {}) })).sort((a, b) => b.criado - a.criado);
   const quando = (r) => new Date(r.criado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  const afiliacao = (r) => [r.afTipo, r.afiliacao].filter(Boolean).join(': ');
-  const tudo = (r) => simples([r.qra, r.rg, TIPOS[r.tipo], ...r.artigos, ...r.itens, afiliacao(r), r.placa, r.modelo, r.cor, r.usuario, quando(r)].filter(Boolean).join(' '));
+  const tudo = (r) => simples([r.qra, r.rg, TIPOS[r.tipo], ...r.artigos, ...r.itens, r.afiliacao, r.placa, r.modelo, r.cor, r.usuario, quando(r)].filter(Boolean).join(' '));
   function achar(lista, texto, passa) {
     const ps = simples(texto).split(/\s+/).filter(Boolean);
     return lista.filter((r) => { const t = tudo(r); return passa(r) && ps.every((p) => t.includes(p)); });
@@ -41,14 +40,10 @@ const Registrados = (() => {
     function ler(rs) {
       encher(sI, unicos(rs.flatMap((r) => r.itens)).map(([v, t]) => op(v, t)));
       encher(sR, unicos(rs.flatMap((r) => r.artigos)).map(([v, t]) => op(v, t)));
-      encher(sA, unicos(rs.filter((r) => r.afTipo || r.afiliacao).map((r) => r.afTipo || 'Sem tipo')).map(([v, t]) => {
-        const gr = el('optgroup'); gr.label = t;
-        gr.append(op(v, `${t}: todos`), ...unicos(rs.filter((r) => simples(r.afTipo || 'Sem tipo') === v).map((r) => r.afiliacao)).map(([n, nome]) => op(v + '|' + n, nome)));
-        return gr;
-      }));
+      encher(sA, unicos(rs.map((r) => r.afiliacao)).map(([v, t]) => op(v, t)));
     }
     const passa = (r) => (!tipo || r.tipo === tipo) && (!sI.value || r.itens.some((x) => simples(x) === sI.value)) && (!sR.value || r.artigos.some((x) => simples(x) === sR.value))
-      && (!sA.value || ((r.afTipo || r.afiliacao) && [simples(r.afTipo || 'Sem tipo'), simples(r.afTipo || 'Sem tipo') + '|' + simples(r.afiliacao || '')].includes(sA.value)));
+      && (!sA.value || simples(r.afiliacao || '') === sA.value);
     return { cx, passa, ler };
   }
 
@@ -73,7 +68,7 @@ const Registrados = (() => {
       const d = el('details', 'registro'), s = el('summary');
       s.append(el('strong', '', r.qra), el('span', '', TIPOS[r.tipo]), el('span', '', 'RG ' + r.rg), el('span', '', r.artigos.join('; ')), el('span', '', quando(r)));
       const dl = el('dl');
-      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Itens ilícitos', r.itens.join(', ')], ['Afiliação', afiliacao(r)], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Registrado por', r.usuario]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
+      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Itens ilícitos', r.itens.join(', ')], ['Afiliação', r.afiliacao], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Registrado por', r.usuario]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
       const fs = el('div', 'registro-fotos'); d.append(s, dl, fs);
       if (o.admin()) {
         const x = el('button', o.botao + ' reg-excluir', 'Excluir registro'); x.type = 'button'; d.append(x);
@@ -102,7 +97,7 @@ const Registrados = (() => {
   /* Os dados do registro nos campos da ficha do quadro */
   function ficha(r) {
     const dia = new Date(r.criado).toLocaleDateString('pt-BR');
-    return { nome: r.qra, rg: r.rg, veiculos: [r.modelo, r.cor].filter(Boolean).join(', '), placas: r.placa || '', afiliacao: afiliacao(r),
+    return { nome: r.qra, rg: r.rg, veiculos: [r.modelo, r.cor].filter(Boolean).join(', '), placas: r.placa || '', afiliacao: r.afiliacao || '',
       descricao: [r.tipo === 'apreensao' && `Apreensão em ${dia}: ${r.artigos.map((a) => a.split(' - ')[0]).join('; ')}`, r.itens.length && `Itens ilícitos: ${r.itens.join(', ')}`].filter(Boolean).join('\n') };
   }
   let montado = null;

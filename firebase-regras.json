@@ -197,9 +197,6 @@
               ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60 && $n.matches(/^[0-9]{1,2}$/)"
             }
           },
-          "afTipo": {
-            ".validate": "newData.isString() && newData.val().matches(/^(Gangue|Facção|Família|Máfia|Milícia|Outra)$/)"
-          },
           "afiliacao": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
           },
