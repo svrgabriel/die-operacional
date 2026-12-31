@@ -8,9 +8,9 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=35">
-<link rel="stylesheet" href="css/registro.css?v=35">
-<link rel="stylesheet" href="css/registrados.css?v=35">
+<link rel="stylesheet" href="css/portal.css?v=36">
+<link rel="stylesheet" href="css/registro.css?v=36">
+<link rel="stylesheet" href="css/registrados.css?v=36">
 <script>if (parent !== window) document.documentElement.classList.add('dentro');</script>
 </head>
 <body>
@@ -46,6 +46,15 @@
 
     <section id="escolha">
       <h1>Registrar QRA</h1>
+      <div id="rascunho" class="rascunho" role="group" aria-labelledby="rascunhoTit" hidden>
+        <img id="rascunhoFoto" alt="Foto do rosto" hidden>
+        <div>
+          <h2 id="rascunhoTit">Registro não terminado</h2>
+          <p id="rascunhoNome"></p>
+          <p id="rascunhoQuando" class="quando"></p>
+        </div>
+        <div class="zona-acoes"><button id="rascunhoAbrir" class="botao" type="button">Continuar registro</button><button id="rascunhoFora" class="simples" type="button">Descartar</button></div>
+      </div>
       <div class="opcoes">
         <button type="button" data-tipo="apreensao"><strong>Registrar apreensão</strong><span>Indivíduo que foi julgado e encarcerado.</span></button>
         <button type="button" data-tipo="individuo"><strong>Registrar indivíduo</strong><span>Alvo de investigação ou qualquer propósito futuro.</span></button>
@@ -106,6 +115,7 @@
 
       <p id="novoErro" class="erro" role="alert"></p>
       <button id="enviar" class="botao" type="submit">Registrar</button>
+      <p id="rascunhoInfo" class="quando"></p>
     </form>
 
     <div id="feito" hidden>
@@ -123,11 +133,11 @@
 <footer>Corporação do Legacy RP (Multi Theft Auto)</footer>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=35"></script>
-<script src="js/auth.js?v=35"></script>
-<script src="js/equipe.js?v=35"></script>
-<script src="js/registrados.js?v=35"></script>
-<script src="js/artigos.js?v=35"></script>
-<script src="js/registro.js?v=35"></script>
+<script src="js/config.js?v=36"></script>
+<script src="js/auth.js?v=36"></script>
+<script src="js/equipe.js?v=36"></script>
+<script src="js/registrados.js?v=36"></script>
+<script src="js/artigos.js?v=36"></script>
+<script src="js/registro.js?v=36"></script>
 </body>
 </html>

@@ -39,6 +39,8 @@ No Operacional, a aba "Registrar QRA" abre essa mesma página ali dentro, e a ab
 
 Itens ilícitos e afiliação são opcionais. A data vem preenchida com o dia de hoje e só é gravada quando alguém a troca; sem ela, vale o dia do registro. As regras aceitam campos novos de texto curto em `die/registros/`. A lista pesquisa em todos os campos e filtra por tipo, afiliação, item e artigo. As sugestões de artigos ficam em `js/artigos.js`. As regras de quais artigos não somam com os roubos ficam em `NAO_SOMAM`, no mesmo arquivo. Cada item ilícito é gravado como texto, com a quantidade na frente ("2x AK-47"). No banco, os dados ficam em `die/registros/` e as fotos em `die/registrosFotos/`. `registrar-apreensao.html` só encaminha para o endereço novo.
 
+O registro que não foi enviado fica como rascunho, com fotos, no IndexedDB do navegador (`die-rascunhos`), um por conta. Ao abrir a página, dá para continuar ou descartar. Ele não passa pelo banco, então não aparece em outro computador. A edição de um registro não gera rascunho.
+
 ## Mapas
 
 A pasta `mapas/` é o marcador de perímetro, vindo do repositório [bope-marcador-de-mapas](https://github.com/svrgabriel/bope-marcador-de-mapas). Os mapas ficam salvos no banco (`js/mapas.js`).
