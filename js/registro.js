@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const { simples } = Registrados;
 const mensagem = (e) => ({ rede: 'Sem conexão com o banco. Confira sua internet e tente de novo.', negado: 'O banco recusou. Avise o admin para conferir as regras do Firebase.', muitas: 'Muitas tentativas seguidas. Espere alguns minutos.' }[e.message] || 'Algo não respondeu como esperado. Tente de novo em instantes.');
-let me = null, tipo = null;
+let me = null, tipo = null, dono = null;
 
 /* ---------- entrada ---------- */
 function mostrar(tela) { for (const t of ['carregando', 'login', 'area']) $(t).hidden = t !== tela; }
@@ -23,7 +23,8 @@ async function iniciar() {
   try {
     const c = await Equipe.conta();
     if (!c) return pedirLogin('Esta conta não existe mais.');
-    me = { ...s, ...c };
+    if (dono && dono !== c.mid) { limpar(); tipo = null; }   // outra conta entrou nesta mesma tela
+    me = { ...s, ...c }; dono = c.mid;
   } catch (e) { console.error(e); return pedirLogin(e.message === 'sessao' ? 'Sua sessão terminou. Entre de novo.' : mensagem(e)); }
   $('quem').textContent = me.user; $('abas').hidden = !CONSULTA.includes(me.cargo);
   mostrar('area');
@@ -40,7 +41,7 @@ $('login').onsubmit = async (e) => {
   } catch (x) { console.error(x); $('loginErro').textContent = mensagem(x); }
   b.disabled = false;
 };
-$('sair').onclick = () => { if (temAlgo() && !confirm('Sair sem registrar? O que você preencheu será perdido.')) return; limpar(); Auth.logout(); location.reload(); };
+$('sair').onclick = async () => { if (!await guardado() && !confirm('Sair sem salvar? O que você preencheu será perdido.')) return; limpar(); Auth.logout(); location.reload(); };
 
 /* ---------- fotos ---------- */
 const ZONAS = { rosto: { max: 1, lado: 1100 }, bolso: { max: 4, lado: 1600 } };
@@ -54,6 +55,7 @@ function pintarFotos(z) {
     x.onclick = () => { fotos[z].splice(i, 1); pintarFotos(z); ativar(z); };
     f.append(img, x); return f;
   }));
+  mudou();
 }
 async function reduzir(file, lado) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Envie uma imagem PNG, JPG ou WEBP.');
@@ -169,6 +171,7 @@ function regrasDeSoma(escolhidos) {
   somaPendente = perguntas.length > 0;
   if (!somaPendente) erro('artigo', '');
   $('regrasArtigos').replaceChildren(...avisos, ...perguntas);
+  mudou();
   return escolhidos;
 }
 const artigos = campoLista('artigo', ARTIGOS, regrasDeSoma);
@@ -183,7 +186,7 @@ const itens = (() => {
     q.inputMode = 'numeric'; q.placeholder = 'Quantidade'; q.setAttribute('aria-label', 'Quantidade');
     q.oninput = () => { q.value = q.value.replace(/\D/g, '').replace(/^0+/, '').slice(0, 5); };
     x.type = 'button'; x.setAttribute('aria-label', 'Remover item');
-    x.onclick = () => { l.remove(); if (!cx.children.length) linha(); $('maisItem').hidden = false; if (!itens.semNome()) erro('itens', ''); cx.lastChild.querySelector('input').focus(); };
+    x.onclick = () => { l.remove(); if (!cx.children.length) linha(); $('maisItem').hidden = false; if (!itens.semNome()) erro('itens', ''); cx.lastChild.querySelector('input').focus(); mudou(); };
     t.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); q.focus(); } };
     q.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); mais(); } };
     l.append(t, q, x); cx.append(l); $('maisItem').hidden = cx.children.length >= MAX;
@@ -201,7 +204,8 @@ const itens = (() => {
     for (const item of lista) { const t = linha(), [, q, nome] = item.match(/^(?:(\d{1,5})x )?(.*)$/); t.value = nome; t.nextSibling.value = q || ''; }
     if (!lista.length) linha();
   }
-  return { limpar, definir, valores: () => ler().filter(([t]) => t).map(([t, q]) => (q ? `${q}x ${t}` : t)), tem: () => ler().some(([t, q]) => t || q),
+  const texto = ([t, q]) => (q ? `${q}x ${t}` : t);
+  return { limpar, definir, linhas: () => ler().filter(([t, q]) => t || q).map(texto), valores: () => ler().filter(([t]) => t).map(texto), tem: () => ler().some(([t, q]) => t || q),
     semNome: () => ler().some(([t, q]) => !t && q) };
 })();
 
@@ -227,7 +231,81 @@ function limpar() {
   editando = null; dataTrocada = false; porHoje(); erro('data', '');
   artigos.limpar(); itens.limpar(); fotos.rosto = []; fotos.bolso = [];
   pintarFotos('rosto'); pintarFotos('bolso'); ativar('rosto');
+  clearTimeout(espera); versao++; porSalvar = false; rascunhoId = rascunhoTipo = null; $('rascunhoInfo').textContent = '';   // o rascunho guardado continua lá
 }
+
+/* ---------- rascunho ----------
+   O registro novo que ainda não foi enviado fica guardado neste navegador (IndexedDB, por causa das fotos), um por conta.
+   Fica fora do banco porque a mesma conta pode estar em uso por várias pessoas. */
+const Rascunho = (() => {
+  const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  let banco = null;
+  function abrir() {
+    if (!banco) { banco = (async () => { const r = indexedDB.open('die-rascunhos', 1); r.onupgradeneeded = () => r.result.createObjectStore('registro'); return req(r); })(); banco.catch(() => { banco = null; }); }
+    return banco;
+  }
+  const loja = async (modo) => (await abrir()).transaction('registro', modo).objectStore('registro');
+  return {
+    ler: async (conta) => { try { return await req((await loja('readonly')).get(conta)); } catch (e) { console.error(e); return null; } },
+    async guardar(conta, r) { const l = await loja('readwrite'); l.put(r, conta); await new Promise((ok, no) => { l.transaction.oncomplete = ok; l.transaction.onerror = l.transaction.onabort = () => no(l.transaction.error); }); },
+    /* Só apaga se ainda for o mesmo: outra aba pode ter guardado outro */
+    async apagar(conta, id) { try { const l = await loja('readwrite'), r = await req(l.get(conta)); if (r?.id === id) await req(l.delete(conta)); } catch (e) { console.error(e); } },
+  };
+})();
+let rascunhoId = null, rascunhoTipo = null, porSalvar = false, versao = 0, espera = null;
+const retrato = () => ({ id: rascunhoId ||= hex(crypto.getRandomValues(new Uint8Array(8))), salvo: Date.now(), tipo: rascunhoTipo, textos: Object.fromEntries(TEXTOS.map((k) => [k, $(k).value])),
+  data: dataTrocada ? $('data').value : '', artigos: artigos.valores(), somas: [...somaConfirmada], itens: itens.linhas(), rosto: [...fotos.rosto], bolso: [...fotos.bolso] });
+function mudou() {
+  if (!me || editando || !rascunhoTipo) return;
+  porSalvar = true; versao++; clearTimeout(espera); espera = setTimeout(salvarRascunho, 300);
+}
+/* true: o que está na tela está guardado */
+async function salvarRascunho() {
+  clearTimeout(espera);
+  if (!porSalvar) return true;
+  const v = versao;
+  try {
+    if (temNovo()) await Rascunho.guardar(dono, retrato()); else if (rascunhoId) await Rascunho.apagar(dono, rascunhoId);
+    if (v === versao) { porSalvar = false; $('rascunhoInfo').textContent = temNovo() ? 'Rascunho salvo neste navegador.' : ''; }
+    return true;
+  } catch (e) {
+    console.error(e);
+    if (v === versao) $('rascunhoInfo').textContent = 'Este navegador não guardou o rascunho. Se sair daqui, o que você preencheu será perdido.';
+    return false;
+  }
+}
+const guardado = async () => !temAlgo() || (!editando && await salvarRascunho());
+$('novo').addEventListener('input', mudou);
+addEventListener('pagehide', salvarRascunho);
+document.addEventListener('visibilitychange', () => { if (document.hidden) salvarRascunho(); });
+
+const nomeDe = (r) => `${r.tipo === 'individuo' ? 'Indivíduo' : 'Apreensão'}: ${r.textos.qra.trim() || 'sem QRA'}${r.textos.rg ? ', RG ' + r.textos.rg : ''}`;
+const naTelaOuGuardado = async () => (temNovo() ? retrato() : Rascunho.ler(me.mid));
+async function pintarRascunho() {
+  const r = await naTelaOuGuardado(), cx = $('rascunho');
+  if (!r) { cx.hidden = true; return; }
+  $('rascunhoFoto').hidden = !r.rosto.length; if (r.rosto.length) $('rascunhoFoto').src = r.rosto[0]; else $('rascunhoFoto').removeAttribute('src');
+  $('rascunhoNome').textContent = nomeDe(r);
+  $('rascunhoQuando').textContent = 'Última mudança em ' + new Date(r.salvo).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '.';
+  cx.hidden = false;
+}
+$('rascunhoAbrir').onclick = async () => {
+  const r = await naTelaOuGuardado();
+  if (!r) return pintarRascunho();
+  limpar();
+  for (const c of r.somas) somaConfirmada.add(c);
+  artigos.definir(r.artigos.filter((a) => ARTIGOS.includes(a))); itens.definir(r.itens);
+  for (const k of TEXTOS) $(k).value = r.textos[k] || '';
+  if (r.data) { dataTrocada = true; $('data').value = r.data; }
+  fotos.rosto = [...r.rosto]; fotos.bolso = [...r.bolso]; pintarFotos('rosto'); pintarFotos('bolso');
+  rascunhoId = r.id;
+  escolherTipo(r.tipo);
+};
+$('rascunhoFora').onclick = async () => {
+  const r = await naTelaOuGuardado();
+  if (r) { if (!confirm(`Descartar o rascunho (${nomeDe(r)})? Não dá para desfazer.`)) return; limpar(); await Rascunho.apagar(me.mid, r.id); }
+  pintarRascunho();
+};
 $('novo').onsubmit = async (e) => {
   e.preventDefault();
   const b = $('enviar');
@@ -256,6 +334,7 @@ $('novo').onsubmit = async (e) => {
     await Equipe.pedir('PATCH', 'die', mudancas, '&print=silent');
     Registrados.esquecer(id);
     if (ed) { limpar(); tipo = null; return voltarParaLista(id); }
+    clearTimeout(espera); if (rascunhoId) Rascunho.apagar(dono, rascunhoId);
     $('feitoTxt').textContent = `${v.qra}, RG ${v.rg}.`;
     $('feitoTit').textContent = TIPOS[tipo].feito;
     limpar(); tipo = null; $('novo').hidden = true; $('feito').hidden = false; $('feitoTit').focus();
@@ -265,8 +344,8 @@ $('novo').onsubmit = async (e) => {
     else $('novoErro').textContent = mensagem(x) + ' O que você preencheu continua aqui.';
   } finally { b.disabled = false; b.textContent = editando ? 'Salvar mudanças' : 'Registrar'; }
 };
-window.registroAberto = { temAlgo, limpar, editar };   // o Operacional confere antes de sair
-addEventListener('beforeunload', (e) => { if (temAlgo()) e.preventDefault(); });
+window.registroAberto = { guardado, limpar, editar };   // o Operacional confere antes de sair
+addEventListener('beforeunload', (e) => { if (temAlgo() && (editando || porSalvar)) e.preventDefault(); });
 
 /* ---------- editar ---------- */
 /* Volta para a lista: a desta página ou a aba do Operacional. salvo: id do registro que mudou */
@@ -276,7 +355,7 @@ function voltarParaLista(salvo) {
 async function editar(id) {
   await entrada;
   if (!me?.admin) return;
-  if (temAlgo() && !confirm('Editar outro registro? O que você preencheu e não salvou será perdido.')) return;
+  if (!await guardado() && !confirm('Editar outro registro? O que você preencheu e não salvou será perdido.')) return;
   let r, f;
   try { [r, f] = await Promise.all([Equipe.pedir('GET', 'die/registros/' + id), Equipe.pedir('GET', 'die/registrosFotos/' + id)]); }
   catch (e) { console.error(e); return alert(mensagem(e)); }
@@ -297,9 +376,17 @@ async function editar(id) {
 function escolherTipo(t) {   // trocar o tipo mantém o que já foi preenchido
   tipo = t; $('novo').className = t; $('novoTit').textContent = editando ? TIPOS[t].editar : TIPOS[t].titulo; $('enviar').textContent = editando ? 'Salvar mudanças' : 'Registrar';
   for (const k of ['qra', 'rg', 'data', 'rosto', 'bolso', 'artigo', 'itens']) erro(k, '');
+  if (!editando) { rascunhoTipo = t; mudou(); }
   $('novoErro').textContent = ''; porHoje(); ativar('rosto'); aba('novo'); $('novoTit').focus();
 }
-for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = () => escolherTipo(b.dataset.tipo);
+for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = async () => {
+  const r = temNovo() ? null : await Rascunho.ler(me.mid);
+  if (r) {
+    if (!confirm(`Começar outro registro? O rascunho (${nomeDe(r)}) será apagado.`)) return;
+    await Rascunho.apagar(me.mid, r.id);
+  }
+  escolherTipo(b.dataset.tipo);
+};
 $('voltar').onclick = () => {
   if (!editando) { tipo = null; return aba('novo'); }
   if (temAlgo() && !confirm('Voltar sem salvar? As mudanças serão perdidas.')) return;
@@ -313,6 +400,7 @@ function aba(a) {
   for (const b of document.querySelectorAll('[data-aba]')) b.setAttribute('aria-pressed', b.dataset.aba === a);
   $('escolha').hidden = a !== 'novo' || !!tipo; $('novo').hidden = a !== 'novo' || !tipo; $('feito').hidden = true; $('lista').hidden = a !== 'lista';
   if (a === 'lista') lista.carregar(); else ativar(ativa);
+  if (a === 'novo' && !tipo && me) pintarRascunho();
 }
 for (const b of document.querySelectorAll('[data-aba]')) b.onclick = () => aba(b.dataset.aba);
 $('outra').onclick = () => aba('novo');

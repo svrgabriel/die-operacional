@@ -35,6 +35,13 @@ button,input{font:inherit;color:inherit}
 .opcoes strong{display:block;font:600 30px/1.1 var(--titulo)}
 .opcoes span{display:block;margin-top:8px;color:var(--muted)}
 #voltar{margin-bottom:16px}
+.rascunho{display:flex;align-items:center;flex-wrap:wrap;gap:14px 18px;margin-top:24px;padding:16px 18px;background:#171010;border:1px solid var(--red);border-radius:4px}
+.rascunho>div:not(.zona-acoes){flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.rascunho h2{margin:0 0 4px;font:600 26px/1.1 var(--titulo)}
+.rascunho p{margin:0}
+.rascunho img{width:84px;height:84px;object-fit:cover;background:#000;border-radius:3px}
+.rascunho .zona-acoes{margin:0;align-items:center}
+.quando{color:var(--muted);font-size:15px}
 .folha-ap h1:focus{outline:0}
 .individuo .so-apreensao{display:none}
 

@@ -935,7 +935,7 @@ function openArea(a, aberto = null) {
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
-  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=35'; $('registrar').focus(); }
+  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=36'; $('registrar').focus(); }
   else if (a === 'registrados') listaRegistrados.carregar();
   else if (a === 'compartilhado') Conteudo.entrar();
   else Contas.abrir();
@@ -950,8 +950,8 @@ $('accountsBtn').onclick = () => openArea('contas');
 $('logoutBtn').onclick = async () => {
   if (busy) document.activeElement.blur();
   const reg = $('registrar').contentWindow?.registroAberto;
-  if (reg?.temAlgo()) {
-    if (!await ask({ title: 'Sair sem registrar?', text: 'O que você preencheu em Registrar QRA será perdido.', ok: 'Sair assim mesmo', danger: true })) return;
+  if (reg) {   // registro novo fica guardado como rascunho; edição, não
+    if (!await reg.guardado() && !await ask({ title: 'Sair sem salvar?', text: 'O que você preencheu em Registrar QRA será perdido.', ok: 'Sair assim mesmo', danger: true })) return;
     reg.limpar();
   }
   flush(); await Relatorios.flush(); Mapas.flush();
