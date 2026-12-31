@@ -13,7 +13,10 @@ let me = null, tipo = null;
 
 /* ---------- entrada ---------- */
 function mostrar(tela) { for (const t of ['carregando', 'login', 'area']) $(t).hidden = t !== tela; }
-function pedirLogin(aviso = '') { Auth.logout(); me = null; mostrar('login'); $('loginErro').textContent = aviso; $('user').focus(); }
+function pedirLogin(aviso = '') {
+  if (parent !== window && parent.sessaoAcabou) return parent.sessaoAcabou();   // dentro do Operacional, é ele que pede o login
+  Auth.logout(); me = null; mostrar('login'); $('loginErro').textContent = aviso; $('user').focus();
+}
 async function iniciar() {
   const s = Auth.current();
   if (!s) return pedirLogin();
@@ -174,6 +177,7 @@ $('novo').onsubmit = async (e) => {
   }
   b.disabled = false; b.textContent = 'Registrar';
 };
+window.registroAberto = { temAlgo, limpar };   // o Operacional confere antes de sair
 addEventListener('beforeunload', (e) => { if (temAlgo()) e.preventDefault(); });
 
 /* ---------- telas ---------- */

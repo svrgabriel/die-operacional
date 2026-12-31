@@ -271,6 +271,8 @@ dialog label{display:block;font-size:13px;color:#ccc;margin-bottom:5px}
 .curto{width:auto;padding:8px 24px}
 .who .ruim{color:#ff8a8a}
 
+#registrar{grid-column:1/-1;width:100%;height:100%;border:0;background:var(--bg)}
+
 /* conteúdo compartilhado e contas */
 .app>.pagina{grid-column:1/-1}
 .pagina{overflow-y:auto;padding:26px 28px 60px;scrollbar-color:#333 transparent}
@@ -324,7 +326,8 @@ input[type=checkbox].x,label.marca input:not([type=range]):not([type=file]){widt
 .pes-lista fieldset{margin:0 0 12px;padding:0;border:0}
 .pes-lista legend{padding:0;margin-bottom:4px;color:#ff7a7a;font-size:13px;font-weight:700}
 .pes-lista p{margin:4px 0}
-@media (max-width:1100px){.tabs button{padding:0 10px;font-size:13px}.tabs{margin-left:4px}}
+@media (max-width:1440px){.tabs button{padding:0 10px}}
+@media (max-width:1100px){.tabs button{padding:0 9px;font-size:13px}.tabs{margin-left:4px}}
 @media (max-width:600px){.pagina{padding:18px 14px 50px}.conta-campos{grid-template-columns:1fr;gap:0}.fora-bar{padding:8px 12px;flex-wrap:wrap;gap:6px 10px}.fora-bar span{order:3;flex-basis:100%}.fora-bar .btn+span+.btn{margin-left:auto}}
 
 /* link de relatório */
