@@ -3,321 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* O Operacional ficava neste endereço: links de relatório já enviados e os de dentro dos PDFs seguem para lá */
+const antigo = () => { if (/^#(relatorio|quadro)=/.test(location.hash)) location.replace('operacional.html' + location.hash); };
+antigo(); addEventListener('hashchange', antigo);
+</script>
 <title>BOPE - DIE</title>
+<meta name="description" content="Página da Divisão de Inteligência e Estratégia do BOPE, corporação de MTA (roleplay).">
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/style.css?v=25">
+<link rel="stylesheet" href="css/portal.css?v=26">
 </head>
 <body>
-
-<!-- LOGIN -->
-<main id="login" class="login" hidden>
-  <form id="loginForm" class="login-box" autocomplete="on">
-    <img src="img/emblema.png" alt="Emblema da DIE, BOPE" class="login-logo">
-    <h1>BOPE</h1>
-    <p class="sub">Divisão de Inteligência e Estratégia</p>
-    <label for="user">Usuário</label>
-    <input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-    <label for="pass">Senha</label>
-    <input id="pass" name="password" type="password" autocomplete="current-password" required>
-    <p id="loginError" class="error" role="alert"></p>
-    <button class="btn red" type="submit">Entrar</button>
-  </form>
-  <p class="login-foot">Corporação de MTA (roleplay)</p>
+<header class="topo">
+  <a class="marca" href="./"><img src="img/emblema.png" alt=""> BOPE - DIE</a>
+  <nav class="menu" aria-label="Menu principal">
+    <a href="operacional.html">Operacional</a>
+    <a href="registrar-apreensao.html">Registrar Apreensão</a>
+    <a href="inscricao.html">Inscrição</a>
+  </nav>
+</header>
+<main class="capa">
+  <div>
+    <h1>Divisão de Inteligência e Estratégia</h1>
+    <p>A DIE investiga, mapeia e planeja as operações do BOPE.</p>
+    <a class="botao" href="operacional.html">Entrar no Operacional</a>
+  </div>
+  <svg class="olho" viewBox="0 0 960 560" role="img" aria-label="Olho com mira, símbolo da DIE"><defs><linearGradient id="aco" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#8d8d8d"/><stop offset="1" stop-color="#2c2c2c"/></linearGradient><linearGradient id="branco" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#4d4d4d"/><stop offset=".55" stop-color="#d9d9d9"/><stop offset="1" stop-color="#9a9a9a"/></linearGradient><radialGradient id="cor"><stop offset=".35" stop-color="#d0d0d0"/><stop offset=".72" stop-color="#7c7c7c"/><stop offset="1" stop-color="#1a1a1a"/></radialGradient><clipPath id="vao"><path d="M96 322C220 170 340 108 462 108S716 190 812 300C700 432 590 486 462 486S210 440 96 322Z"/></clipPath></defs>
+<g fill="none" stroke="#4a4a4a" stroke-width="3"><path d="M96 322H40L4 286M150 372H76L40 408H0M196 414H140L104 450H30M812 300H852L888 264H960M770 350H838L874 386H960M724 394H790L826 430H912"/></g><g fill="#0a0a0a" stroke="#4a4a4a" stroke-width="3"><circle cx="24" cy="450" r="6"/><circle cx="918" cy="430" r="6"/><circle cx="196" cy="414" r="5"/><circle cx="724" cy="394" r="5"/></g>
+<path d="M96 322C220 170 340 108 462 108S716 190 812 300C700 432 590 486 462 486S210 440 96 322Z" fill="url(#branco)"/>
+<g clip-path="url(#vao)"><g id="iris"><circle cx="456" cy="296" r="154" fill="#0d0d0d"/><circle cx="456" cy="296" r="146" fill="url(#cor)"/>
+<path d="M522 296L586 295M520 300L600 305M529 304L591 312M533 308L579 315M529 312L584 323M518 313L586 332M531 323L570 336M531 329L582 352M512 324L578 356M511 327L565 358M512 331L564 363M520 342L554 367M517 346L567 387M504 340L556 389M503 345L546 389M512 359L536 385M505 360L531 394M501 361L530 404M495 362L525 413M489 361L513 409M484 357L515 423M479 356L504 423M480 369L502 434M476 369L489 419M468 359L480 415M466 362L476 437M463 373L468 426M460 379L462 416M453 376L450 439M449 368L443 423M444 376L436 427M441 370L432 414M437 363L420 424M436 357L418 409M430 362L405 424M421 371L396 427M417 370L396 411M417 358L394 396M414 356L385 396M409 357L383 390M410 350L377 389M404 349L365 388M398 347L366 376M399 344L353 383M403 335L340 382M390 339L350 364M392 331L334 363M394 325L346 348M396 323L342 347M397 316L330 340M391 314L335 330M392 312L329 327M376 310L322 319M390 304L317 313M375 299L318 302M393 296L324 295M373 290L313 286M383 287L327 281M380 283L320 273M390 281L339 269M384 273L339 259M379 270L343 258M382 266L343 250M391 264L333 235M396 264L335 231M387 252L350 228M391 247L353 218M406 255L344 204M400 245L358 206M411 250L371 209M408 242L362 191M404 230L380 199M418 240L380 185M412 224L386 181M421 226L399 183M431 237L400 168M429 223L411 175M435 226L414 160M435 220L418 159M440 216L431 173M447 229L436 154M449 222L442 156M455 228L454 162M458 234L459 178M463 219L468 171M467 216L473 168M470 224L481 170M471 233L486 175M478 227L494 178M485 220L508 162M489 221L507 178M487 240L525 169M495 233L531 174M495 240L532 187M503 237L545 184M498 248L550 188M509 244L550 203M503 253L560 200M507 254L546 220M517 250L571 210M524 253L578 219M523 258L577 228M516 268L578 239M513 272L565 250M534 269L570 257M519 277L582 259M523 282L597 266M517 286L580 276M533 286L580 280M528 293L582 290" stroke="#1b1b1b" stroke-width="3"/><path d="M518 296L549 296M521 303L574 310M523 309L570 318M521 315L550 324M520 320L570 339M517 323L548 337M518 333L541 347M511 334L536 351M505 339L548 377M502 345L522 366M492 344L520 380M490 345L510 375M488 356L499 376M479 352L501 405M478 360L495 412M471 358L484 411M466 367L472 415M459 359L461 419M452 360L449 398M446 357L438 411M443 362L434 404M438 356L423 408M430 361L416 397M421 359L408 382M416 353L391 389M418 345L384 391M415 341L378 380M408 336L376 363M403 336L359 370M400 330L369 349M401 323L355 346M393 322L346 341M398 312L346 327M388 309L350 316M395 301L359 305M384 294L352 293M395 289L362 285M397 286L356 279M396 280L343 266M391 270L358 257M395 267L346 244M395 259L362 239M407 262L373 239M410 256L375 226M409 244L392 226M419 248L393 214M421 246L388 198M422 237L398 196M432 237L420 205M432 229L421 197M444 235L435 192M446 234L438 188M453 228L452 193M458 228L459 195M465 225L467 206M471 238L479 209M475 231L485 198M481 238L502 188M488 234L509 192M494 240L520 201M497 247L522 217M502 250L529 224M510 250L531 233M508 257L531 241M508 266L538 249M514 269L562 246M513 273L562 254M524 279L561 270M526 284L562 277M518 289L555 284" stroke="#f0f0f0" stroke-width="1.5"/>
+<circle cx="456" cy="296" r="66" fill="#050505"/><circle cx="456" cy="296" r="98" fill="none" stroke="#c40000" stroke-width="4"/>
+<path d="M456 250V342M410 296H502" stroke="#e00808" stroke-width="3"/><path d="M382 230q18-26 48-32l6 26q-22 6-34 24z" fill="#fff"/></g>
+<path d="M96 322C220 170 340 108 462 108S716 190 812 300C700 214 590 176 462 176S220 226 96 322Z" fill="#000" opacity=".5"/></g>
+<path d="M96 322C210 440 334 486 462 486S700 432 812 300C708 456 600 520 462 520S196 460 96 322Z" fill="url(#aco)"/>
+<path d="M34 344C190 120 326 52 470 52S760 142 884 268L812 300C716 188 592 126 462 126S224 190 96 322Z" fill="url(#aco)"/><path d="M34 344C190 120 326 52 470 52S760 142 884 268" fill="none" stroke="#e2e2e2" stroke-width="3"/>
+<path d="M652 296L682 296M651 313L667 314M649 330L665 333M645 347L661 351M640 363L655 369M634 379L648 386M626 394L652 409M617 408L630 418M606 422L618 432M595 435L606 446M582 446L592 458M568 457L578 470M554 466L569 492M539 474L546 488M523 480L529 495M507 485L511 501M490 489L493 505M473 491L474 507M456 492L456 522M439 491L438 507M422 489L419 505M405 485L401 501M389 480L383 495M373 474L366 488M358 466L343 492M344 457L334 470M330 446L320 458M317 435L306 446M306 422L294 432M295 408L282 418M286 394L260 409M278 379L264 386M272 363L257 369M267 347L251 351M263 330L247 333M261 313L245 314M260 296L230 296M261 279L245 278M263 262L247 259M267 245L251 241M272 229L257 223M278 213L264 206M286 198L260 183M295 184L282 174M306 170L294 160M317 157L306 146M330 146L320 134M344 135L334 122M358 126L343 100M373 118L366 104M389 112L383 97M405 107L401 91M422 103L419 87M439 101L438 85M456 100L456 70M473 101L474 85M490 103L493 87M507 107L511 91M523 112L529 97M539 118L546 104M554 126L569 100M568 135L578 122M582 146L592 134M595 157L606 146M606 170L618 160M617 184L630 174M626 198L652 183M634 213L648 206M640 229L655 223M645 245L661 241M649 262L665 259M651 279L667 278" stroke="#c40000" stroke-width="3" opacity=".75"/>
+<path d="M456 0V84M456 508V560" stroke="#e00808" stroke-width="4"/></svg>
 </main>
-
-<!-- ENTRADA: carregamento dos dados -->
-<main id="carregando" class="login" hidden>
-  <img src="img/emblema.png" alt="" class="login-logo">
-  <div class="login-box aviso">
-    <h1>Conteúdo restrito</h1>
-    <p>Nenhum conteúdo deste site pode ser compartilhado.</p>
-    <button id="avisoOk" class="btn red" type="button">Entendi</button>
-  </div>
-  <p id="carregandoTxt" role="status"></p>
-  <button id="carregandoSair" class="btn curto" type="button" hidden>Sair</button>
-</main>
-
-<!-- LINK DE RELATÓRIO: pede só o código -->
-<main id="codigoTela" class="login" hidden>
-  <form id="codigoForm" class="login-box" autocomplete="off">
-    <img src="img/emblema.png" alt="Emblema da DIE, BOPE" class="login-logo">
-    <h1>Relatório compartilhado</h1>
-    <p class="sub">Peça o código a quem enviou o link.</p>
-    <p id="codigoErro" class="error" role="alert"></p>
-    <div id="codigoCampos">
-      <label for="codigo">Código</label>
-      <input id="codigo" class="codigo" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX" required>
-      <button id="codigoOk" class="btn red" type="submit">Ver relatório</button>
-    </div>
-  </form>
-  <p class="login-foot">Corporação de MTA (roleplay)</p>
-</main>
-
-<!-- BOARD -->
-<div id="app" class="app" hidden>
-  <header class="top">
-    <button id="menuBtn" class="btn menu-btn" type="button" aria-expanded="false">Menu</button>
-    <img src="img/emblema.png" alt="Emblema da DIE, BOPE">
-    <div class="brand">
-      <strong>BOPE</strong>
-      <span>Divisão de Inteligência e Estratégia</span>
-    </div>
-    <nav class="tabs" aria-label="Áreas do site">
-      <button type="button" class="nao-aluno" data-area="quadro">Investigações</button>
-      <button type="button" class="nao-aluno" data-area="mapas">Mapas</button>
-      <button type="button" class="nao-aluno" data-area="relatorios">Relatórios</button>
-      <button type="button" data-area="compartilhado">Conteúdo compartilhado</button>
-    </nav>
-    <div class="ver">
-      <button id="verPdf" class="btn red" type="button">Baixar em PDF</button>
-      <button id="verImprimir" class="btn" type="button">Imprimir</button>
-    </div>
-    <div class="who">
-      <span id="sinc" role="status"></span>
-      <span id="whoName"></span>
-      <button id="accountsBtn" class="btn admin-only" type="button">Contas</button>
-      <button id="logoutBtn" class="btn" type="button">Sair</button>
-    </div>
-  </header>
-
-  <div id="foraBar" class="fora-bar" hidden>
-    <button id="foraVoltar" class="btn" type="button"></button>
-    <span id="foraTxt"></span>
-    <button id="foraPessoas" class="btn" type="button" title="Escolher quem participa"></button>
-  </div>
-
-  <aside id="side" class="side">
-    <section class="so-proprio">
-      <h2>Investigações</h2>
-      <button id="newCase" class="btn red" type="button">+ Nova investigação</button>
-      <div id="cases" class="cases"></div>
-    </section>
-
-    <section>
-      <h2>Elementos</h2>
-      <p class="hint">Clique ou arraste para o quadro.</p>
-      <div id="tools" class="grid"></div>
-      <button id="sendPhoto" class="btn dashed" type="button">+ Enviar foto de suspeito</button>
-      <button id="sendAvulsa" class="btn dashed" type="button">+ Enviar foto avulsa</button>
-      <button id="pastePhoto" class="btn dashed" type="button">Colar foto copiada (Ctrl+V)</button>
-    </section>
-
-    <section>
-      <h2>Evidências</h2>
-      <div id="icons" class="grid"></div>
-      <button id="sendIcon" class="btn dashed" type="button">+ Enviar ícone</button>
-    </section>
-
-    <section id="selSection">
-      <h2>Item selecionado</h2>
-      <label class="range">Tamanho <input id="size" type="range" min="20" max="500"></label>
-      <label class="range">Rotação <input id="rot" type="range" min="-180" max="180"></label>
-      <div class="colors" id="colors" role="group" aria-label="Cor"></div>
-      <div class="two">
-        <button id="editText" class="btn" type="button">Editar texto</button>
-        <button id="swapPhoto" class="btn" type="button">Trocar foto</button>
-        <button id="fichaBtn" class="btn" type="button">Pôr ficha</button>
-        <button id="espelhar" class="btn" type="button">Espelhar</button>
-        <button id="toFront" class="btn" type="button">Para frente</button>
-        <button id="toBack" class="btn" type="button">Para trás</button>
-        <button id="dup" class="btn" type="button">Duplicar</button>
-        <button id="del" class="btn danger" type="button">Remover</button>
-      </div>
-    </section>
-
-    <section>
-      <h2>Baixar imagem</h2>
-      <label class="range">Formato
-        <select id="boardFormat">
-          <option value="png">.png</option>
-          <option value="jpeg">.jpg</option>
-          <option value="webp">.webp</option>
-        </select>
-      </label>
-      <button id="boardDownload" class="btn red" type="button">Baixar quadro</button>
-    </section>
-
-    <section>
-      <h2>Quadro</h2>
-      <div class="two">
-        <button id="undo" class="btn" type="button">Desfazer</button>
-        <button id="exportBtn" class="btn" type="button">Exportar</button>
-      </div>
-      <button id="importBtn" class="btn" type="button">Importar investigação</button>
-      <button id="invMover" class="btn so-mover" type="button">Pôr no conteúdo compartilhado</button>
-      <button id="clearBtn" class="btn so-dono" type="button">Limpar quadro</button>
-      <button id="delCase" class="btn danger so-dono" type="button">Excluir investigação</button>
-    </section>
-  </aside>
-
-  <div class="stage-wrap">
-    <div id="stage" class="stage"><div id="sizer"><div id="board" class="board"></div></div></div>
-    <p id="modeHint" class="mode-hint" role="status" hidden></p>
-    <div class="zoom">
-      <button id="zoomOut" class="btn" type="button" aria-label="Diminuir zoom">−</button>
-      <button id="zoomFit" class="btn" type="button" title="Ajustar à tela">100%</button>
-      <button id="zoomIn" class="btn" type="button" aria-label="Aumentar zoom">+</button>
-    </div>
-  </div>
-
-  <!-- Marcador de mapas (pasta mapas/): só carrega quando a área é aberta -->
-  <iframe id="mapas" title="Marcador de perímetro para operações" hidden></iframe>
-
-  <!-- RELATÓRIOS -->
-  <aside id="relSide" class="side" hidden>
-    <section class="so-proprio">
-      <h2>Novo relatório</h2>
-      <div id="relNovos" class="novos"></div>
-    </section>
-    <section class="so-proprio">
-      <h2>Relatórios</h2>
-      <div id="relLista" class="rels"></div>
-    </section>
-    <section>
-      <h2>Adicionar ao relatório</h2>
-      <button id="relTexto" class="btn precisa-rel" type="button">+ Seção de texto</button>
-      <button id="relPicker" class="btn precisa-rel" type="button">+ Imagem do quadro ou dos mapas</button>
-      <button id="relArquivo" class="btn precisa-rel" type="button">+ Imagem do computador</button>
-      <button id="relVideo" class="btn precisa-rel" type="button">+ Vídeo do YouTube</button>
-      <button id="relVolta" class="btn" type="button">Restaurar o que removi</button>
-    </section>
-    <section>
-      <h2>Arquivo</h2>
-      <button id="relLink" class="btn red precisa-rel" type="button" hidden>Compartilhar por link</button>
-      <button id="relPdf" class="btn red precisa-rel" type="button">Baixar em PDF</button>
-      <button id="relImprimir" class="btn precisa-rel" type="button">Imprimir</button>
-      <div class="two">
-        <button id="relExportar" class="btn precisa-rel" type="button">Exportar</button>
-        <button id="relImportar" class="btn" type="button">Importar</button>
-      </div>
-      <button id="relMover" class="btn so-mover precisa-rel" type="button">Pôr no conteúdo compartilhado</button>
-      <button id="relExcluir" class="btn danger so-dono precisa-rel" type="button">Excluir relatório</button>
-    </section>
-  </aside>
-  <main id="relStage" class="rel-stage" hidden>
-    <article id="folha" class="folha" hidden></article>
-    <div id="semRel" class="sem-rel" hidden>
-      <p>Nenhum relatório ainda. Escolha o tipo para começar:</p>
-      <div id="semRelNovos" class="novos"></div>
-    </div>
-    <div id="relZoom" class="zoom rel-zoom" hidden>
-      <button id="relZoomOut" class="btn" type="button" aria-label="Diminuir zoom">−</button>
-      <button id="relZoomFit" class="btn" type="button" title="Voltar ao tamanho normal">100%</button>
-      <button id="relZoomIn" class="btn" type="button" aria-label="Aumentar zoom">+</button>
-    </div>
-  </main>
-
-  <!-- CONTEÚDO COMPARTILHADO -->
-  <main id="comp" class="pagina" hidden>
-    <h1>Conteúdo compartilhado</h1>
-    <p id="compTxt"></p>
-    <div id="compAdmin" class="comp-novos" hidden>
-      <button id="compInv" class="btn red" type="button">+ Investigação</button>
-      <button id="compMapa" class="btn red" type="button">+ Mapa</button>
-      <button class="btn red" type="button" data-comp-rel="operacao">+ Relatório de operação</button>
-      <button class="btn red" type="button" data-comp-rel="investigacao">+ Relatório de investigação</button>
-      <button class="btn red" type="button" data-comp-rel="plano">+ Plano</button>
-    </div>
-    <div id="compFiltros" class="filtros" hidden>
-      <div class="filtro-tipos" role="group" aria-label="Filtrar por tipo">
-        <button class="btn" type="button" data-filtro="">Tudo</button>
-        <button class="btn" type="button" data-filtro="investigacoes">Investigações</button>
-        <button class="btn" type="button" data-filtro="relatorios">Relatórios</button>
-        <button class="btn" type="button" data-filtro="mapas">Mapas</button>
-      </div>
-      <label id="filtroQuemCx" class="filtro-quem" hidden>Usuário <select id="filtroQuem"></select></label>
-    </div>
-    <p id="compVazio" class="vazio"></p>
-    <div id="compLista" class="cartoes"></div>
-  </main>
-
-  <!-- CONTAS: só o admin -->
-  <main id="contas" class="pagina" hidden>
-    <h1>Contas</h1>
-    <form id="contaForm" class="conta-nova" autocomplete="off">
-      <h2>Criar conta</h2>
-      <div class="conta-campos">
-        <div><label for="contaUser">Usuário</label><input id="contaUser" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="20" required></div>
-        <div><label for="contaSenha">Senha</label><input id="contaSenha" autocapitalize="none" autocomplete="off" spellcheck="false" required></div>
-      </div>
-      <div class="conta-cargo" role="radiogroup" aria-label="Tipo de conta">
-        <label class="marca"><input type="radio" name="cargo" value="membro" checked>Membro: cria conteúdo próprio e edita o compartilhado</label>
-        <label class="marca"><input type="radio" name="cargo" value="aluno">Aluno: só visualiza o compartilhado</label>
-      </div>
-      <p id="contaErro" class="error" role="alert"></p>
-      <button id="contaCriar" class="btn red curto" type="submit">Criar conta</button>
-    </form>
-    <div id="contasLista" class="contas"></div>
-  </main>
-</div>
-
-<dialog id="pessoas" class="partilha" aria-labelledby="pesTit">
-  <h3 id="pesTit">Quem participa</h3>
-  <div id="pesLista" class="pes-lista"></div>
-  <p id="pesErro" class="error" role="alert"></p>
-  <div class="two"><button id="pesNo" class="btn" type="button">Cancelar</button><button id="pesOk" class="btn red" type="button">Salvar</button></div>
-</dialog>
-<dialog id="membro" class="picker" aria-labelledby="membroTit">
-  <h3 id="membroTit"></h3>
-  <p id="membroVazio">Esta conta ainda não criou nada.</p>
-  <div id="membroLista" class="cartoes pick-corpo"></div>
-  <button id="membroFechar" class="btn" type="button">Fechar</button>
-</dialog>
-<dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
-<dialog id="picker" class="picker" aria-labelledby="pickTit">
-  <h3 id="pickTit">Escolher imagens</h3>
-  <p>Marque quantas quiser. O relatório guarda uma cópia, então mudanças futuras no quadro ou no mapa não alteram o que já foi adicionado.</p>
-  <div id="pickCorpo" class="pick-corpo"></div>
-  <div class="two"><button id="pickNo" class="btn" type="button">Cancelar</button><button id="pickOk" class="btn red" type="button">Adicionar</button></div>
-</dialog>
-<dialog id="verQuadro" class="ver-quadro" aria-labelledby="vqNome">
-  <div class="vq-topo">
-    <strong id="vqNome"></strong>
-    <button id="vqMenos" class="btn" type="button" aria-label="Diminuir zoom">−</button>
-    <button id="vqTudo" class="btn" type="button" title="Ver o quadro inteiro">100%</button>
-    <button id="vqMais" class="btn" type="button" aria-label="Aumentar zoom">+</button>
-    <button id="vqFechar" class="btn red" type="button">Fechar</button>
-  </div>
-  <div id="vqArea" class="vq-area"><img id="vqImg" alt="" draggable="false"></div>
-</dialog>
-<dialog id="recorte" class="recorte" aria-labelledby="recTit">
-  <h3 id="recTit">Recortar imagem</h3>
-  <p>Arraste sobre a parte que você quer aproximar. A imagem original continua guardada.</p>
-  <div class="rec-fundo"><div id="recArea" class="rec-area"><img id="recImg" alt="Imagem a recortar" draggable="false"><span id="recQuadro" class="rec-quadro" hidden></span></div></div>
-  <div class="tres"><button id="recNo" class="btn" type="button">Cancelar</button><button id="recTudo" class="btn" type="button">Imagem inteira</button><button id="recOk" class="btn red" type="button">Usar recorte</button></div>
-</dialog>
-<dialog id="partilha" class="partilha" aria-labelledby="parTit">
-  <h3 id="parTit">Compartilhar relatório</h3>
-  <div id="parNovo">
-    <p>Quem receber o link vê só este relatório, sem login e sem editar. Para abrir, precisa do código.</p>
-    <button id="parCriar" class="btn red" type="button">Criar link e código</button>
-  </div>
-  <div id="parPronto" hidden>
-    <label for="parLink">Link</label>
-    <div class="copia"><input id="parLink" readonly><button id="parCopiaLink" class="btn" type="button">Copiar</button></div>
-    <label for="parCodigo">Código</label>
-    <div class="copia"><input id="parCodigo" class="codigo" readonly><button id="parCopiaCodigo" class="btn" type="button">Copiar</button></div>
-    <p id="parMudou"></p>
-    <button id="parDesligar" class="btn danger" type="button">Desligar o link</button>
-  </div>
-  <p id="parErro" class="error" role="alert"></p>
-  <button id="parFechar" class="btn" type="button">Fechar</button>
-</dialog>
-<div id="toast" class="toast" role="status"></div>
-<input id="file" type="file" hidden>
-
-<script src="js/auth.js?v=25"></script>
-<script src="js/art.js?v=25"></script>
-<script src="js/config.js?v=25"></script>
-<script src="js/compartilhar.js?v=25"></script>
-<script src="js/equipe.js?v=25"></script>
-<script src="js/relatorio-pdf.js?v=25"></script>
-<script src="js/relatorios.js?v=25"></script>
-<script src="js/mapas.js?v=25"></script>
-<script src="js/contas.js?v=25"></script>
-<script src="js/conteudo.js?v=25"></script>
-<script src="js/board.js?v=25"></script>
+<nav class="acessos" aria-label="Áreas da DIE">
+  <a href="operacional.html"><strong>Operacional</strong><span>Investigações, mapas e relatórios. Entrada com login.</span></a>
+  <a href="registrar-apreensao.html"><strong>Registrar Apreensão</strong><span>Em manutenção</span></a>
+  <a href="inscricao.html"><strong>Inscrição</strong><span>Em manutenção</span></a>
+</nav>
+<footer>Corporação de MTA (roleplay)</footer>
+<script>
+/* A íris acompanha o mouse */
+if (matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)').matches) {
+  const olho = document.querySelector('.olho'), iris = document.getElementById('iris');
+  addEventListener('pointermove', (e) => {
+    const r = olho.getBoundingClientRect(), lim = (v) => Math.max(-1, Math.min(1, v));
+    const x = lim((e.clientX - r.left - r.width / 2) / innerWidth * 1.6), y = lim((e.clientY - r.top - r.height / 2) / innerHeight * 1.6);
+    iris.style.transform = `translate(${x * 70}px,${y * 26}px)`;
+  });
+}
+</script>
 </body>
 </html>

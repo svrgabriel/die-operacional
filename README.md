@@ -1,6 +1,15 @@
 # DIE Operacional
 
-Quadro de investigações da DIE, para uma corporação BOPE de MTA (roleplay).
+Site da DIE, para uma corporação BOPE de MTA (roleplay).
+
+| Página | Arquivo |
+|---|---|
+| Página inicial, com o menu | `index.html` |
+| Operacional: investigações, mapas e relatórios, com login | `operacional.html` |
+| Registrar Apreensão (em manutenção) | `registrar-apreensao.html` |
+| Inscrição (em manutenção) | `inscricao.html` |
+
+O Operacional ficava em `index.html`. Os links de relatório antigos (`/#relatorio=...` e `/#quadro=...`) continuam valendo: a página inicial os encaminha para `operacional.html`. Não remova esse trecho. O visual da página inicial e das páginas em manutenção fica em `css/portal.css`.
 
 HTML, CSS e JavaScript puros, sem instalação. No ar pelo GitHub Pages; é preciso internet para entrar.
 

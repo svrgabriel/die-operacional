@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOPE - DIE</title>
+<link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<link rel="stylesheet" href="css/style.css?v=26">
+</head>
+<body>
+
+<!-- LOGIN -->
+<main id="login" class="login" hidden>
+  <form id="loginForm" class="login-box" autocomplete="on">
+    <img src="img/emblema.png" alt="Emblema da DIE, BOPE" class="login-logo">
+    <h1>BOPE</h1>
+    <p class="sub">Divisão de Inteligência e Estratégia</p>
+    <label for="user">Usuário</label>
+    <input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="pass">Senha</label>
+    <input id="pass" name="password" type="password" autocomplete="current-password" required>
+    <p id="loginError" class="error" role="alert"></p>
+    <button class="btn red" type="submit">Entrar</button>
+  </form>
+  <p class="login-foot">Corporação de MTA (roleplay) · <a href="./">Página inicial da DIE</a></p>
+</main>
+
+<!-- ENTRADA: carregamento dos dados -->
+<main id="carregando" class="login" hidden>
+  <img src="img/emblema.png" alt="" class="login-logo">
+  <div class="login-box aviso">
+    <h1>Conteúdo restrito</h1>
+    <p>Nenhum conteúdo deste site pode ser compartilhado.</p>
+    <button id="avisoOk" class="btn red" type="button">Entendi</button>
+  </div>
+  <p id="carregandoTxt" role="status"></p>
+  <button id="carregandoSair" class="btn curto" type="button" hidden>Sair</button>
+</main>
+
+<!-- LINK DE RELATÓRIO: pede só o código -->
+<main id="codigoTela" class="login" hidden>
+  <form id="codigoForm" class="login-box" autocomplete="off">
+    <img src="img/emblema.png" alt="Emblema da DIE, BOPE" class="login-logo">
+    <h1>Relatório compartilhado</h1>
+    <p class="sub">Peça o código a quem enviou o link.</p>
+    <p id="codigoErro" class="error" role="alert"></p>
+    <div id="codigoCampos">
+      <label for="codigo">Código</label>
+      <input id="codigo" class="codigo" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="20" placeholder="XXXX-XXXX" required>
+      <button id="codigoOk" class="btn red" type="submit">Ver relatório</button>
+    </div>
+  </form>
+  <p class="login-foot">Corporação de MTA (roleplay)</p>
+</main>
+
+<!-- BOARD -->
+<div id="app" class="app" hidden>
+  <header class="top">
+    <button id="menuBtn" class="btn menu-btn" type="button" aria-expanded="false">Menu</button>
+    <img src="img/emblema.png" alt="Emblema da DIE, BOPE">
+    <div class="brand">
+      <strong>BOPE</strong>
+      <span>Divisão de Inteligência e Estratégia</span>
+    </div>
+    <nav class="tabs" aria-label="Áreas do site">
+      <button type="button" class="nao-aluno" data-area="quadro">Investigações</button>
+      <button type="button" class="nao-aluno" data-area="mapas">Mapas</button>
+      <button type="button" class="nao-aluno" data-area="relatorios">Relatórios</button>
+      <button type="button" data-area="compartilhado">Conteúdo compartilhado</button>
+    </nav>
+    <div class="ver">
+      <button id="verPdf" class="btn red" type="button">Baixar em PDF</button>
+      <button id="verImprimir" class="btn" type="button">Imprimir</button>
+    </div>
+    <div class="who">
+      <span id="sinc" role="status"></span>
+      <span id="whoName"></span>
+      <button id="accountsBtn" class="btn admin-only" type="button">Contas</button>
+      <button id="logoutBtn" class="btn" type="button">Sair</button>
+    </div>
+  </header>
+
+  <div id="foraBar" class="fora-bar" hidden>
+    <button id="foraVoltar" class="btn" type="button"></button>
+    <span id="foraTxt"></span>
+    <button id="foraPessoas" class="btn" type="button" title="Escolher quem participa"></button>
+  </div>
+
+  <aside id="side" class="side">
+    <section class="so-proprio">
+      <h2>Investigações</h2>
+      <button id="newCase" class="btn red" type="button">+ Nova investigação</button>
+      <div id="cases" class="cases"></div>
+    </section>
+
+    <section>
+      <h2>Elementos</h2>
+      <p class="hint">Clique ou arraste para o quadro.</p>
+      <div id="tools" class="grid"></div>
+      <button id="sendPhoto" class="btn dashed" type="button">+ Enviar foto de suspeito</button>
+      <button id="sendAvulsa" class="btn dashed" type="button">+ Enviar foto avulsa</button>
+      <button id="pastePhoto" class="btn dashed" type="button">Colar foto copiada (Ctrl+V)</button>
+    </section>
+
+    <section>
+      <h2>Evidências</h2>
+      <div id="icons" class="grid"></div>
+      <button id="sendIcon" class="btn dashed" type="button">+ Enviar ícone</button>
+    </section>
+
+    <section id="selSection">
+      <h2>Item selecionado</h2>
+      <label class="range">Tamanho <input id="size" type="range" min="20" max="500"></label>
+      <label class="range">Rotação <input id="rot" type="range" min="-180" max="180"></label>
+      <div class="colors" id="colors" role="group" aria-label="Cor"></div>
+      <div class="two">
+        <button id="editText" class="btn" type="button">Editar texto</button>
+        <button id="swapPhoto" class="btn" type="button">Trocar foto</button>
+        <button id="fichaBtn" class="btn" type="button">Pôr ficha</button>
+        <button id="espelhar" class="btn" type="button">Espelhar</button>
+        <button id="toFront" class="btn" type="button">Para frente</button>
+        <button id="toBack" class="btn" type="button">Para trás</button>
+        <button id="dup" class="btn" type="button">Duplicar</button>
+        <button id="del" class="btn danger" type="button">Remover</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Baixar imagem</h2>
+      <label class="range">Formato
+        <select id="boardFormat">
+          <option value="png">.png</option>
+          <option value="jpeg">.jpg</option>
+          <option value="webp">.webp</option>
+        </select>
+      </label>
+      <button id="boardDownload" class="btn red" type="button">Baixar quadro</button>
+    </section>
+
+    <section>
+      <h2>Quadro</h2>
+      <div class="two">
+        <button id="undo" class="btn" type="button">Desfazer</button>
+        <button id="exportBtn" class="btn" type="button">Exportar</button>
+      </div>
+      <button id="importBtn" class="btn" type="button">Importar investigação</button>
+      <button id="invMover" class="btn so-mover" type="button">Pôr no conteúdo compartilhado</button>
+      <button id="clearBtn" class="btn so-dono" type="button">Limpar quadro</button>
+      <button id="delCase" class="btn danger so-dono" type="button">Excluir investigação</button>
+    </section>
+  </aside>
+
+  <div class="stage-wrap">
+    <div id="stage" class="stage"><div id="sizer"><div id="board" class="board"></div></div></div>
+    <p id="modeHint" class="mode-hint" role="status" hidden></p>
+    <div class="zoom">
+      <button id="zoomOut" class="btn" type="button" aria-label="Diminuir zoom">−</button>
+      <button id="zoomFit" class="btn" type="button" title="Ajustar à tela">100%</button>
+      <button id="zoomIn" class="btn" type="button" aria-label="Aumentar zoom">+</button>
+    </div>
+  </div>
+
+  <!-- Marcador de mapas (pasta mapas/): só carrega quando a área é aberta -->
+  <iframe id="mapas" title="Marcador de perímetro para operações" hidden></iframe>
+
+  <!-- RELATÓRIOS -->
+  <aside id="relSide" class="side" hidden>
+    <section class="so-proprio">
+      <h2>Novo relatório</h2>
+      <div id="relNovos" class="novos"></div>
+    </section>
+    <section class="so-proprio">
+      <h2>Relatórios</h2>
+      <div id="relLista" class="rels"></div>
+    </section>
+    <section>
+      <h2>Adicionar ao relatório</h2>
+      <button id="relTexto" class="btn precisa-rel" type="button">+ Seção de texto</button>
+      <button id="relPicker" class="btn precisa-rel" type="button">+ Imagem do quadro ou dos mapas</button>
+      <button id="relArquivo" class="btn precisa-rel" type="button">+ Imagem do computador</button>
+      <button id="relVideo" class="btn precisa-rel" type="button">+ Vídeo do YouTube</button>
+      <button id="relVolta" class="btn" type="button">Restaurar o que removi</button>
+    </section>
+    <section>
+      <h2>Arquivo</h2>
+      <button id="relLink" class="btn red precisa-rel" type="button" hidden>Compartilhar por link</button>
+      <button id="relPdf" class="btn red precisa-rel" type="button">Baixar em PDF</button>
+      <button id="relImprimir" class="btn precisa-rel" type="button">Imprimir</button>
+      <div class="two">
+        <button id="relExportar" class="btn precisa-rel" type="button">Exportar</button>
+        <button id="relImportar" class="btn" type="button">Importar</button>
+      </div>
+      <button id="relMover" class="btn so-mover precisa-rel" type="button">Pôr no conteúdo compartilhado</button>
+      <button id="relExcluir" class="btn danger so-dono precisa-rel" type="button">Excluir relatório</button>
+    </section>
+  </aside>
+  <main id="relStage" class="rel-stage" hidden>
+    <article id="folha" class="folha" hidden></article>
+    <div id="semRel" class="sem-rel" hidden>
+      <p>Nenhum relatório ainda. Escolha o tipo para começar:</p>
+      <div id="semRelNovos" class="novos"></div>
+    </div>
+    <div id="relZoom" class="zoom rel-zoom" hidden>
+      <button id="relZoomOut" class="btn" type="button" aria-label="Diminuir zoom">−</button>
+      <button id="relZoomFit" class="btn" type="button" title="Voltar ao tamanho normal">100%</button>
+      <button id="relZoomIn" class="btn" type="button" aria-label="Aumentar zoom">+</button>
+    </div>
+  </main>
+
+  <!-- CONTEÚDO COMPARTILHADO -->
+  <main id="comp" class="pagina" hidden>
+    <h1>Conteúdo compartilhado</h1>
+    <p id="compTxt"></p>
+    <div id="compAdmin" class="comp-novos" hidden>
+      <button id="compInv" class="btn red" type="button">+ Investigação</button>
+      <button id="compMapa" class="btn red" type="button">+ Mapa</button>
+      <button class="btn red" type="button" data-comp-rel="operacao">+ Relatório de operação</button>
+      <button class="btn red" type="button" data-comp-rel="investigacao">+ Relatório de investigação</button>
+      <button class="btn red" type="button" data-comp-rel="plano">+ Plano</button>
+    </div>
+    <div id="compFiltros" class="filtros" hidden>
+      <div class="filtro-tipos" role="group" aria-label="Filtrar por tipo">
+        <button class="btn" type="button" data-filtro="">Tudo</button>
+        <button class="btn" type="button" data-filtro="investigacoes">Investigações</button>
+        <button class="btn" type="button" data-filtro="relatorios">Relatórios</button>
+        <button class="btn" type="button" data-filtro="mapas">Mapas</button>
+      </div>
+      <label id="filtroQuemCx" class="filtro-quem" hidden>Usuário <select id="filtroQuem"></select></label>
+    </div>
+    <p id="compVazio" class="vazio"></p>
+    <div id="compLista" class="cartoes"></div>
+  </main>
+
+  <!-- CONTAS: só o admin -->
+  <main id="contas" class="pagina" hidden>
+    <h1>Contas</h1>
+    <form id="contaForm" class="conta-nova" autocomplete="off">
+      <h2>Criar conta</h2>
+      <div class="conta-campos">
+        <div><label for="contaUser">Usuário</label><input id="contaUser" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="20" required></div>
+        <div><label for="contaSenha">Senha</label><input id="contaSenha" autocapitalize="none" autocomplete="off" spellcheck="false" required></div>
+      </div>
+      <div class="conta-cargo" role="radiogroup" aria-label="Tipo de conta">
+        <label class="marca"><input type="radio" name="cargo" value="membro" checked>Membro: cria conteúdo próprio e edita o compartilhado</label>
+        <label class="marca"><input type="radio" name="cargo" value="aluno">Aluno: só visualiza o compartilhado</label>
+      </div>
+      <p id="contaErro" class="error" role="alert"></p>
+      <button id="contaCriar" class="btn red curto" type="submit">Criar conta</button>
+    </form>
+    <div id="contasLista" class="contas"></div>
+  </main>
+</div>
+
+<dialog id="pessoas" class="partilha" aria-labelledby="pesTit">
+  <h3 id="pesTit">Quem participa</h3>
+  <div id="pesLista" class="pes-lista"></div>
+  <p id="pesErro" class="error" role="alert"></p>
+  <div class="two"><button id="pesNo" class="btn" type="button">Cancelar</button><button id="pesOk" class="btn red" type="button">Salvar</button></div>
+</dialog>
+<dialog id="membro" class="picker" aria-labelledby="membroTit">
+  <h3 id="membroTit"></h3>
+  <p id="membroVazio">Esta conta ainda não criou nada.</p>
+  <div id="membroLista" class="cartoes pick-corpo"></div>
+  <button id="membroFechar" class="btn" type="button">Fechar</button>
+</dialog>
+<dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
+<dialog id="picker" class="picker" aria-labelledby="pickTit">
+  <h3 id="pickTit">Escolher imagens</h3>
+  <p>Marque quantas quiser. O relatório guarda uma cópia, então mudanças futuras no quadro ou no mapa não alteram o que já foi adicionado.</p>
+  <div id="pickCorpo" class="pick-corpo"></div>
+  <div class="two"><button id="pickNo" class="btn" type="button">Cancelar</button><button id="pickOk" class="btn red" type="button">Adicionar</button></div>
+</dialog>
+<dialog id="verQuadro" class="ver-quadro" aria-labelledby="vqNome">
+  <div class="vq-topo">
+    <strong id="vqNome"></strong>
+    <button id="vqMenos" class="btn" type="button" aria-label="Diminuir zoom">−</button>
+    <button id="vqTudo" class="btn" type="button" title="Ver o quadro inteiro">100%</button>
+    <button id="vqMais" class="btn" type="button" aria-label="Aumentar zoom">+</button>
+    <button id="vqFechar" class="btn red" type="button">Fechar</button>
+  </div>
+  <div id="vqArea" class="vq-area"><img id="vqImg" alt="" draggable="false"></div>
+</dialog>
+<dialog id="recorte" class="recorte" aria-labelledby="recTit">
+  <h3 id="recTit">Recortar imagem</h3>
+  <p>Arraste sobre a parte que você quer aproximar. A imagem original continua guardada.</p>
+  <div class="rec-fundo"><div id="recArea" class="rec-area"><img id="recImg" alt="Imagem a recortar" draggable="false"><span id="recQuadro" class="rec-quadro" hidden></span></div></div>
+  <div class="tres"><button id="recNo" class="btn" type="button">Cancelar</button><button id="recTudo" class="btn" type="button">Imagem inteira</button><button id="recOk" class="btn red" type="button">Usar recorte</button></div>
+</dialog>
+<dialog id="partilha" class="partilha" aria-labelledby="parTit">
+  <h3 id="parTit">Compartilhar relatório</h3>
+  <div id="parNovo">
+    <p>Quem receber o link vê só este relatório, sem login e sem editar. Para abrir, precisa do código.</p>
+    <button id="parCriar" class="btn red" type="button">Criar link e código</button>
+  </div>
+  <div id="parPronto" hidden>
+    <label for="parLink">Link</label>
+    <div class="copia"><input id="parLink" readonly><button id="parCopiaLink" class="btn" type="button">Copiar</button></div>
+    <label for="parCodigo">Código</label>
+    <div class="copia"><input id="parCodigo" class="codigo" readonly><button id="parCopiaCodigo" class="btn" type="button">Copiar</button></div>
+    <p id="parMudou"></p>
+    <button id="parDesligar" class="btn danger" type="button">Desligar o link</button>
+  </div>
+  <p id="parErro" class="error" role="alert"></p>
+  <button id="parFechar" class="btn" type="button">Fechar</button>
+</dialog>
+<div id="toast" class="toast" role="status"></div>
+<input id="file" type="file" hidden>
+
+<script src="js/auth.js?v=26"></script>
+<script src="js/art.js?v=26"></script>
+<script src="js/config.js?v=26"></script>
+<script src="js/compartilhar.js?v=26"></script>
+<script src="js/equipe.js?v=26"></script>
+<script src="js/relatorio-pdf.js?v=26"></script>
+<script src="js/relatorios.js?v=26"></script>
+<script src="js/mapas.js?v=26"></script>
+<script src="js/contas.js?v=26"></script>
+<script src="js/conteudo.js?v=26"></script>
+<script src="js/board.js?v=26"></script>
+</body>
+</html>
