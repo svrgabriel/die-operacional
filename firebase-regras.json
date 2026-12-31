@@ -173,7 +173,7 @@
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
           },
           "rg": {
-            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,8}$/)"
+            ".validate": "newData.isString() && (newData.val().matches(/^[0-9]{1,8}$/) || (newData.val() === 'N/A' && newData.parent().child('tipo').val() === 'individuo'))"
           },
           "artigos": {
             "$n": {

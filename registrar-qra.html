@@ -8,9 +8,9 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=43">
-<link rel="stylesheet" href="css/registro.css?v=43">
-<link rel="stylesheet" href="css/registrados.css?v=43">
+<link rel="stylesheet" href="css/portal.css?v=44">
+<link rel="stylesheet" href="css/registro.css?v=44">
+<link rel="stylesheet" href="css/registrados.css?v=44">
 <script>if (parent !== window) document.documentElement.classList.add('dentro');</script>
 </head>
 <body>
@@ -124,7 +124,14 @@
       </div>
 
       <p id="novoErro" class="erro" role="alert"></p>
-      <button id="enviar" class="botao" type="submit">Registrar</button>
+      <div class="fim">
+        <button id="enviar" class="botao" type="submit">Registrar</button>
+        <div class="so-individuo">
+          <button id="completar" class="simples" type="button" aria-describedby="completarInfo">Completar informações não preenchidas</button>
+          <button id="completarAjuda" class="ajuda-link" type="button" aria-haspopup="dialog">Para que serve?</button>
+        </div>
+      </div>
+      <p id="completarInfo" class="quando so-individuo" role="status"></p>
       <p id="rascunhoInfo" class="quando"></p>
     </form>
 
@@ -148,6 +155,7 @@
     <ol>
       <li>Escolha <strong>Registrar apreensão</strong>, para quem foi julgado e encarcerado, ou <strong>Registrar indivíduo</strong>, para um alvo de investigação ou uso futuro.</li>
       <li>Preencha os campos e coloque as fotos, como nos exemplos abaixo.</li>
+      <li>Não sabe tudo sobre o indivíduo? Em Registrar indivíduo, use <strong>Completar informações não preenchidas</strong>.</li>
       <li>Clique em <strong>Registrar</strong>. Se parar no meio, o rascunho fica salvo neste navegador.</li>
     </ol>
     <h3>Fotos</h3>
@@ -173,13 +181,26 @@
     <button class="botao ajuda-fechar" type="button">Entendi</button>
   </div>
 </dialog>
+<dialog id="completarPop" class="ajuda" aria-labelledby="completarTit">
+  <div class="ajuda-topo"><h2 id="completarTit" tabindex="-1" autofocus>Para que serve?</h2><button class="simples ajuda-fechar" type="button">Fechar</button></div>
+  <div class="ajuda-corpo">
+    <p>O registro de indivíduo guarda, no banco de dados da DIE, suspeitos que podem ter ligação com operações futuras. Por isso vale a pena registrar mesmo quando você ainda não sabe tudo sobre a pessoa.</p>
+    <p>O botão <strong>Completar informações não preenchidas</strong> preenche o que falta nos campos obrigatórios:</p>
+    <ul>
+      <li>QRA e RG vazios recebem <strong>N/A</strong>, que quer dizer "não informado".</li>
+      <li>Sem foto do rosto, entra uma imagem preta com uma interrogação vermelha.</li>
+    </ul>
+    <p>O que você já preencheu não muda. Depois, confira e clique em <strong>Registrar</strong>. Quando a informação aparecer, os responsáveis da DIE poderão completar o registro.</p>
+    <button class="botao ajuda-fechar" type="button">Entendi</button>
+  </div>
+</dialog>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=43"></script>
-<script src="js/auth.js?v=43"></script>
-<script src="js/equipe.js?v=43"></script>
-<script src="js/registrados.js?v=43"></script>
-<script src="js/artigos.js?v=43"></script>
-<script src="js/registro.js?v=43"></script>
+<script src="js/config.js?v=44"></script>
+<script src="js/auth.js?v=44"></script>
+<script src="js/equipe.js?v=44"></script>
+<script src="js/registrados.js?v=44"></script>
+<script src="js/artigos.js?v=44"></script>
+<script src="js/registro.js?v=44"></script>
 </body>
 </html>

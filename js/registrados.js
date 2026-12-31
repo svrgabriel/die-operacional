@@ -2,6 +2,7 @@
    a foto do rosto em quadros e relatórios. Quem inclui este arquivo define $ e el. Só admin e membros leem, pelas regras do banco.
    A foto usada em um quadro ou relatório é copiada para ele: aluno e link com código veem, e excluir o registro não a apaga. */
 const Registrados = (() => {
+  const NA = 'N/A';   // campo obrigatório que ficou para completar depois
   const TIPOS = { apreensao: 'Apreensão', individuo: 'Indivíduo' };
   const simples = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const ler = async () => Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}), itens: Object.values(r.itens || {}) })).sort((a, b) => ordem(b) - ordem(a) || b.criado - a.criado);
@@ -25,7 +26,7 @@ const Registrados = (() => {
   }
   /* Um campo de texto para cada campo do registro: [id, rótulo, texto do registro, o que muda no que foi digitado] */
   const CAMPOS = [
-    ['Qra', 'QRA', (r) => r.qra], ['Rg', 'RG', (r) => r.rg, (t) => t.replace(/\D/g, '')], ['Artigo', 'Artigo', (r) => r.artigos.join(' ')], ['Item', 'Item ilícito', (r) => r.itens.join(' ')],
+    ['Qra', 'QRA', (r) => r.qra], ['Rg', 'RG', (r) => r.rg, (t) => (/\d/.test(t) ? t.replace(/\D/g, '') : t)], ['Artigo', 'Artigo', (r) => r.artigos.join(' ')], ['Item', 'Item ilícito', (r) => r.itens.join(' ')],
     ['Tel', 'Telefone', (r) => (r.telefone || '').replace('-', ''), (t) => t.replace(/\D/g, '')], ['Af', 'Afiliação', (r) => r.afiliacao], ['Placa', 'Placa', (r) => r.placa, (t) => t.replace(/[^a-z0-9]/g, '')], ['Modelo', 'Modelo', (r) => r.modelo], ['Cor', 'Cor', (r) => r.cor],
     ['Data', 'Data', dataDe, (t) => t.replace(/(^|\D)(?=\d\/)/g, (x) => x + '0')], ['Obs', 'Observação', (r) => r.observacao], ['Por', 'Registrado por', (r) => r.usuario],   // "5/12" acha 05/12
   ];
@@ -113,7 +114,8 @@ const Registrados = (() => {
   /* ---------- pôr em um quadro ou relatório (só no Operacional) ---------- */
   /* Os dados do registro nos campos da ficha do quadro */
   function ficha(r) {
-    return { nome: r.qra, rg: r.rg, celular: r.telefone || '', veiculos: [r.modelo, r.cor].filter(Boolean).join(', '), placas: r.placa || '', afiliacao: r.afiliacao || '',
+    const sabe = (v) => (v === NA ? '' : v);
+    return { nome: sabe(r.qra), rg: sabe(r.rg), celular: r.telefone || '', veiculos: [r.modelo, r.cor].filter(Boolean).join(', '), placas: r.placa || '', afiliacao: r.afiliacao || '',
       descricao: [r.tipo === 'apreensao' && `Apreensão em ${dataDe(r)}: ${r.artigos.map((a) => a.split(' - ')[0]).join('; ')}`, r.itens.length && `Itens ilícitos: ${r.itens.join(', ')}`].filter(Boolean).join('\n') };
   }
   let montado = null;
@@ -152,5 +154,5 @@ const Registrados = (() => {
     try { registros = await ler(); } catch (e) { console.error(e); corpo.replaceChildren(); $('regEscolhaErro').textContent = falha(e); return; }
     if (d.open) montado.pintar();
   }
-  return { montar, escolher, simples, esquecer: (id) => rostos.delete(id) };
+  return { montar, escolher, simples, NA, esquecer: (id) => rostos.delete(id) };
 })();
