@@ -43,7 +43,7 @@ No tipo indivíduo, "Completar informações não preenchidas" põe "N/A" no QRA
 
 "Veja como criar um registro", abaixo da escolha do tipo, abre a ajuda, escrita em `registrar-qra.html`, com as fotos `img/exemplo-*.webp`. Ao mudar um campo do formulário, mude também a ajuda.
 
-O registro que não foi enviado fica como rascunho, com fotos, no IndexedDB do navegador (`die-rascunhos`), um por conta. Ao abrir a página, dá para continuar ou descartar. Ele não passa pelo banco, então não aparece em outro computador. A edição de um registro não gera rascunho.
+O registro que não foi enviado fica como rascunho, com fotos, no IndexedDB do navegador (`die-rascunhos`), um por conta. Ao abrir a página, dá para continuar ou descartar. Ele não passa pelo banco, então não aparece em outro computador. A edição de um registro não gera rascunho. "Limpar Campos" apaga também o rascunho e não aparece na edição.
 
 ## Mapas
 
