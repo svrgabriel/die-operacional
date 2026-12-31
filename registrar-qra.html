@@ -8,9 +8,9 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=29">
-<link rel="stylesheet" href="css/registro.css?v=29">
-<link rel="stylesheet" href="css/registrados.css?v=29">
+<link rel="stylesheet" href="css/portal.css?v=30">
+<link rel="stylesheet" href="css/registro.css?v=30">
+<link rel="stylesheet" href="css/registrados.css?v=30">
 <script>if (parent !== window) document.documentElement.classList.add('dentro');</script>
 </head>
 <body>
@@ -77,12 +77,26 @@
         </section>
       </div>
 
-      <div class="campo-artigo so-apreensao">
+      <div class="campo-lista so-apreensao">
         <label for="artigo">Artigo(s)</label>
-        <ul id="escolhidos" class="escolhidos"></ul>
-        <input id="artigo" role="combobox" aria-expanded="false" aria-controls="sugestoes" aria-autocomplete="list" aria-describedby="e_artigo" placeholder="Pesquise por número ou nome">
-        <ul id="sugestoes" class="sugestoes" role="listbox" aria-label="Artigos" hidden></ul>
+        <ul id="artigoEscolhidos" class="escolhidos"></ul>
+        <input id="artigo" role="combobox" aria-expanded="false" aria-controls="artigoSugestoes" aria-autocomplete="list" aria-describedby="e_artigo" placeholder="Pesquise por número ou nome">
+        <ul id="artigoSugestoes" class="sugestoes" role="listbox" aria-label="Artigos" hidden></ul>
         <p id="e_artigo" class="erro"></p>
+      </div>
+
+      <div class="campo-lista">
+        <label for="item">Itens ilícitos <span>(opcional)</span></label>
+        <ul id="itemEscolhidos" class="escolhidos"></ul>
+        <input id="item" role="combobox" aria-expanded="false" aria-controls="itemSugestoes" aria-autocomplete="list" aria-describedby="e_item" placeholder="Armas, C4, drogas... Escreva e aperte Enter">
+        <ul id="itemSugestoes" class="sugestoes" role="listbox" aria-label="Itens ilícitos" hidden></ul>
+        <p id="e_item" class="erro"></p>
+      </div>
+
+      <div class="campos dois">
+        <div><label for="afTipo">Afiliação <span>(opcional)</span></label>
+          <select id="afTipo"><option value="">Sem afiliação conhecida</option><option>Gangue</option><option>Facção</option><option>Família</option><option>Máfia</option><option>Milícia</option><option>Outra</option></select></div>
+        <div><label for="afiliacao">Nome da afiliação <span>(opcional)</span></label><input id="afiliacao" maxlength="60"></div>
       </div>
 
       <div class="campos tres">
@@ -110,11 +124,11 @@
 <footer>Corporação do Legacy RP (Multi Theft Auto)</footer>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=29"></script>
-<script src="js/auth.js?v=29"></script>
-<script src="js/equipe.js?v=29"></script>
-<script src="js/registrados.js?v=29"></script>
-<script src="js/artigos.js?v=29"></script>
-<script src="js/registro.js?v=29"></script>
+<script src="js/config.js?v=30"></script>
+<script src="js/auth.js?v=30"></script>
+<script src="js/equipe.js?v=30"></script>
+<script src="js/registrados.js?v=30"></script>
+<script src="js/artigos.js?v=30"></script>
+<script src="js/registro.js?v=30"></script>
 </body>
 </html>

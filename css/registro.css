@@ -2,13 +2,13 @@
 [hidden]{display:none!important}
 /* aberta dentro do Operacional, que já tem menu, conta e a aba Registrados */
 .dentro .topo,.dentro footer,.dentro .conta-ap,.dentro .abas{display:none}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 .folha-ap{flex:1 0 auto;width:100%;max-width:1000px;margin:0 auto;padding:32px 16px 56px}
 .folha-ap h1{font-size:clamp(34px,4.4vw,52px)}
 .folha-ap label{display:block;margin-bottom:6px;font-size:15px;color:#ddd}
 .folha-ap label span,.zona h2 span{color:var(--muted);font-weight:400}
-.folha-ap input{width:100%;min-height:48px;padding:10px 13px;background:#121212;border:1px solid #444;border-radius:4px}
-.folha-ap input:focus{border-color:var(--red)}
+.folha-ap input,.folha-ap #afTipo{width:100%;min-height:48px;padding:10px 13px;background:#121212;border:1px solid #444;border-radius:4px}
+.folha-ap input:focus,.folha-ap select:focus{border-color:var(--red)}
 .folha-ap ::placeholder{color:#8f8f8f;opacity:1}
 .folha-ap .botao{border:0;cursor:pointer}
 .folha-ap .botao:disabled{opacity:.6;cursor:default}
@@ -51,7 +51,7 @@ button,input{font:inherit;color:inherit}
 .foto button{position:absolute;top:6px;right:6px;background:#000c}
 .zona-acoes{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 
-.campo-artigo{position:relative;margin-top:24px}
+.campo-lista{position:relative;margin-top:24px}
 .escolhidos{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
 .escolhidos:not(:empty){margin-bottom:10px}
 .escolhidos li{display:flex;align-items:center;gap:6px;padding-left:12px;background:#2a1010;border:1px solid #7a1c1c;border-radius:4px;font-size:15px;overflow-wrap:anywhere}

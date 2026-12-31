@@ -58,3 +58,6 @@ const ARTIGOS = [
   'Art. 52º - Roubo a Porta-Malas',
   'Art. 53º - Disparo Ilegal com Arma de Fogo',
 ];
+
+/* Sugestões de Itens ilícitos. Quem registra pode escrever outros. */
+const ITENS = ['Arma de fogo', 'Arma branca', 'Munição', 'Peças de arma', 'C4', 'Drogas', 'Cocaína', 'Heroína', 'Maconha', 'Lockpick', 'Dinheiro sujo'];
