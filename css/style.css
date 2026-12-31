@@ -248,6 +248,8 @@ dialog{background:var(--panel);color:#fff;border:1px solid #333;border-top:3px s
 dialog::backdrop{background:#000a}
 dialog h3{margin:0 0 8px;font-size:17px}
 dialog p{margin:0 0 16px;color:#bbb}
+.puxar{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0 0 18px;font-size:14px}
+.puxar dt{color:#bbb}.puxar dd{margin:0;font-weight:600;overflow-wrap:anywhere}
 .troca-opcoes{display:grid;gap:8px;margin-bottom:16px}
 .troca-opcoes .btn{margin:0;min-height:46px}
 dialog label{display:block;font-size:13px;color:#ccc;margin-bottom:5px}

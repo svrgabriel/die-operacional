@@ -144,7 +144,7 @@ const Registrados = (() => {
     ok.onclick = async () => {
       ok.disabled = true; ok.textContent = um ? 'Trocando...' : 'Adicionando...';
       try {
-        const rs = await Promise.all([...marcados.values()].map(async (r) => { const img = await rosto(r.id); if (!img) throw new Error('foto'); return { ficha: ficha(r), img }; }));
+        const rs = await Promise.all([...marcados.values()].map(async (r) => { const img = await rosto(r.id); if (!img) throw new Error('foto'); return { ficha: ficha(r), modelo: r.modelo || '', img }; }));
         d.close(); await usar(rs);
       } catch (e) { console.error(e); $('regEscolhaErro').textContent = e.message === 'foto' ? 'A foto de um dos registros não existe mais. Abra esta janela de novo.' : falha(e); conta(); }
     };
