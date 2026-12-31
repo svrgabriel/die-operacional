@@ -58,3 +58,12 @@ const ARTIGOS = [
   'Art. 52º - Roubo a Porta-Malas',
   'Art. 53º - Disparo Ilegal com Arma de Fogo',
 ];
+
+/* Artigos que não somam com os roubos (regras do Legacy RP, enviadas em 31/12/2026).
+   Texto vazio: nunca soma. Com texto: não soma até esse limite; acima dele, quem registra confirma. */
+const NAO_SOMAM = [
+  { roubo: 'Art. 25º', nome: 'Roubo à Caixinha', artigos: { 'Art. 31º': '', 'Art. 37º': '' } },
+  { roubo: 'Art. 26º', nome: 'Roubo a Estabelecimentos', artigos: { 'Art. 35º': '', 'Art. 36º': '' } },
+  { roubo: 'Art. 50º', nome: 'Roubo a Residências', artigos: { 'Art. 35º': 'munição 9mm, até 10 unidades', 'Art. 36º': 'Colt, no máximo 2 armas', 'Art. 37º': '' } },
+  { roubo: 'Art. 51º', nome: 'Roubo a Covas', artigos: { 'Art. 35º': 'munição 9mm, até 10 unidades', 'Art. 36º': 'Colt, no máximo 2 armas', 'Art. 37º': '' } },
+];
