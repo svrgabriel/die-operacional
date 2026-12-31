@@ -405,7 +405,7 @@ input[type=checkbox].x,label.marca input:not([type=range]):not([type=file]){widt
 .insc-pe{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .insc-editor #inscErro{margin-top:12px}.insc-editor>.conta-acoes{margin-top:14px}
 #inscRecebidas>p{margin:0 0 16px;color:var(--muted)}
-#inscLista summary{grid-template-columns:minmax(0,1.6fr) 150px 110px 170px}
+#inscLista summary{grid-template-columns:minmax(0,1.6fr) 215px 110px 170px}
 .registro summary .insc-aprovada{color:#5fd98a}.registro summary .insc-reprovada{color:#ff7a7a}
 #inscLista dl{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
 .insc-rec dt{overflow-wrap:anywhere}.insc-rec .nada{color:var(--muted)}

@@ -140,7 +140,7 @@ const Inscricoes = (() => {
   }
   function linha(r, aberto) {
     const d = el('details', 'registro insc-rec'), s = el('summary'), dl = el('dl'); d.dataset.id = r.id; d.open = aberto;
-    s.append(el('strong', '', r.respostas.find((x) => x.r)?.r || 'Sem respostas'), el('span', '', formatar(r.id)), el('span', 'insc-' + r.situacao, SITUACOES[r.situacao]), el('span', '', quando(r.enviado)));
+    s.append(el('strong', '', r.respostas.find((x) => x.r)?.r || 'Sem respostas'), el('span', '', 'Protocolo ' + formatar(r.id)), el('span', 'insc-' + r.situacao, SITUACOES[r.situacao]), el('span', '', quando(r.enviado)));
     for (const x of r.respostas) dl.append(el('dt', '', x.p), el('dd', x.r ? '' : 'nada', x.r || 'Não respondeu'));
     const ac = el('div', 'reg-acoes');
     for (const [k, t, cls] of [['aprovada', 'Aprovar', 'red'], ['reprovada', 'Reprovar', ''], ['analise', 'Voltar para análise', '']]) if (k !== r.situacao) ac.append(botao(t, (e) => avaliar(e.target, r, k), cls));
