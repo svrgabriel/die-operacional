@@ -1,9 +1,12 @@
 /* Lista de registrados: usada em registrar-qra.html e no Operacional */
-.reg-filtros{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px 18px;margin:16px 0}
+.reg-filtros{display:grid;gap:14px;margin:16px 0}
 .reg-tipos{display:flex;flex-wrap:wrap;gap:10px}
-.reg-filtros .reg-sel{flex:1 1 170px;max-width:260px;margin:0;color:var(--muted);font-size:14px}
-.reg-sel select{display:block;width:100%;min-height:40px;margin-top:4px;padding:6px 10px;background:#161616;color:#fff;border:1px solid #444;border-radius:4px;font:inherit}
-.reg-sel select:disabled{opacity:.5}
+.reg-porcampo>summary{width:fit-content;padding:6px 0;cursor:pointer}
+.reg-campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px 14px;margin:8px 0 12px}
+.picker .reg-campos{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.reg-filtros .reg-campo{margin:0;color:var(--muted);font-size:14px}
+.reg-campos .reg-campo input{display:block;width:100%;min-height:40px;margin:4px 0 0;padding:6px 10px;background:#161616;color:#fff;border:1px solid #444;border-radius:4px;font:inherit;font-size:15px}
+.reg-campos .reg-campo input:focus{border-color:var(--red)}
 .reg-filtros button{width:auto}
 .reg-filtros [aria-pressed=true]{background:#5c1010;border-color:var(--red)}
 .reg-txt{color:var(--muted)}
@@ -21,6 +24,7 @@
 .reg-acoes button{width:auto}
 
 @media (max-width:700px){
+  .reg-campos,.picker .reg-campos{grid-template-columns:repeat(2,minmax(0,1fr))}
   .registro summary{display:flex;flex-wrap:wrap}
   .registro summary strong,.registro summary span:nth-of-type(3):not(:empty){flex-basis:100%}
   .registro dl{grid-template-columns:110px minmax(0,1fr)}

@@ -5,7 +5,6 @@ const Registrados = (() => {
   const TIPOS = { apreensao: 'Apreensão', individuo: 'Indivíduo' };
   const simples = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const ler = async () => Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}), itens: Object.values(r.itens || {}) })).sort((a, b) => ordem(b) - ordem(a) || b.criado - a.criado);
-  const semQtd = (item) => item.replace(/^\d+x /, '');   // "2x AK-47" e "AK-47" são o mesmo no filtro
   /* Data do registro: a escolhida por quem registrou ou, sem ela, o dia em que foi feito */
   const dataDe = (r) => (r.data ? r.data.split('-').reverse().join('/') : new Date(r.criado).toLocaleDateString('pt-BR'));
   const ordem = (r) => (r.data ? +new Date(r.data + 'T23:59:59') : r.criado);
@@ -21,41 +20,53 @@ const Registrados = (() => {
     return rostos.get(id);
   }
   function busca(id) {
-    const l = el('label', '', 'Pesquisar'), i = el('input'); l.htmlFor = i.id = id; i.type = 'search'; i.placeholder = 'QRA, RG, item, afiliação, artigo, placa...'; i.autocomplete = 'off';
+    const l = el('label', '', 'Pesquisar em tudo'), i = el('input'); l.htmlFor = i.id = id; i.type = 'search'; i.placeholder = 'QRA, RG, item, afiliação, artigo, placa...'; i.autocomplete = 'off';
     return [l, i];
   }
-  /* Botões de tipo e listas de afiliação, item e artigo, estas com o que existe nos registros.
-     passa(registro): cabe nos filtros escolhidos. ler(registros): refaz as listas */
-  function filtros(id, cls, mudou) {
+  /* Um campo de texto para cada campo do registro: [id, rótulo, texto do registro, o que muda no que foi digitado] */
+  const CAMPOS = [
+    ['Qra', 'QRA', (r) => r.qra], ['Rg', 'RG', (r) => r.rg, (t) => t.replace(/\D/g, '')], ['Artigo', 'Artigo', (r) => r.artigos.join(' ')], ['Item', 'Item ilícito', (r) => r.itens.join(' ')],
+    ['Af', 'Afiliação', (r) => r.afiliacao], ['Placa', 'Placa', (r) => r.placa, (t) => t.replace(/[^a-z0-9]/g, '')], ['Modelo', 'Modelo', (r) => r.modelo], ['Cor', 'Cor', (r) => r.cor],
+    ['Data', 'Data', dataDe, (t) => t.replace(/(^|\D)(?=\d\/)/g, (x) => x + '0')], ['Por', 'Registrado por', (r) => r.usuario],   // "5/12" acha 05/12
+  ];
+  /* Em artigos, um número vale inteiro: "3" acha o Art. 3º, não o 30º nem o 13º */
+  const tem = (texto, p, campo) => (campo === 'Artigo' && /^\d+$/.test(p) ? texto.split(/\D+/).includes(p) : texto.includes(p));
+  /* Botões de tipo e os campos de texto, que valem juntos. passa(registro): cabe em tudo que foi preenchido */
+  function filtros(id, cls, aberto, mudou) {
     let tipo = '';
     const cx = el('div', 'reg-filtros'), g = el('div', 'reg-tipos'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Filtrar por tipo');
-    g.append(...[['', 'Todos'], ['apreensao', 'Apreensões'], ['individuo', 'Indivíduos']].map(([t, nome]) => {
+    const tipos = [['', 'Todos'], ['apreensao', 'Apreensões'], ['individuo', 'Indivíduos']].map(([t, nome]) => {
       const b = el('button', cls, nome); b.type = 'button'; b.dataset.regTipo = t; b.setAttribute('aria-pressed', t === tipo);
-      b.onclick = () => { tipo = t; for (const x of g.children) x.setAttribute('aria-pressed', x === b); mudou(); };
+      b.onclick = () => { porTipo(t); mudou(); };
       return b;
-    }));
-    const lista = (nome, rotulo) => { const l = el('label', 'reg-sel', rotulo), s = el('select'); s.id = id + nome; s.onchange = mudou; l.append(s); return [l, s]; };
-    const [lA, sA] = lista('Af', 'Afiliação'), [lI, sI] = lista('Item', 'Item ilícito'), [lR, sR] = lista('Artigo', 'Artigo');
-    cx.append(g, lA, lI, lR);
-    const op = (v, t) => { const o = el('option', '', t); o.value = v; return o; };
-    /* Valores sem repetir: "C4" e "c4" são o mesmo filtro */
-    const unicos = (vs) => [...new Map(vs.filter(Boolean).map((v) => [simples(v), v])).entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }));
-    const encher = (s, ops) => { const v = s.value; s.replaceChildren(op('', 'Todos'), ...ops); s.value = v; if (s.selectedIndex < 0) s.value = ''; s.disabled = !ops.length; };
-    function ler(rs) {
-      encher(sI, unicos(rs.flatMap((r) => r.itens.map(semQtd))).map(([v, t]) => op(v, t)));
-      encher(sR, unicos(rs.flatMap((r) => r.artigos)).map(([v, t]) => op(v, t)));
-      encher(sA, unicos(rs.map((r) => r.afiliacao)).map(([v, t]) => op(v, t)));
+    });
+    const porTipo = (t) => { tipo = t; for (const x of tipos) x.setAttribute('aria-pressed', x.dataset.regTipo === t); };
+    g.append(...tipos);
+    const d = el('details', 'reg-porcampo'), s = el('summary', '', 'Pesquisar por campo'), grade = el('div', 'reg-campos'), limpa = el('button', cls, 'Limpar campos');
+    d.open = aberto; limpa.type = 'button'; limpa.hidden = true;
+    let usados = [];
+    const campos = CAMPOS.map(([nome, rotulo, de, ajuste = (t) => t]) => {
+      const l = el('label', 'reg-campo', rotulo), i = el('input'); i.id = id + nome; i.type = 'text'; i.autocomplete = 'off'; i.spellcheck = false;
+      if (nome === 'Data') i.placeholder = 'dd/mm/aaaa';
+      i.oninput = () => { conferir(); mudou(); };
+      l.append(i); grade.append(l); return { nome, i, de, ajuste };
+    });
+    function conferir() {
+      usados = campos.map((c) => ({ ...c, ps: c.ajuste(simples(c.i.value)).split(/\s+/).filter(Boolean) })).filter((c) => c.ps.length);
+      s.textContent = 'Pesquisar por campo' + (usados.length ? ` (${usados.length} em uso)` : ''); limpa.hidden = !usados.length;
     }
-    const passa = (r) => (!tipo || r.tipo === tipo) && (!sI.value || r.itens.some((x) => simples(semQtd(x)) === sI.value)) && (!sR.value || r.artigos.some((x) => simples(x) === sR.value))
-      && (!sA.value || simples(r.afiliacao || '') === sA.value);
-    return { cx, passa, ler };
+    const limpar = () => { for (const c of campos) c.i.value = ''; conferir(); };
+    limpa.onclick = () => { limpar(); campos[0].i.focus(); mudou(); };
+    d.append(s, grade, limpa); cx.append(g, d);
+    const passa = (r) => (!tipo || r.tipo === tipo) && usados.every((c) => { const t = simples(c.de(r) || ''); return c.ps.every((p) => tem(t, p, c.nome)); });
+    return { cx, passa, limpar: () => { porTipo(''); limpar(); } };
   }
 
   /* ---------- lista ---------- */
   /* o: { botao: classe dos botões, admin(), editar(id), confirmar(registro), falha(erro) -> texto } */
   function montar(raiz, o) {
     let registros = [];
-    const f = filtros(raiz.id, o.botao, () => pintar()), [l, i] = busca(raiz.id + 'Busca'), txt = el('p', 'reg-txt'), itens = el('div');
+    const f = filtros(raiz.id, o.botao, innerWidth > 700, () => pintar()), [l, i] = busca(raiz.id + 'Busca'), txt = el('p', 'reg-txt'), itens = el('div');
     txt.setAttribute('role', 'status'); i.oninput = () => pintar();
     raiz.append(l, i, f.cx, txt, itens);
     function pintar() {
@@ -66,7 +77,7 @@ const Registrados = (() => {
     async function carregar() {
       if (!registros.length) txt.textContent = 'Carregando...';
       try { registros = await ler(); } catch (e) { console.error(e); txt.textContent = o.falha(e); return; }
-      f.ler(registros); pintar();
+      pintar();
     }
     function linha(r) {
       const d = el('details', 'registro'), s = el('summary');
@@ -81,7 +92,7 @@ const Registrados = (() => {
         x.onclick = async () => {
           if (!await o.confirmar(r)) return;
           x.disabled = true;
-          try { await Equipe.pedir('PATCH', 'die', { ['registros/' + r.id]: null, ['registrosFotos/' + r.id]: null }, '&print=silent'); registros = registros.filter((k) => k !== r); f.ler(registros); pintar(); }
+          try { await Equipe.pedir('PATCH', 'die', { ['registros/' + r.id]: null, ['registrosFotos/' + r.id]: null }, '&print=silent'); registros = registros.filter((k) => k !== r); pintar(); }
           catch (e) { console.error(e); x.disabled = false; txt.textContent = o.falha(e); }
         };
       }
@@ -112,11 +123,11 @@ const Registrados = (() => {
     let registros = [], olho = null;
     const conta = () => { ok.disabled = !marcados.size; ok.textContent = marcados.size ? `Adicionar (${marcados.size})` : 'Adicionar'; };
     if (!montado) {
-      const f = filtros('regEscolha', 'btn', () => montado.pintar()), [l, i] = busca('regEscolhaBusca');
+      const f = filtros('regEscolha', 'btn', false, () => montado.pintar()), [l, i] = busca('regEscolhaBusca');
       i.oninput = () => montado.pintar(); $('regEscolhaTopo').append(l, i, f.cx); montado = { f, i };
       $('regEscolhaNao').onclick = () => d.close();
     }
-    montado.i.value = ''; $('regEscolhaErro').textContent = ''; conta();
+    montado.i.value = ''; montado.f.limpar(); $('regEscolhaErro').textContent = ''; conta();
     montado.pintar = () => {
       olho?.disconnect();
       // a foto só é baixada quando aparece na janela
@@ -139,7 +150,7 @@ const Registrados = (() => {
     };
     d.showModal();
     try { registros = await ler(); } catch (e) { console.error(e); corpo.replaceChildren(); $('regEscolhaErro').textContent = falha(e); return; }
-    if (d.open) { montado.f.ler(registros); montado.pintar(); }
+    if (d.open) montado.pintar();
   }
   return { montar, escolher, simples, esquecer: (id) => rostos.delete(id) };
 })();
