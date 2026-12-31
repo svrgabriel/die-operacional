@@ -199,7 +199,7 @@ const Relatorios = (() => {
     for (const b of raw.blocos) {
       const fixo = daEquipe && b ? { id: b.id, ...(Number.isFinite(b.o) && { o: b.o }) } : { id: uid() };
       const tam = ['p', 'm', 'g', 'f'].includes(b?.tam) ? b.tam : 'g';
-      if (b?.tipo === 'secao') r.blocos.push({ ...fixo, tipo: 'secao', titulo: t(b.titulo, 1000), texto: t(b.texto, 200000) });
+      if (b?.tipo === 'secao') r.blocos.push({ ...fixo, tipo: 'secao', titulo: t(b.titulo, 1000), texto: t(b.texto, 200000), ...(b.soTitulo === true && { soTitulo: true }) });
       else if (b?.tipo === 'imagem' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img) || (daEquipe && b?.tipo === 'imagem' && Equipe.REF.test(b.img))) r.blocos.push({ ...fixo, tipo: 'imagem', img: b.img, legenda: t(b.legenda, 2000), tam, corte: corteValido(b.corte), ...(b.quadro && { quadro: daEquipe && typeof b.quadro.id === 'string' && typeof b.quadro.corpo === 'string' ? { id: b.quadro.id, corpo: b.quadro.corpo } : true }) });
       else if (b?.tipo === 'video' && link(b.url)) r.blocos.push({ ...fixo, tipo: 'video', url: link(b.url).href, legenda: t(b.legenda, 2000), tam });
     }
@@ -392,7 +392,10 @@ const Relatorios = (() => {
   function blocoNode(b, n) {
     const d = el('section', `bloco ${b.tipo} ${b.tam || 'g'}`); d.dataset.id = b.id;
     if (!leitura) d.addEventListener('focusin', () => { ativo = b.id; }), d.addEventListener('pointerdown', () => { ativo = b.id; });
-    if (b.tipo === 'secao') d.append(campo('b-titulo', 'Título da seção', b.titulo, (v) => { b.titulo = v; }, true), campo('b-texto', 'Escreva aqui', b.texto, (v) => { b.texto = v; }));
+    // título do quadro: sem campo de texto. O segundo caso é o de quadros colocados antes desta mudança
+    const soTitulo = b.tipo === 'secao' && !b.texto && (b.soTitulo || (b.titulo.trim() === 'Quadro' && !!rel.blocos[n + 1] && ehQuadro(rel.blocos[n + 1])));
+    if (soTitulo) { d.classList.add('so-titulo'); d.append(campo('b-titulo', 'Título da seção', b.titulo, (v) => { b.titulo = v; }, true)); }
+    else if (b.tipo === 'secao') d.append(campo('b-titulo', 'Título da seção', b.titulo, (v) => { b.titulo = v; }, true), campo('b-texto', 'Escreva aqui', b.texto, (v) => { b.texto = v; }));
     else {
       if (b.tipo === 'imagem') d.append(foto(b), ...(ehQuadro(b) ? [linkQuadro(b)] : [])); else d.append(...video(b));
       d.append(campo('b-legenda', 'Legenda', b.legenda, (v) => { b.legenda = v; }));
@@ -508,7 +511,7 @@ const Relatorios = (() => {
         opcao(miniBoard(c, .1), 'Quadro inteiro', async () => {
           const v = await boardImage(c), corpo = corpoDe(c), b = imagem(v.img, 'Quadro: ' + nameOf(c), 'f', corpo ? { id, corpo } : true);
           if (corpo) vivos.set(b.id, { ...v, fonte: corpo });
-          return [{ id: uid(), tipo: 'secao', titulo: 'Quadro', texto: '' }, b];
+          return [{ id: uid(), tipo: 'secao', titulo: 'Quadro', texto: '', soTitulo: true }, b];
         }),
         ...c.items.filter((i) => i.img && isFoto(i)).map((i) => opcao(picture(i.img), i.ficha?.nome || i.text || 'Foto', () => imagem(i.img, legendaDe(i), 'p'))),
       ]);
