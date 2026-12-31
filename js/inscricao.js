@@ -99,7 +99,7 @@ addEventListener('beforeunload', (e) => { if (campos.some((c) => c.valores().len
 /* ---------- consulta pelo protocolo ---------- */
 const SITUACOES = {
   analise: ['Em análise', 'Sua inscrição foi recebida e ainda não tem resultado. Volte aqui depois.'],
-  aprovada: ['Aprovada', 'Envie o seu número de protocolo para um responsável da DIE.'],
+  aprovada: ['Aprovada', 'Envie o seu número de protocolo no privado do Discord dos responsáveis:'],
   reprovada: ['Reprovada', 'Sua inscrição não foi aprovada desta vez.'],
 };
 $('consultaForm').onsubmit = async (e) => {
@@ -110,7 +110,7 @@ $('consultaForm').onsubmit = async (e) => {
   b.disabled = true; res('Consultando...');
   try {
     const s = SITUACOES[await ler(`inscricoes/${n}/situacao`)];
-    if (s) res(el('strong', '', s[0]), s[1]); else res('Nenhuma inscrição com esse protocolo. Confira o número.');
+    if (s) res(el('strong', '', s[0]), s[1], ...(s === SITUACOES.aprovada ? [...$('responsaveis').children].map((r) => el('span', 'contato', r.textContent)) : [])); else res('Nenhuma inscrição com esse protocolo. Confira o número.');
   } catch (x) { console.error(x); res(SEM_BANCO); }
   b.disabled = false;
 };

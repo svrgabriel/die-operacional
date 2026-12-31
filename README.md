@@ -56,6 +56,7 @@ O admin cuida de tudo no Operacional, no botão "Inscrições" (`js/inscricoes.j
 - `die/inscricao` guarda o formulário e o prazo (`fecha`). As regras só entregam o formulário e só aceitam envio antes do prazo, pelo relógio do Firebase. Fechar agora é pôr o prazo no momento atual.
 - `die/inscricoesModelos` guarda os modelos. Só o admin lê.
 - `die/inscricoes/<protocolo>` guarda cada inscrição, com o texto da pergunta junto da resposta: mudar o formulário não altera as recebidas. Só o admin lê as respostas.
+- O aviso do Discord e os contatos dos responsáveis ficam escritos em `inscricao.html`. A consulta de uma inscrição aprovada usa a mesma lista de contatos.
 - O protocolo tem 12 números sorteados. Com ele, qualquer pessoa lê só a situação (em análise, aprovada ou reprovada). O número também fica no navegador do candidato (`die.protocolo`).
 
 ## Mapas
