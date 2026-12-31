@@ -33,7 +33,7 @@ Quem garante isso são as regras do banco (`firebase-regras.json`), não só a t
 
 ## Registrar QRA
 
-`registrar-qra.html` (`js/registro.js`) usa as mesmas contas. Todos os cargos registram, em dois tipos: apreensão (indivíduo julgado e encarcerado) e indivíduo (alvo de investigação ou uso futuro). O tipo indivíduo não tem artigos nem foto do bolso. Admin e membros consultam os registros, e só o admin exclui. O militar não entra no Operacional.
+`registrar-qra.html` (`js/registro.js`) usa as mesmas contas. Todos os cargos registram, em dois tipos: apreensão (indivíduo julgado e encarcerado) e indivíduo (alvo de investigação ou uso futuro). O tipo indivíduo não tem artigos nem foto do bolso. Admin e membros consultam os registros, e só o admin edita e exclui. Fotos e dados já colocados em quadros e relatórios não mudam com a edição. O militar não entra no Operacional.
 
 No Operacional, a aba "Registrar QRA" abre essa mesma página ali dentro, e a aba "Registrados" mostra a mesma lista (`js/registrados.js`), e "+ Foto dos registrados" põe a foto do rosto em quadros, com a ficha preenchida, e em relatórios. A foto é copiada: excluir o registro não a tira de lá.
 
