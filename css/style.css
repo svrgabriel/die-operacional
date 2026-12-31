@@ -353,9 +353,9 @@ input[type=checkbox].x,label.marca input:not([type=range]):not([type=file]){widt
   .imagem.f .foto:not(.janela){width:auto;max-width:100%;max-height:158mm;margin:0 auto}
   .imagem.f .janela{width:min(100%,calc(158mm*var(--r)));margin:0 auto}
   /* título sem texto antes de uma página inteira sai na mesma página da imagem */
-  .secao:has(+ .imagem.f):has(.b-texto:empty),.secao:has(+ .imagem.f):not(:has(.b-texto)){page:deitada;margin:0 0 3mm}
-  .secao:has(.b-texto:empty)+.imagem.f .foto:not(.janela){max-height:145mm}
-  .secao:has(.b-texto:empty)+.imagem.f .janela{width:min(100%,calc(145mm*var(--r)))}
+  .secao:has(+ .imagem.f):has(.b-texto:empty),.so-titulo:has(+ .imagem.f){page:deitada;margin:0 0 3mm}
+  .so-titulo+.imagem.f .foto:not(.janela),.secao:has(.b-texto:empty)+.imagem.f .foto:not(.janela){max-height:145mm}
+  .so-titulo+.imagem.f .janela,.secao:has(.b-texto:empty)+.imagem.f .janela{width:min(100%,calc(145mm*var(--r)))}
   html,body{height:auto;background:#fff}
   .app{display:block;height:auto}
   .top,.side,.stage-wrap,#mapas,.sem-rel,.ferramentas,.toast,.zoom,dialog{display:none!important}
