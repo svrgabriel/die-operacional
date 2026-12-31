@@ -1,0 +1,23 @@
+/* Lista de registrados: usada em registrar-qra.html e no Operacional */
+.reg-filtros{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.reg-filtros button{width:auto}
+.reg-filtros [aria-pressed=true]{background:#5c1010;border-color:var(--red)}
+#registrados>p a{color:#fff}
+.reg-txt{color:var(--muted)}
+.registro{border-top:1px solid var(--line)}
+.registro summary{display:grid;grid-template-columns:minmax(0,1.3fr) 100px 110px minmax(0,2fr) auto;gap:4px 18px;padding:14px 4px;cursor:pointer;overflow-wrap:anywhere}
+.registro summary:hover{background:#171010}
+.registro summary span{color:var(--muted);font-size:15px}
+.registro dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 16px;margin:6px 4px 18px}
+.registro dt{color:var(--muted)}.registro dd{margin:0;overflow-wrap:anywhere}
+.registro-fotos{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0 4px 16px}
+.registro-fotos figure{margin:0}
+.registro-fotos img{display:block;width:100%;max-height:420px;object-fit:contain;background:#000}
+.registro-fotos figcaption{margin-top:4px;color:var(--muted);font-size:14px}
+.registro>.reg-excluir{width:auto;margin:0 4px 20px}
+
+@media (max-width:700px){
+  .registro summary{display:flex;flex-wrap:wrap}
+  .registro summary strong,.registro summary span:nth-of-type(3):not(:empty){flex-basis:100%}
+  .registro dl{grid-template-columns:110px minmax(0,1fr)}
+}

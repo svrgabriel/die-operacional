@@ -721,6 +721,20 @@ async function setPhoto(id, file) {
   const c = cur, img = await shrink(file, byId(id).avulsa ? 640 : 480, 'image/jpeg');
   if (img && cur === c && byId(id)) change(() => { byId(id).img = img; sel = { item: id }; });
 }
+/* Registrados (js/registrados.js): cada um entra como foto de suspeito, com a ficha preenchida */
+const falhaBanco = (e) => (e.message === 'negado' ? 'O banco recusou. Confira se as regras do Firebase estão atualizadas.' : SEM_BANCO);
+const deDataUrl = async (img, max) => shrink(await (await fetch(img)).blob(), max, 'image/jpeg');
+$('regQuadro').onclick = () => {
+  const c = cur;
+  Registrados.escolher(falhaBanco, async (rs) => {
+    const fotos = [];
+    for (const r of rs) fotos.push({ ...r, img: await deDataUrl(r.img, 480) });
+    if (cur !== c || area !== 'quadro') return;
+    const c0 = viewCenter(), n = Math.min(fotos.length, 5);   // várias de uma vez: lado a lado, até 5 por fileira
+    fotos.forEach(({ ficha, img }, i) => img && addItem({ type: 'photo', ficha: { ...novaFicha(), ...ficha }, s: .9, color: CORES.vermelho, fita: 'ab', rot: tilt(), img, av: AV.m },
+      fotos.length > 1 && { x: clamp(c0.x + (i % 5 - (n - 1) / 2) * 270, 130, W - 130), y: clamp(c0.y - 60 + Math.floor(i / 5) * 60, 0, H) }));
+  });
+};
 const swapPhoto = (id) => chooseFile(IMG, (f) => setPhoto(id, f));
 $('swapPhoto').onclick = () => { if (isFoto(selected())) swapPhoto(sel.item); };
 $('stage').addEventListener('dragover', (e) => e.preventDefault());
@@ -740,7 +754,7 @@ async function pastePhoto(file) {
 }
 const SEM_IMAGEM = 'Não há imagem copiada. Copie uma imagem e tente de novo.';
 document.addEventListener('paste', (e) => {
-  if (!me || area !== 'quadro' || !Equipe.podeEditar(cur.id) || busy || $('dlg').open || e.target.closest?.('input, .editing')) return;
+  if (!me || area !== 'quadro' || !Equipe.podeEditar(cur.id) || busy || $('dlg').open || $('regEscolha').open || e.target.closest?.('input, .editing')) return;
   e.preventDefault();
   const f = [...e.clipboardData.files].find((x) => x.type.startsWith('image/'));
   f ? pastePhoto(f) : toast(SEM_IMAGEM);
@@ -888,7 +902,9 @@ $('menuBtn').onclick = () => $('menuBtn').setAttribute('aria-expanded', document
 /* ---------- áreas ---------- */
 let area = null;
 let fora = null;   // documento aberto a partir do conteúdo compartilhado ou de um membro: { tipo, id, volta }
-const AREAS = ['quadro', 'mapas', 'relatorios', 'compartilhado', 'contas'];
+const AREAS = ['quadro', 'mapas', 'relatorios', 'registrados', 'compartilhado', 'contas'];
+const listaRegistrados = Registrados.montar($('regLista'), { botao: 'btn', admin: () => me.admin, falha: falhaBanco,
+  confirmar: (r) => ask({ title: `Excluir o registro de ${r.qra}?`, text: 'Os dados e as fotos do registro são apagados. Fotos já colocadas em quadros e relatórios continuam lá.', ok: 'Excluir', danger: true }) });
 const AREA_DE = { investigacoes: 'quadro', relatorios: 'relatorios', mapas: 'mapas' };
 const podeExcluir = () => !fora || (me.admin && Equipe.espaco(fora.id) === 'comp');
 function openArea(a, aberto = null) {
@@ -904,13 +920,14 @@ function openArea(a, aberto = null) {
   document.body.classList.toggle('fora', !!aberto); document.body.classList.toggle('so-ver', so);
   $('side').hidden = a !== 'quadro' || so; document.querySelector('.stage-wrap').hidden = a !== 'quadro';
   $('relSide').hidden = a !== 'relatorios' || so; $('relStage').hidden = a !== 'relatorios';
-  $('mapas').hidden = a !== 'mapas'; $('comp').hidden = a !== 'compartilhado'; $('contas').hidden = a !== 'contas';
+  $('mapas').hidden = a !== 'mapas'; $('comp').hidden = a !== 'compartilhado'; $('registrados').hidden = a !== 'registrados'; $('contas').hidden = a !== 'contas';
   $('menuBtn').hidden = !['quadro', 'relatorios'].includes(a) || so;
   for (const n of document.querySelectorAll('.so-dono')) n.hidden = !podeExcluir();
   for (const n of document.querySelectorAll('.so-mover')) n.hidden = !me.admin || !!aberto;
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
+  else if (a === 'registrados') listaRegistrados.carregar();
   else if (a === 'compartilhado') Conteudo.entrar();
   else Contas.abrir();
   Conteudo.barra();

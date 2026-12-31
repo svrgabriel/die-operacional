@@ -2,12 +2,12 @@
    Cada registro fica em die/registros/<id>; as fotos ficam à parte, em die/registrosFotos/<id>, e só são baixadas ao abrir. */
 const CONSULTA = ['admin', 'membro'];
 const TIPOS = {
-  apreensao: { nome: 'Apreensão', titulo: 'Registrar apreensão', feito: 'Apreensão registrada' },
-  individuo: { nome: 'Indivíduo', titulo: 'Registrar indivíduo', feito: 'Indivíduo registrado' },   // sem artigos e sem foto do bolso
+  apreensao: { titulo: 'Registrar apreensão', feito: 'Apreensão registrada' },
+  individuo: { titulo: 'Registrar indivíduo', feito: 'Indivíduo registrado' },   // sem artigos e sem foto do bolso
 };
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const simples = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const { simples } = Registrados;
 const mensagem = (e) => ({ rede: 'Sem conexão com o banco. Confira sua internet e tente de novo.', negado: 'O banco recusou. Avise o admin para conferir as regras do Firebase.', muitas: 'Muitas tentativas seguidas. Espere alguns minutos.' }[e.message] || 'Algo não respondeu como esperado. Tente de novo em instantes.');
 let me = null, tipo = null;
 
@@ -186,54 +186,15 @@ for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = () => esco
 $('voltar').onclick = () => { tipo = null; aba('novo'); };
 
 /* ---------- registrados ---------- */
-let registros = [], filtro = '';
+const lista = Registrados.montar($('regLista'), { botao: 'simples', admin: () => me.admin, confirmar: (r) => confirm(`Excluir o registro de ${r.qra}? Não dá para desfazer.`),
+  falha: (e) => { if (e.message === 'sessao') pedirLogin('Sua sessão terminou. Entre de novo.'); return mensagem(e); } });
 function aba(a) {
   for (const b of document.querySelectorAll('[data-aba]')) b.setAttribute('aria-pressed', b.dataset.aba === a);
   $('escolha').hidden = a !== 'novo' || !!tipo; $('novo').hidden = a !== 'novo' || !tipo; $('feito').hidden = true; $('lista').hidden = a !== 'lista';
-  if (a === 'lista') carregar(); else ativar(ativa);
+  if (a === 'lista') lista.carregar(); else ativar(ativa);
 }
 for (const b of document.querySelectorAll('[data-aba]')) b.onclick = () => aba(b.dataset.aba);
 $('outra').onclick = () => aba('novo');
-for (const b of document.querySelectorAll('[data-filtro]')) b.onclick = () => { filtro = b.dataset.filtro; for (const x of document.querySelectorAll('[data-filtro]')) x.setAttribute('aria-pressed', x === b); pintarLista(); };
-async function carregar() {
-  $('listaTxt').textContent = 'Carregando...'; $('itens').replaceChildren();
-  try { registros = Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}) })).sort((a, b) => b.criado - a.criado); }
-  catch (e) { console.error(e); if (e.message === 'sessao') return pedirLogin('Sua sessão terminou. Entre de novo.'); $('listaTxt').textContent = mensagem(e); return; }
-  pintarLista();
-}
-function pintarLista() {
-  const ps = simples($('busca').value).split(/\s+/).filter(Boolean);
-  const rs = registros.filter((r) => { const t = simples([r.qra, r.rg, r.placa, r.modelo, r.cor, r.usuario, ...r.artigos].join(' ')); return (!filtro || r.tipo === filtro) && ps.every((p) => t.includes(p)); });
-  $('listaTxt').textContent = !registros.length ? 'Nenhum registro ainda.' : !rs.length ? 'Nada encontrado com essa busca.' : rs.length === 1 ? '1 registro' : rs.length + ' registros';
-  $('itens').replaceChildren(...rs.map(linha));
-}
-$('busca').oninput = pintarLista;
-function linha(r) {
-  const d = el('details', 'registro'), s = el('summary'), quando = new Date(r.criado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  s.append(el('strong', '', r.qra), el('span', '', TIPOS[r.tipo].nome), el('span', '', 'RG ' + r.rg), el('span', '', r.artigos.join('; ')), el('span', '', quando));
-  const dl = el('dl');
-  for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Registrado por', r.usuario]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
-  const fs = el('div', 'registro-fotos'); d.append(s, dl, fs);
-  if (me.admin) {
-    const x = el('button', 'simples', 'Excluir registro'); x.type = 'button'; d.append(x);
-    x.onclick = async () => {
-      if (!confirm(`Excluir o registro de ${r.qra}? Não dá para desfazer.`)) return;
-      x.disabled = true;
-      try { await Equipe.pedir('PATCH', 'die', { ['registros/' + r.id]: null, ['registrosFotos/' + r.id]: null }, '&print=silent'); registros = registros.filter((k) => k !== r); pintarLista(); }
-      catch (e) { console.error(e); x.disabled = false; $('listaTxt').textContent = mensagem(e); }
-    };
-  }
-  let baixou = false;
-  d.ontoggle = async () => {
-    if (!d.open || baixou) return;
-    baixou = true; fs.textContent = 'Carregando as fotos...';
-    try {
-      const f = await Equipe.pedir('GET', 'die/registrosFotos/' + r.id) || {};
-      fs.replaceChildren(...[[f.rosto, 'Rosto'], ...Object.values(f.bolso || {}).map((x) => [x, 'Bolso ou mochila'])].filter(([x]) => x).map(([src, t]) => { const g = el('figure'), i = el('img'); i.src = src; i.alt = `${t} de ${r.qra}`; g.append(i, el('figcaption', '', t)); return g; }));
-    } catch (e) { console.error(e); baixou = false; fs.textContent = mensagem(e); }
-  };
-  return d;
-}
 
 ativar('rosto');
 iniciar();

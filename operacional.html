@@ -7,7 +7,8 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/style.css?v=27">
+<link rel="stylesheet" href="css/style.css?v=28">
+<link rel="stylesheet" href="css/registrados.css?v=28">
 </head>
 <body>
 
@@ -68,6 +69,7 @@
       <button type="button" class="nao-aluno" data-area="quadro">Investigações</button>
       <button type="button" class="nao-aluno" data-area="mapas">Mapas</button>
       <button type="button" class="nao-aluno" data-area="relatorios">Relatórios</button>
+      <button type="button" class="nao-aluno" data-area="registrados">Registrados</button>
       <button type="button" data-area="compartilhado">Conteúdo compartilhado</button>
     </nav>
     <div class="ver">
@@ -101,6 +103,7 @@
       <div id="tools" class="grid"></div>
       <button id="sendPhoto" class="btn dashed" type="button">+ Enviar foto de suspeito</button>
       <button id="sendAvulsa" class="btn dashed" type="button">+ Enviar foto avulsa</button>
+      <button id="regQuadro" class="btn dashed" type="button">+ Foto dos registrados</button>
       <button id="pastePhoto" class="btn dashed" type="button">Colar foto copiada (Ctrl+V)</button>
     </section>
 
@@ -179,6 +182,7 @@
       <h2>Adicionar ao relatório</h2>
       <button id="relTexto" class="btn precisa-rel" type="button">+ Seção de texto</button>
       <button id="relPicker" class="btn precisa-rel" type="button">+ Imagem do quadro ou dos mapas</button>
+      <button id="relRegistrados" class="btn precisa-rel" type="button">+ Foto dos registrados</button>
       <button id="relArquivo" class="btn precisa-rel" type="button">+ Imagem do computador</button>
       <button id="relVideo" class="btn precisa-rel" type="button">+ Vídeo do YouTube</button>
       <button id="relVolta" class="btn" type="button">Restaurar o que removi</button>
@@ -233,6 +237,13 @@
     <div id="compLista" class="cartoes"></div>
   </main>
 
+  <!-- REGISTRADOS: feitos em registrar-qra.html -->
+  <main id="registrados" class="pagina" hidden>
+    <h1>Registrados</h1>
+    <p>Para usar a foto do rosto, abra um quadro ou relatório e clique em "+ Foto dos registrados". Para registrar alguém, vá em <a href="registrar-qra.html">Registrar QRA</a>.</p>
+    <div id="regLista"></div>
+  </main>
+
   <!-- CONTAS: só o admin -->
   <main id="contas" class="pagina" hidden>
     <h1>Contas</h1>
@@ -265,6 +276,13 @@
   <p id="membroVazio">Esta conta ainda não criou nada.</p>
   <div id="membroLista" class="cartoes pick-corpo"></div>
   <button id="membroFechar" class="btn" type="button">Fechar</button>
+</dialog>
+<dialog id="regEscolha" class="picker" aria-labelledby="regEscolhaTit">
+  <h3 id="regEscolhaTit">Foto dos registrados</h3>
+  <div id="regEscolhaTopo"></div>
+  <div id="regEscolhaCorpo" class="pick-corpo picks"></div>
+  <p id="regEscolhaErro" class="error" role="alert"></p>
+  <div class="two"><button id="regEscolhaNao" class="btn" type="button">Cancelar</button><button id="regEscolhaOk" class="btn red" type="button">Adicionar</button></div>
 </dialog>
 <dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
 <dialog id="picker" class="picker" aria-labelledby="pickTit">
@@ -309,16 +327,17 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=27"></script>
-<script src="js/art.js?v=27"></script>
-<script src="js/config.js?v=27"></script>
-<script src="js/compartilhar.js?v=27"></script>
-<script src="js/equipe.js?v=27"></script>
-<script src="js/relatorio-pdf.js?v=27"></script>
-<script src="js/relatorios.js?v=27"></script>
-<script src="js/mapas.js?v=27"></script>
-<script src="js/contas.js?v=27"></script>
-<script src="js/conteudo.js?v=27"></script>
-<script src="js/board.js?v=27"></script>
+<script src="js/auth.js?v=28"></script>
+<script src="js/art.js?v=28"></script>
+<script src="js/config.js?v=28"></script>
+<script src="js/compartilhar.js?v=28"></script>
+<script src="js/equipe.js?v=28"></script>
+<script src="js/registrados.js?v=28"></script>
+<script src="js/relatorio-pdf.js?v=28"></script>
+<script src="js/relatorios.js?v=28"></script>
+<script src="js/mapas.js?v=28"></script>
+<script src="js/contas.js?v=28"></script>
+<script src="js/conteudo.js?v=28"></script>
+<script src="js/board.js?v=28"></script>
 </body>
 </html>

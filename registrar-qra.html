@@ -8,8 +8,9 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=27">
-<link rel="stylesheet" href="css/registro.css?v=27">
+<link rel="stylesheet" href="css/portal.css?v=28">
+<link rel="stylesheet" href="css/registro.css?v=28">
+<link rel="stylesheet" href="css/registrados.css?v=28">
 </head>
 <body>
 <header class="topo">
@@ -101,25 +102,18 @@
 
     <section id="lista" hidden>
       <h1>Registrados</h1>
-      <div class="filtros" role="group" aria-label="Filtrar por tipo">
-        <button type="button" class="simples" data-filtro="" aria-pressed="true">Todos</button>
-        <button type="button" class="simples" data-filtro="apreensao" aria-pressed="false">Apreensões</button>
-        <button type="button" class="simples" data-filtro="individuo" aria-pressed="false">Indivíduos</button>
-      </div>
-      <label for="busca">Pesquisar</label>
-      <input id="busca" type="search" placeholder="QRA, RG, artigo, placa ou quem registrou">
-      <p id="listaTxt" role="status"></p>
-      <div id="itens"></div>
+      <div id="regLista"></div>
     </section>
   </div>
 </main>
 <footer>Corporação do Legacy RP (Multi Theft Auto)</footer>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=27"></script>
-<script src="js/auth.js?v=27"></script>
-<script src="js/equipe.js?v=27"></script>
-<script src="js/artigos.js?v=27"></script>
-<script src="js/registro.js?v=27"></script>
+<script src="js/config.js?v=28"></script>
+<script src="js/auth.js?v=28"></script>
+<script src="js/equipe.js?v=28"></script>
+<script src="js/registrados.js?v=28"></script>
+<script src="js/artigos.js?v=28"></script>
+<script src="js/registro.js?v=28"></script>
 </body>
 </html>
