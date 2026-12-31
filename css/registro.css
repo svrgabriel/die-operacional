@@ -9,6 +9,7 @@ button,input{font:inherit;color:inherit}
 .folha-ap label span,.zona h2 span{color:var(--muted);font-weight:400}
 .folha-ap input{width:100%;min-height:48px;padding:10px 13px;background:#121212;border:1px solid #444;border-radius:4px}
 .folha-ap input:focus{border-color:var(--red)}
+.folha-ap input[type=date]{color-scheme:dark}
 .folha-ap ::placeholder{color:#8f8f8f;opacity:1}
 .folha-ap .botao{border:0;cursor:pointer}
 .folha-ap .botao:disabled{opacity:.6;cursor:default}

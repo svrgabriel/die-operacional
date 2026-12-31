@@ -4,10 +4,13 @@
 const Registrados = (() => {
   const TIPOS = { apreensao: 'Apreensão', individuo: 'Indivíduo' };
   const simples = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const ler = async () => Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}), itens: Object.values(r.itens || {}) })).sort((a, b) => b.criado - a.criado);
+  const ler = async () => Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}), itens: Object.values(r.itens || {}) })).sort((a, b) => ordem(b) - ordem(a) || b.criado - a.criado);
   const semQtd = (item) => item.replace(/^\d+x /, '');   // "2x AK-47" e "AK-47" são o mesmo no filtro
+  /* Data do registro: a escolhida por quem registrou ou, sem ela, o dia em que foi feito */
+  const dataDe = (r) => (r.data ? r.data.split('-').reverse().join('/') : new Date(r.criado).toLocaleDateString('pt-BR'));
+  const ordem = (r) => (r.data ? +new Date(r.data + 'T23:59:59') : r.criado);
   const quando = (r) => new Date(r.criado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-  const tudo = (r) => simples([r.qra, r.rg, TIPOS[r.tipo], ...r.artigos, ...r.itens, r.afiliacao, r.placa, r.modelo, r.cor, r.usuario, quando(r)].filter(Boolean).join(' '));
+  const tudo = (r) => simples([r.qra, r.rg, TIPOS[r.tipo], ...r.artigos, ...r.itens, r.afiliacao, r.placa, r.modelo, r.cor, r.usuario, dataDe(r), quando(r)].filter(Boolean).join(' '));
   function achar(lista, texto, passa) {
     const ps = simples(texto).split(/\s+/).filter(Boolean);
     return lista.filter((r) => { const t = tudo(r); return passa(r) && ps.every((p) => t.includes(p)); });
@@ -67,9 +70,9 @@ const Registrados = (() => {
     }
     function linha(r) {
       const d = el('details', 'registro'), s = el('summary');
-      s.append(el('strong', '', r.qra), el('span', '', TIPOS[r.tipo]), el('span', '', 'RG ' + r.rg), el('span', '', r.artigos.join('; ')), el('span', '', quando(r)));
+      s.append(el('strong', '', r.qra), el('span', '', TIPOS[r.tipo]), el('span', '', 'RG ' + r.rg), el('span', '', r.artigos.join('; ')), el('span', '', dataDe(r)));
       const dl = el('dl');
-      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Itens ilícitos', r.itens.join(', ')], ['Afiliação', r.afiliacao], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Registrado por', r.usuario]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
+      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Itens ilícitos', r.itens.join(', ')], ['Afiliação', r.afiliacao], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Data', dataDe(r)], ['Registrado por', `${r.usuario}, em ${quando(r)}`]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
       const fs = el('div', 'registro-fotos'); d.append(s, dl, fs);
       if (o.admin()) {
         const x = el('button', o.botao + ' reg-excluir', 'Excluir registro'); x.type = 'button'; d.append(x);
@@ -97,9 +100,8 @@ const Registrados = (() => {
   /* ---------- pôr em um quadro ou relatório (só no Operacional) ---------- */
   /* Os dados do registro nos campos da ficha do quadro */
   function ficha(r) {
-    const dia = new Date(r.criado).toLocaleDateString('pt-BR');
     return { nome: r.qra, rg: r.rg, veiculos: [r.modelo, r.cor].filter(Boolean).join(', '), placas: r.placa || '', afiliacao: r.afiliacao || '',
-      descricao: [r.tipo === 'apreensao' && `Apreensão em ${dia}: ${r.artigos.map((a) => a.split(' - ')[0]).join('; ')}`, r.itens.length && `Itens ilícitos: ${r.itens.join(', ')}`].filter(Boolean).join('\n') };
+      descricao: [r.tipo === 'apreensao' && `Apreensão em ${dataDe(r)}: ${r.artigos.map((a) => a.split(' - ')[0]).join('; ')}`, r.itens.length && `Itens ilícitos: ${r.itens.join(', ')}`].filter(Boolean).join('\n') };
   }
   let montado = null;
   /* Janela de escolha. usar recebe [{ ficha, img }] na ordem em que foram marcados */
