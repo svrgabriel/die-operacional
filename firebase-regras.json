@@ -200,8 +200,11 @@
           "afiliacao": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
           },
+          "data": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+          },
           "$outro": {
-            ".validate": false
+            ".validate": "$outro.matches(/^[a-zA-Z]{1,20}$/) && newData.isString() && newData.val().length > 0 && newData.val().length <= 300"
           }
         }
       },

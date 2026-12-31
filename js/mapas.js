@@ -40,7 +40,7 @@ const Mapas = window.Mapas = (() => {
   const proprios = () => [...todos.values()].filter((m) => Equipe.espaco(m.id) === 'proprio').sort((a, b) => b.criado - a.criado);
   /* A tela só é carregada quando alguém precisa dela */
   function carregar() {
-    return carregou ||= new Promise((ok) => { const f = $('mapas'); f.onload = () => { if (tela()) ok(tela()); }; f.src = 'mapas/index.html?v=33'; });
+    return carregou ||= new Promise((ok) => { const f = $('mapas'); f.onload = () => { if (tela()) ok(tela()); }; f.src = 'mapas/index.html?v=34'; });
   }
   async function abrir(id) {
     const p = proprios(), ultimo = sessionStorage.getItem('die.mapa');

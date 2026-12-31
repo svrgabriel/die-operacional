@@ -204,11 +204,17 @@ const itens = (() => {
 $('rg').oninput = () => { $('rg').value = $('rg').value.replace(/\D/g, '').slice(0, 8); };
 $('placa').oninput = () => { $('placa').value = simples($('placa').value).replace(/[^a-z0-9]/g, '').slice(0, 8).toUpperCase(); };
 const TEXTOS = ['qra', 'rg', 'afiliacao', 'placa', 'modelo', 'cor'];
+/* A data é sempre a de hoje, até alguém trocar */
+const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+let dataTrocada = false;
+function porHoje() { $('data').max = hoje(); if (!dataTrocada) $('data').value = hoje(); }
+$('data').oninput = () => { dataTrocada = true; if ($('data').checkValidity()) erro('data', ''); };
 const temAlgo = () => TEXTOS.some((k) => $(k).value.trim()) || artigos.tem() || itens.tem() || fotos.rosto.length + fotos.bolso.length > 0;
 function erro(campo, texto) { $('e_' + campo).textContent = texto; const alvo = $(campo) || $('z_' + campo); if (alvo.matches('input')) alvo.setAttribute('aria-invalid', !!texto); }
 for (const k of ['qra', 'rg']) $(k).addEventListener('input', () => { if ($(k).value.trim()) erro(k, ''); });
 function limpar() {
   for (const k of TEXTOS) $(k).value = '';
+  dataTrocada = false; porHoje(); erro('data', '');
   artigos.limpar(); itens.limpar(); fotos.rosto = []; fotos.bolso = [];
   pintarFotos('rosto'); pintarFotos('bolso'); ativar('rosto');
 }
@@ -216,8 +222,9 @@ $('novo').onsubmit = async (e) => {
   e.preventDefault();
   const b = $('enviar');
   if (b.disabled) return;
-  const v = Object.fromEntries(TEXTOS.map((k) => [k, $(k).value.trim()]));
-  const faltas = { qra: v.qra ? '' : 'Preencha o QRA.', rg: v.rg ? '' : 'Preencha o RG.', rosto: fotos.rosto.length ? '' : 'Coloque a foto do rosto.', bolso: fotos.bolso.length || tipo === 'individuo' ? '' : 'Coloque a foto do bolso ou da mochila.',
+  porHoje();
+  const data = $('data').value, v = Object.fromEntries(TEXTOS.map((k) => [k, $(k).value.trim()]));
+  const faltas = { qra: v.qra ? '' : 'Preencha o QRA.', rg: v.rg ? '' : 'Preencha o RG.', data: !data ? 'Preencha a data.' : $('data').checkValidity() ? '' : 'Confira a data: ela não pode ser no futuro.', rosto: fotos.rosto.length ? '' : 'Coloque a foto do rosto.', bolso: fotos.bolso.length || tipo === 'individuo' ? '' : 'Coloque a foto do bolso ou da mochila.',
     artigo: !artigos.valores().length && tipo !== 'individuo' ? 'Escolha pelo menos um artigo da lista.' : tipo === 'apreensao' && somaPendente ? 'Responda à pergunta abaixo.' : '' };
   faltas.itens = itens.semNome() ? 'Escreva o nome do item que está só com a quantidade.' : '';
   for (const k in faltas) erro(k, faltas[k]);
@@ -227,6 +234,7 @@ $('novo').onsubmit = async (e) => {
   b.disabled = true; b.textContent = 'Registrando...';
   const id = Date.now().toString(36) + hex(crypto.getRandomValues(new Uint8Array(6)));
   const dados = { criado: { '.sv': 'timestamp' }, por: me.mid, usuario: me.user, tipo, qra: v.qra, rg: v.rg };
+  if (data !== hoje()) dados.data = data;   // sem data gravada, vale o dia em que foi registrado
   const imagens = { rosto: fotos.rosto[0] };
   if (tipo === 'apreensao') { dados.artigos = artigos.valores(); imagens.bolso = fotos.bolso; }
   if (itens.valores().length) dados.itens = itens.valores();
@@ -249,8 +257,8 @@ addEventListener('beforeunload', (e) => { if (temAlgo()) e.preventDefault(); });
 /* ---------- telas ---------- */
 function escolherTipo(t) {   // trocar o tipo mantém o que já foi preenchido
   tipo = t; $('novo').className = t; $('novoTit').textContent = TIPOS[t].titulo;
-  for (const k of ['qra', 'rg', 'rosto', 'bolso', 'artigo', 'itens']) erro(k, '');
-  $('novoErro').textContent = ''; ativar('rosto'); aba('novo'); $('novoTit').focus();
+  for (const k of ['qra', 'rg', 'data', 'rosto', 'bolso', 'artigo', 'itens']) erro(k, '');
+  $('novoErro').textContent = ''; porHoje(); ativar('rosto'); aba('novo'); $('novoTit').focus();
 }
 for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = () => escolherTipo(b.dataset.tipo);
 $('voltar').onclick = () => { tipo = null; aba('novo'); };
@@ -266,5 +274,5 @@ function aba(a) {
 for (const b of document.querySelectorAll('[data-aba]')) b.onclick = () => aba(b.dataset.aba);
 $('outra').onclick = () => aba('novo');
 
-ativar('rosto');
+ativar('rosto'); porHoje();
 iniciar();
