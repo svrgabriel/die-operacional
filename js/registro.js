@@ -339,7 +339,7 @@ $('novo').onsubmit = async (e) => {
   if (b.disabled) return;
   porHoje();
   const data = $('data').value, v = Object.fromEntries(TEXTOS.map((k) => [k, $(k).value.trim()]));
-  const faltas = { qra: v.qra ? '' : 'Preencha o QRA.', rg: v.rg ? '' : 'Preencha o RG.', data: !data ? 'Preencha a data.' : $('data').checkValidity() ? '' : 'Confira a data: ela não pode ser no futuro.', rosto: fotos.rosto.length ? '' : 'Coloque a foto do rosto.', bolso: fotos.bolso.length || tipo === 'individuo' ? '' : 'Coloque a foto do bolso ou da mochila.',
+  const faltas = { qra: v.qra ? '' : tipo === 'individuo' ? 'Preencha o QRA ou o apelido.' : 'Preencha o QRA.', rg: v.rg ? '' : 'Preencha o RG.', data: !data ? 'Preencha a data.' : $('data').checkValidity() ? '' : 'Confira a data: ela não pode ser no futuro.', rosto: fotos.rosto.length ? '' : 'Coloque a foto do rosto.', bolso: fotos.bolso.length || tipo === 'individuo' ? '' : 'Coloque a foto do bolso ou da mochila.',
     artigo: !artigos.valores().length && tipo !== 'individuo' ? 'Escolha pelo menos um artigo da lista.' : tipo === 'apreensao' && somaPendente ? 'Responda à pergunta abaixo.' : '' };
   faltas.telefone = tipo === 'individuo' && v.telefone && v.telefone.length < 7 ? 'O telefone tem 6 números: 000-000.' : '';
   faltas.itens = itens.semNome() ? 'Escreva o nome do item que está só com a quantidade.' : '';
@@ -402,7 +402,7 @@ async function editar(id) {
 
 /* ---------- telas ---------- */
 function escolherTipo(t) {   // trocar o tipo mantém o que já foi preenchido
-  tipo = t; $('novo').className = t; $('novoTit').textContent = editando ? TIPOS[t].editar : TIPOS[t].titulo; $('enviar').textContent = editando ? 'Salvar mudanças' : 'Registrar';
+  tipo = t; $('novo').className = t; $('qraNome').textContent = t === 'individuo' ? 'QRA ou Apelido' : 'QRA'; $('novoTit').textContent = editando ? TIPOS[t].editar : TIPOS[t].titulo; $('enviar').textContent = editando ? 'Salvar mudanças' : 'Registrar';
   for (const k of ['qra', 'rg', 'data', 'rosto', 'bolso', 'artigo', 'itens', 'telefone']) erro(k, '');
   if (!editando) { rascunhoTipo = t; mudou(); }
   mostrarObs(!!$('observacao').value); $('completarInfo').textContent = '';

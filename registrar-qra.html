@@ -8,9 +8,9 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=44">
-<link rel="stylesheet" href="css/registro.css?v=44">
-<link rel="stylesheet" href="css/registrados.css?v=44">
+<link rel="stylesheet" href="css/portal.css?v=45">
+<link rel="stylesheet" href="css/registro.css?v=45">
+<link rel="stylesheet" href="css/registrados.css?v=45">
 <script>if (parent !== window) document.documentElement.classList.add('dentro');</script>
 </head>
 <body>
@@ -67,7 +67,7 @@
       <h1 id="novoTit" tabindex="-1"></h1>
 
       <div class="campos tres">
-        <div><label for="qra">QRA</label><input id="qra" maxlength="200" aria-describedby="e_qra"><p id="e_qra" class="erro"></p></div>
+        <div><label id="qraNome" for="qra">QRA</label><input id="qra" maxlength="200" aria-describedby="e_qra"><p id="e_qra" class="erro"></p></div>
         <div><label for="rg">RG</label><input id="rg" inputmode="numeric" placeholder="Até 8 números" aria-describedby="e_rg"><p id="e_rg" class="erro"></p></div>
         <div><label for="data">Data</label><input id="data" type="date" min="2000-01-01" aria-describedby="e_data"><p id="e_data" class="erro"></p></div>
       </div>
@@ -166,7 +166,7 @@
     </div>
     <h3>Campos</h3>
     <dl>
-      <dt>QRA</dt><dd>Nome do indivíduo sendo apreendido ou registrado.</dd>
+      <dt>QRA</dt><dd>Nome do indivíduo sendo apreendido ou registrado. Em Registrar indivíduo, pode ser o apelido.</dd>
       <dt>RG</dt><dd>RG do indivíduo sendo apreendido ou registrado. Só números, até 8.</dd>
       <dt>Data</dt><dd>Dia da apreensão ou do registro. Já vem com a data de hoje.</dd>
       <dt>Artigo(s)</dt><dd>Os artigos pelos quais o indivíduo foi julgado na cidade. Só na apreensão.</dd>
@@ -196,11 +196,11 @@
 </dialog>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=44"></script>
-<script src="js/auth.js?v=44"></script>
-<script src="js/equipe.js?v=44"></script>
-<script src="js/registrados.js?v=44"></script>
-<script src="js/artigos.js?v=44"></script>
-<script src="js/registro.js?v=44"></script>
+<script src="js/config.js?v=45"></script>
+<script src="js/auth.js?v=45"></script>
+<script src="js/equipe.js?v=45"></script>
+<script src="js/registrados.js?v=45"></script>
+<script src="js/artigos.js?v=45"></script>
+<script src="js/registro.js?v=45"></script>
 </body>
 </html>
