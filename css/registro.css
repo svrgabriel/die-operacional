@@ -105,7 +105,9 @@ button,input,textarea{font:inherit;color:inherit}
 #novo>.erro{margin-top:22px}
 .fim{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:26px}
 .fim #completar{min-height:52px}
-.fim .ajuda-link{display:block;margin-top:2px;font-size:15px}
+.seta-ajuda{display:flex;align-items:flex-start;gap:8px;padding-left:24px}
+.seta-ajuda svg{flex:none;color:var(--red)}
+.fim .ajuda-link{margin-top:1px;font-size:15px}
 #completarInfo{margin:8px 0 0}
 #completarInfo:empty{display:none}
 #completarPop{width:min(560px,calc(100vw - 24px))}
