@@ -8,9 +8,9 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=46">
-<link rel="stylesheet" href="css/registro.css?v=46">
-<link rel="stylesheet" href="css/registrados.css?v=46">
+<link rel="stylesheet" href="css/portal.css?v=47">
+<link rel="stylesheet" href="css/registro.css?v=47">
+<link rel="stylesheet" href="css/registrados.css?v=47">
 <script>if (parent !== window) document.documentElement.classList.add('dentro');</script>
 </head>
 <body>
@@ -133,6 +133,7 @@
             <button id="completarAjuda" class="ajuda-link" type="button" aria-haspopup="dialog">Para que serve?</button>
           </div>
         </div>
+        <button id="limparCampos" class="simples" type="button" aria-haspopup="dialog">Limpar Campos</button>
       </div>
       <p id="completarInfo" class="quando so-individuo" role="status"></p>
       <p id="rascunhoInfo" class="quando"></p>
@@ -184,6 +185,13 @@
     <button class="botao ajuda-fechar" type="button">Entendi</button>
   </div>
 </dialog>
+<dialog id="limparPop" class="ajuda" aria-labelledby="limparTit">
+  <div class="ajuda-corpo">
+    <h2 id="limparTit">Limpar todos os campos?</h2>
+    <p>Tudo o que você preencheu, inclusive as fotos e o rascunho, será apagado. Não dá para desfazer.</p>
+    <div class="zona-acoes"><button id="limparSim" class="botao" type="button">Sim</button><button id="limparNao" class="simples ajuda-fechar" type="button" autofocus>Não</button></div>
+  </div>
+</dialog>
 <dialog id="completarPop" class="ajuda" aria-labelledby="completarTit">
   <div class="ajuda-topo"><h2 id="completarTit" tabindex="-1" autofocus>Para que serve?</h2><button class="simples ajuda-fechar" type="button">Fechar</button></div>
   <div class="ajuda-corpo">
@@ -199,11 +207,11 @@
 </dialog>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=46"></script>
-<script src="js/auth.js?v=46"></script>
-<script src="js/equipe.js?v=46"></script>
-<script src="js/registrados.js?v=46"></script>
-<script src="js/artigos.js?v=46"></script>
-<script src="js/registro.js?v=46"></script>
+<script src="js/config.js?v=47"></script>
+<script src="js/auth.js?v=47"></script>
+<script src="js/equipe.js?v=47"></script>
+<script src="js/registrados.js?v=47"></script>
+<script src="js/artigos.js?v=47"></script>
+<script src="js/registro.js?v=47"></script>
 </body>
 </html>

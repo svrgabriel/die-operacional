@@ -104,7 +104,10 @@ button,input,textarea{font:inherit;color:inherit}
 #maisObs{display:block;margin-top:24px}
 #novo>.erro{margin-top:22px}
 .fim{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;margin-top:26px}
-.fim #completar{min-height:52px}
+.fim>.simples,.fim #completar,#limparPop .simples{min-height:52px}
+#limparPop{width:min(440px,calc(100vw - 24px))}
+#limparPop p{margin:10px 0 18px}
+#limparPop .simples,#limparPop .botao{min-width:96px;justify-content:center}
 .seta-ajuda{display:flex;align-items:flex-start;gap:8px;padding-left:24px}
 .seta-ajuda svg{flex:none;color:var(--red)}
 .fim .ajuda-link{margin-top:1px;font-size:15px}

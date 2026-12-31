@@ -405,7 +405,7 @@ function escolherTipo(t) {   // trocar o tipo mantém o que já foi preenchido
   tipo = t; $('novo').className = t; $('qraNome').textContent = t === 'individuo' ? 'QRA ou Apelido' : 'QRA'; $('novoTit').textContent = editando ? TIPOS[t].editar : TIPOS[t].titulo; $('enviar').textContent = editando ? 'Salvar mudanças' : 'Registrar';
   for (const k of ['qra', 'rg', 'data', 'rosto', 'bolso', 'artigo', 'itens', 'telefone']) erro(k, '');
   if (!editando) { rascunhoTipo = t; mudou(); }
-  mostrarObs(!!$('observacao').value); $('completarInfo').textContent = '';
+  mostrarObs(!!$('observacao').value); $('completarInfo').textContent = ''; $('limparCampos').hidden = !!editando;
   $('novoErro').textContent = ''; porHoje(); ativar('rosto'); aba('novo'); $('novoTit').focus();
 }
 for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = async () => {
@@ -434,6 +434,13 @@ function aba(a) {
 for (const b of document.querySelectorAll('[data-aba]')) b.onclick = () => aba(b.dataset.aba);
 $('outra').onclick = () => aba('novo');
 $('ajudaAbrir').onclick = () => { $('ajuda').showModal(); $('ajuda').querySelector('.ajuda-corpo').scrollTop = 0; };
+$('limparCampos').onclick = () => $('limparPop').showModal();
+$('limparSim').onclick = () => {
+  const id = rascunhoId;
+  $('limparPop').close(); limpar();
+  if (id) Rascunho.apagar(dono, id);
+  escolherTipo(tipo);
+};
 $('completarAjuda').onclick = () => $('completarPop').showModal();
 for (const d of document.querySelectorAll('dialog.ajuda')) {
   d.onclick = (e) => { if (e.target === d) d.close(); };   // clique fora da janela
