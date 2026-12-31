@@ -1,6 +1,7 @@
-/* Contas: só o admin entra aqui. Cria membros e alunos, troca senhas, muda o tipo e exclui. */
+/* Contas: só o admin entra aqui. Cria membros, alunos e militares, troca senhas, muda o tipo e exclui. */
 const Contas = (() => {
-  const CARGOS = { membro: 'Membro', aluno: 'Aluno' };
+  const CARGOS = { membro: 'Membro', aluno: 'Aluno', militar: 'Militar' };
+  const MUDA = { membro: 'passa a criar conteúdo próprio e a editar o compartilhado em que foi adicionada.', aluno: 'passa a só visualizar o conteúdo compartilhado em que foi adicionada. O que ela criou continua guardado.', militar: 'passa a acessar só a página Registrar QRA. O que ela criou continua guardado.' };
   const senhaCurta = 'A senha precisa ter pelo menos 6 caracteres.';
   async function abrir() {
     $('contasLista').replaceChildren(el('p', '', 'Carregando...'));
@@ -14,7 +15,6 @@ const Contas = (() => {
       linha('admin', 'Admin', botao('Trocar senha', minhaSenha)),
       ...cs.map((c) => {
         if (c.excluida) return linha(c.usuario, 'Conta excluída', ...(c.cargo === 'membro' ? [botao('Ver conteúdo', () => Conteudo.verMembro(c))] : []));
-        const outro = c.cargo === 'membro' ? 'aluno' : 'membro';
         return linha(c.usuario, CARGOS[c.cargo],
           ...(c.cargo === 'membro' ? [botao('Ver conteúdo', () => Conteudo.verMembro(c))] : []),
           botao('Trocar senha', async (e) => {
@@ -23,10 +23,10 @@ const Contas = (() => {
             if (r.senha.length < 6) return toast(senhaCurta);
             feito(e.target, () => Equipe.trocarSenha(c, r.senha), `Senha de ${c.usuario} trocada.`);
           }),
-          botao('Tornar ' + outro, async (e) => {
-            if (await ask({ title: `Tornar ${c.usuario} ${outro}?`, text: outro === 'aluno' ? 'A conta passa a só visualizar o conteúdo compartilhado em que foi adicionada. O que ela criou continua guardado.' : 'A conta passa a criar conteúdo próprio e a editar o compartilhado em que foi adicionada.', ok: 'Mudar' }))
-              feito(e.target, () => Equipe.mudarCargo(c, outro), `${c.usuario} agora é ${outro}.`);
-          }),
+          ...Object.keys(CARGOS).filter((k) => k !== c.cargo).map((k) => botao('Tornar ' + k, async (e) => {
+            if (await ask({ title: `Tornar ${c.usuario} ${k}?`, text: 'A conta ' + MUDA[k], ok: 'Mudar' }))
+              feito(e.target, () => Equipe.mudarCargo(c, k), `${c.usuario} agora é ${k}.`);
+          })),
           botao('Excluir', async (e) => {
             if (await ask({ title: `Excluir a conta ${c.usuario}?`, text: 'A pessoa perde o acesso na hora. O que ela criou continua guardado e você ainda consegue ver.', ok: 'Excluir', danger: true }))
               feito(e.target, () => Equipe.excluirConta(c), `Conta ${c.usuario} excluída.`);

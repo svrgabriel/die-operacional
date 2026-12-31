@@ -6,7 +6,7 @@ Site da DIE, corporação BOPE do Legacy RP (Multi Theft Auto).
 |---|---|
 | Página inicial, com o menu | `index.html` |
 | Operacional: investigações, mapas e relatórios, com login | `operacional.html` |
-| Registrar Apreensão (em manutenção) | `registrar-apreensao.html` |
+| Registrar QRA, com login | `registrar-qra.html` |
 | Inscrição (em manutenção) | `inscricao.html` |
 
 O Operacional ficava em `index.html`. Os links de relatório antigos (`/#relatorio=...` e `/#quadro=...`) continuam valendo: a página inicial os encaminha para `operacional.html`. Não remova esse trecho. O visual da página inicial e das páginas em manutenção fica em `css/portal.css`.
@@ -20,6 +20,7 @@ HTML, CSS e JavaScript puros, sem instalação. No ar pelo GitHub Pages; é prec
 | **Admin** | cria, edita e exclui; vê o dos membros, sem editar | cria, exclui e escolhe quem participa | cria, exclui, troca senha e cargo |
 | **Membro** | cria, edita e exclui | vê e edita onde foi adicionado | não acessa |
 | **Aluno** | não tem | só visualiza onde foi adicionado | não acessa |
+| **Militar** | não tem | não acessa | não acessa |
 
 Quem garante isso são as regras do banco (`firebase-regras.json`), não só a tela.
 
@@ -29,6 +30,12 @@ Quem garante isso são as regras do banco (`firebase-regras.json`), não só a t
 - **Banco:** Realtime Database, em `die/` (`js/equipe.js`): `pessoal/` guarda o conteúdo próprio, `comp/` o compartilhado e `contas/` os cargos. As imagens ficam em `equipe/img/`.
 - **Configuração:** `js/config.js` tem o endereço do banco e a chave de API da Web. Os dois são públicos por natureza; quem protege são o login e as regras.
 - **Passagem do formato antigo:** na primeira entrada do admin, o que estava em `equipe/docs` é copiado para o conteúdo compartilhado, com `membrodie` adicionado. O original continua no banco, sem mudanças.
+
+## Registrar QRA
+
+`registrar-qra.html` (`js/registro.js`) usa as mesmas contas. Todos os cargos registram, em dois tipos: apreensão (indivíduo julgado e encarcerado) e indivíduo (alvo de investigação ou uso futuro). O tipo indivíduo não tem artigos nem foto do bolso. Admin e membros consultam os registros, e só o admin exclui. O militar não entra no Operacional.
+
+A lista de artigos sugeridos fica em `js/artigos.js`. No banco, os dados ficam em `die/registros/` e as fotos em `die/registrosFotos/`. `registrar-apreensao.html` só encaminha para o endereço novo.
 
 ## Mapas
 

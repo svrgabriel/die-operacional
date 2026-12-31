@@ -52,7 +52,7 @@ const Auth = {
     return this.renovando;
   },
   validade() { return (this.sessao()?.ate || 0) - Date.now(); },
-  /* Acesso novo para um membro ou aluno. Não mexe na sessão do admin. */
+  /* Acesso novo para um membro, aluno ou militar. Não mexe na sessão do admin. */
   async criarAcesso(senha) {
     const email = `c${hex(crypto.getRandomValues(new Uint8Array(10)))}@die-operacional.example.com`;
     const r = await this.pedir('identitytoolkit.googleapis.com/v1/accounts:signUp', { email, password: senha, returnSecureToken: true });
