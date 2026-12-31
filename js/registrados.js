@@ -4,10 +4,13 @@
 const Registrados = (() => {
   const TIPOS = { apreensao: 'Apreensão', individuo: 'Indivíduo' };
   const simples = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const ler = async () => Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}) })).sort((a, b) => b.criado - a.criado);
-  function achar(lista, texto, tipo) {
+  const ler = async () => Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}), itens: Object.values(r.itens || {}) })).sort((a, b) => b.criado - a.criado);
+  const quando = (r) => new Date(r.criado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  const afiliacao = (r) => [r.afTipo, r.afiliacao].filter(Boolean).join(': ');
+  const tudo = (r) => simples([r.qra, r.rg, TIPOS[r.tipo], ...r.artigos, ...r.itens, afiliacao(r), r.placa, r.modelo, r.cor, r.usuario, quando(r)].filter(Boolean).join(' '));
+  function achar(lista, texto, passa) {
     const ps = simples(texto).split(/\s+/).filter(Boolean);
-    return lista.filter((r) => { const t = simples([r.qra, r.rg, r.placa, r.modelo, r.cor, r.usuario, ...r.artigos].join(' ')); return (!tipo || r.tipo === tipo) && ps.every((p) => t.includes(p)); });
+    return lista.filter((r) => { const t = tudo(r); return passa(r) && ps.every((p) => t.includes(p)); });
   }
   const rostos = new Map();   // id -> foto do rosto já baixada
   async function rosto(id) {
@@ -15,50 +18,69 @@ const Registrados = (() => {
     return rostos.get(id);
   }
   function busca(id) {
-    const l = el('label', '', 'Pesquisar'), i = el('input'); l.htmlFor = i.id = id; i.type = 'search'; i.placeholder = 'QRA, RG, artigo, placa ou quem registrou'; i.autocomplete = 'off';
+    const l = el('label', '', 'Pesquisar'), i = el('input'); l.htmlFor = i.id = id; i.type = 'search'; i.placeholder = 'QRA, RG, item, afiliação, artigo, placa...'; i.autocomplete = 'off';
     return [l, i];
   }
-  /* Botões Todos, Apreensões e Indivíduos. pegar() devolve o tipo escolhido */
-  function filtros(cls, mudou) {
+  /* Botões de tipo e listas de afiliação, item e artigo, estas com o que existe nos registros.
+     passa(registro): cabe nos filtros escolhidos. ler(registros): refaz as listas */
+  function filtros(id, cls, mudou) {
     let tipo = '';
-    const g = el('div', 'reg-filtros'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Filtrar por tipo');
+    const cx = el('div', 'reg-filtros'), g = el('div', 'reg-tipos'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Filtrar por tipo');
     g.append(...[['', 'Todos'], ['apreensao', 'Apreensões'], ['individuo', 'Indivíduos']].map(([t, nome]) => {
       const b = el('button', cls, nome); b.type = 'button'; b.dataset.regTipo = t; b.setAttribute('aria-pressed', t === tipo);
       b.onclick = () => { tipo = t; for (const x of g.children) x.setAttribute('aria-pressed', x === b); mudou(); };
       return b;
     }));
-    return [g, () => tipo];
+    const lista = (nome, rotulo) => { const l = el('label', 'reg-sel', rotulo), s = el('select'); s.id = id + nome; s.onchange = mudou; l.append(s); return [l, s]; };
+    const [lA, sA] = lista('Af', 'Afiliação'), [lI, sI] = lista('Item', 'Item ilícito'), [lR, sR] = lista('Artigo', 'Artigo');
+    cx.append(g, lA, lI, lR);
+    const op = (v, t) => { const o = el('option', '', t); o.value = v; return o; };
+    /* Valores sem repetir: "C4" e "c4" são o mesmo filtro */
+    const unicos = (vs) => [...new Map(vs.filter(Boolean).map((v) => [simples(v), v])).entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }));
+    const encher = (s, ops) => { const v = s.value; s.replaceChildren(op('', 'Todos'), ...ops); s.value = v; if (s.selectedIndex < 0) s.value = ''; s.disabled = !ops.length; };
+    function ler(rs) {
+      encher(sI, unicos(rs.flatMap((r) => r.itens)).map(([v, t]) => op(v, t)));
+      encher(sR, unicos(rs.flatMap((r) => r.artigos)).map(([v, t]) => op(v, t)));
+      encher(sA, unicos(rs.filter((r) => r.afTipo || r.afiliacao).map((r) => r.afTipo || 'Sem tipo')).map(([v, t]) => {
+        const gr = el('optgroup'); gr.label = t;
+        gr.append(op(v, `${t}: todos`), ...unicos(rs.filter((r) => simples(r.afTipo || 'Sem tipo') === v).map((r) => r.afiliacao)).map(([n, nome]) => op(v + '|' + n, nome)));
+        return gr;
+      }));
+    }
+    const passa = (r) => (!tipo || r.tipo === tipo) && (!sI.value || r.itens.some((x) => simples(x) === sI.value)) && (!sR.value || r.artigos.some((x) => simples(x) === sR.value))
+      && (!sA.value || ((r.afTipo || r.afiliacao) && [simples(r.afTipo || 'Sem tipo'), simples(r.afTipo || 'Sem tipo') + '|' + simples(r.afiliacao || '')].includes(sA.value)));
+    return { cx, passa, ler };
   }
 
   /* ---------- lista ---------- */
   /* o: { botao: classe dos botões, admin(), confirmar(registro), falha(erro) -> texto } */
   function montar(raiz, o) {
     let registros = [];
-    const [g, tipo] = filtros(o.botao, () => pintar()), [l, i] = busca(raiz.id + 'Busca'), txt = el('p', 'reg-txt'), itens = el('div');
+    const f = filtros(raiz.id, o.botao, () => pintar()), [l, i] = busca(raiz.id + 'Busca'), txt = el('p', 'reg-txt'), itens = el('div');
     txt.setAttribute('role', 'status'); i.oninput = () => pintar();
-    raiz.append(g, l, i, txt, itens);
+    raiz.append(l, i, f.cx, txt, itens);
     function pintar() {
-      const rs = achar(registros, i.value, tipo());
-      txt.textContent = !registros.length ? 'Nenhum registro ainda.' : !rs.length ? 'Nada encontrado com essa busca.' : rs.length === 1 ? '1 registro' : rs.length + ' registros';
+      const rs = achar(registros, i.value, f.passa);
+      txt.textContent = !registros.length ? 'Nenhum registro ainda.' : !rs.length ? 'Nada encontrado com essa pesquisa e esses filtros.' : rs.length === 1 ? '1 registro' : rs.length + ' registros';
       itens.replaceChildren(...rs.map(linha));
     }
     async function carregar() {
       if (!registros.length) txt.textContent = 'Carregando...';
       try { registros = await ler(); } catch (e) { console.error(e); txt.textContent = o.falha(e); return; }
-      pintar();
+      f.ler(registros); pintar();
     }
     function linha(r) {
-      const d = el('details', 'registro'), s = el('summary'), quando = new Date(r.criado).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-      s.append(el('strong', '', r.qra), el('span', '', TIPOS[r.tipo]), el('span', '', 'RG ' + r.rg), el('span', '', r.artigos.join('; ')), el('span', '', quando));
+      const d = el('details', 'registro'), s = el('summary');
+      s.append(el('strong', '', r.qra), el('span', '', TIPOS[r.tipo]), el('span', '', 'RG ' + r.rg), el('span', '', r.artigos.join('; ')), el('span', '', quando(r)));
       const dl = el('dl');
-      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Registrado por', r.usuario]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
+      for (const [t, x] of [['Artigo(s)', r.artigos.join('; ')], ['Itens ilícitos', r.itens.join(', ')], ['Afiliação', afiliacao(r)], ['Placa', r.placa], ['Modelo', r.modelo], ['Cor', r.cor], ['Registrado por', r.usuario]]) if (x) dl.append(el('dt', '', t), el('dd', '', x));
       const fs = el('div', 'registro-fotos'); d.append(s, dl, fs);
       if (o.admin()) {
         const x = el('button', o.botao + ' reg-excluir', 'Excluir registro'); x.type = 'button'; d.append(x);
         x.onclick = async () => {
           if (!await o.confirmar(r)) return;
           x.disabled = true;
-          try { await Equipe.pedir('PATCH', 'die', { ['registros/' + r.id]: null, ['registrosFotos/' + r.id]: null }, '&print=silent'); registros = registros.filter((k) => k !== r); pintar(); }
+          try { await Equipe.pedir('PATCH', 'die', { ['registros/' + r.id]: null, ['registrosFotos/' + r.id]: null }, '&print=silent'); registros = registros.filter((k) => k !== r); f.ler(registros); pintar(); }
           catch (e) { console.error(e); x.disabled = false; txt.textContent = o.falha(e); }
         };
       }
@@ -67,8 +89,8 @@ const Registrados = (() => {
         if (!d.open || baixou) return;
         baixou = true; fs.textContent = 'Carregando as fotos...';
         try {
-          const f = await Equipe.pedir('GET', 'die/registrosFotos/' + r.id) || {};
-          fs.replaceChildren(...[[f.rosto, 'Rosto'], ...Object.values(f.bolso || {}).map((x) => [x, 'Bolso ou mochila'])].filter(([x]) => x).map(([src, t]) => { const q = el('figure'), m = el('img'); m.src = src; m.alt = `${t} de ${r.qra}`; q.append(m, el('figcaption', '', t)); return q; }));
+          const fotos = await Equipe.pedir('GET', 'die/registrosFotos/' + r.id) || {};
+          fs.replaceChildren(...[[fotos.rosto, 'Rosto'], ...Object.values(fotos.bolso || {}).map((x) => [x, 'Bolso ou mochila'])].filter(([x]) => x).map(([src, t]) => { const q = el('figure'), m = el('img'); m.src = src; m.alt = `${t} de ${r.qra}`; q.append(m, el('figcaption', '', t)); return q; }));
         } catch (e) { console.error(e); baixou = false; fs.textContent = o.falha(e); }
       };
       return d;
@@ -80,8 +102,8 @@ const Registrados = (() => {
   /* Os dados do registro nos campos da ficha do quadro */
   function ficha(r) {
     const dia = new Date(r.criado).toLocaleDateString('pt-BR');
-    return { nome: r.qra, rg: r.rg, veiculos: [r.modelo, r.cor].filter(Boolean).join(', '), placas: r.placa || '',
-      descricao: r.tipo === 'apreensao' ? `Apreensão em ${dia}: ${r.artigos.map((a) => a.split(' - ')[0]).join('; ')}` : '' };
+    return { nome: r.qra, rg: r.rg, veiculos: [r.modelo, r.cor].filter(Boolean).join(', '), placas: r.placa || '', afiliacao: afiliacao(r),
+      descricao: [r.tipo === 'apreensao' && `Apreensão em ${dia}: ${r.artigos.map((a) => a.split(' - ')[0]).join('; ')}`, r.itens.length && `Itens ilícitos: ${r.itens.join(', ')}`].filter(Boolean).join('\n') };
   }
   let montado = null;
   /* Janela de escolha. usar recebe [{ ficha, img }] na ordem em que foram marcados */
@@ -90,8 +112,8 @@ const Registrados = (() => {
     let registros = [], olho = null;
     const conta = () => { ok.disabled = !marcados.size; ok.textContent = marcados.size ? `Adicionar (${marcados.size})` : 'Adicionar'; };
     if (!montado) {
-      const [g, tipo] = filtros('btn', () => montado.pintar()), [l, i] = busca('regEscolhaBusca');
-      i.oninput = () => montado.pintar(); $('regEscolhaTopo').append(g, l, i); montado = { tipo, i };
+      const f = filtros('regEscolha', 'btn', () => montado.pintar()), [l, i] = busca('regEscolhaBusca');
+      i.oninput = () => montado.pintar(); $('regEscolhaTopo').append(l, i, f.cx); montado = { f, i };
       $('regEscolhaNao').onclick = () => d.close();
     }
     montado.i.value = ''; $('regEscolhaErro').textContent = ''; conta();
@@ -99,13 +121,13 @@ const Registrados = (() => {
       olho?.disconnect();
       // a foto só é baixada quando aparece na janela
       olho = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { olho.unobserve(e.target); rosto(e.target.dataset.id).then((f) => { if (!f) return; const m = el('img'); m.src = f; m.alt = ''; e.target.replaceChildren(m); }, () => {}); } }, { root: corpo, rootMargin: '150px' });
-      const rs = achar(registros, montado.i.value, montado.tipo());
+      const rs = achar(registros, montado.i.value, montado.f.passa);
       corpo.replaceChildren(...(rs.length ? rs.map((r) => {
         const b = el('button', 'pick'), v = el('span', 'pick-img'); b.type = 'button'; v.dataset.id = r.id; b.setAttribute('aria-pressed', marcados.has(r.id));
         b.append(v, el('span', 'name', r.qra), el('span', 'name reg-det', `RG ${r.rg} · ${TIPOS[r.tipo]}`));
         b.onclick = () => { if (!marcados.delete(r.id)) marcados.set(r.id, r); b.setAttribute('aria-pressed', marcados.has(r.id)); conta(); };
         olho.observe(v); return b;
-      }) : [el('p', '', registros.length ? 'Nada encontrado com essa busca.' : 'Nenhum registro ainda. Registre alguém em Registrar QRA.')]));
+      }) : [el('p', '', registros.length ? 'Nada encontrado com essa pesquisa e esses filtros.' : 'Nenhum registro ainda. Registre alguém em Registrar QRA.')]));
     };
     corpo.replaceChildren(el('p', '', 'Carregando...'));
     ok.onclick = async () => {
@@ -117,7 +139,7 @@ const Registrados = (() => {
     };
     d.showModal();
     try { registros = await ler(); } catch (e) { console.error(e); corpo.replaceChildren(); $('regEscolhaErro').textContent = falha(e); return; }
-    if (d.open) montado.pintar();
+    if (d.open) { montado.f.ler(registros); montado.pintar(); }
   }
   return { montar, escolher, simples };
 })();

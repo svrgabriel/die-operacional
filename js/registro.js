@@ -99,54 +99,69 @@ document.addEventListener('paste', (e) => {
 // soltar uma imagem fora dos quadros abriria o arquivo e apagaria o formulário
 for (const t of ['dragover', 'drop']) addEventListener(t, (e) => e.preventDefault());
 
-/* ---------- artigos ---------- */
-let escolhidos = [], vistos = [], marcado = -1;
-function filtrar() {
-  const ps = simples($('artigo').value).split(/\s+/).filter(Boolean);
-  vistos = ARTIGOS.filter((a) => !escolhidos.includes(a) && ps.every((p) => simples(a).includes(p)));
-  marcado = ps.length && vistos.length ? 0 : -1;
-  $('sugestoes').replaceChildren(...(vistos.length ? vistos.map((a, i) => {
-    const li = el('li', '', a); li.id = 'sug' + i; li.setAttribute('role', 'option');
-    li.onmousedown = (e) => { e.preventDefault(); escolher(a); };
-    return li;
-  }) : [el('li', 'nada', 'Nenhum artigo encontrado')]));
-  $('sugestoes').hidden = false; $('artigo').setAttribute('aria-expanded', 'true'); marcar();
+/* ---------- artigos e itens: campos com sugestões, em que dá para escolher vários ---------- */
+/* livre: aceita também o que não está nas sugestões */
+function campoLista(id, opcoes, livre, max) {
+  const campo = $(id), sug = $(id + 'Sugestoes'), ul = $(id + 'Escolhidos');
+  let escolhidos = [], vistos = [], marcado = -1;
+  const tem = (a) => escolhidos.some((k) => simples(k) === simples(a));
+  function filtrar() {
+    const texto = campo.value.trim().replace(/\s+/g, ' ').slice(0, 60), ps = simples(texto).split(' ').filter(Boolean);
+    vistos = opcoes.filter((a) => !tem(a) && ps.every((p) => simples(a).includes(p)));
+    const novo = livre && texto && !tem(texto) && !vistos.some((a) => simples(a) === simples(texto));
+    if (novo) vistos.unshift(texto);   // o que foi escrito vem primeiro: Enter adiciona exatamente isso
+    marcado = ps.length && vistos.length ? 0 : -1;
+    sug.replaceChildren(...(vistos.length ? vistos.map((a, i) => {
+      const li = el('li', '', novo && !i ? `Adicionar "${a}"` : a); li.id = id + 'Sug' + i; li.setAttribute('role', 'option');
+      li.onmousedown = (e) => { e.preventDefault(); escolher(a); };
+      return li;
+    }) : [el('li', 'nada', livre ? 'Esse item já foi adicionado' : 'Nenhum artigo encontrado')]));
+    sug.hidden = false; campo.setAttribute('aria-expanded', 'true'); marcar();
+  }
+  function marcar() {
+    [...sug.children].forEach((li, i) => { if (vistos.length) li.setAttribute('aria-selected', i === marcado); });
+    if (marcado >= 0) { campo.setAttribute('aria-activedescendant', id + 'Sug' + marcado); $(id + 'Sug' + marcado).scrollIntoView({ block: 'nearest' }); } else campo.removeAttribute('aria-activedescendant');
+  }
+  function fechar() { sug.hidden = true; campo.setAttribute('aria-expanded', 'false'); campo.removeAttribute('aria-activedescendant'); }
+  function escolher(a) {
+    if (escolhidos.length >= max) return erro(id, `São no máximo ${max}.`);
+    escolhidos.push(a); campo.value = ''; erro(id, ''); pintar(); fechar();
+  }
+  function pintar() {
+    ul.replaceChildren(...escolhidos.map((a) => {
+      const li = el('li', '', a), x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remover ' + a);
+      x.onclick = () => { escolhidos = escolhidos.filter((k) => k !== a); pintar(); campo.focus(); };
+      li.append(x); return li;
+    }));
+  }
+  /* Separa por vírgula o que ficou escrito sem Enter, para não se perder */
+  function soltos() { if (livre) for (const a of campo.value.split(/[,;]/)) { const x = a.trim().replace(/\s+/g, ' ').slice(0, 60); if (x && !tem(x) && escolhidos.length < max) escolhidos.push(x); } if (livre) campo.value = ''; pintar(); }
+  campo.oninput = () => { if (livre && /[,;]/.test(campo.value)) { soltos(); erro(id, ''); } filtrar(); };
+  campo.onfocus = campo.onclick = filtrar;
+  campo.onblur = () => { if (livre && campo.value.trim()) soltos(); fechar(); };
+  campo.onkeydown = (e) => {
+    if (e.key === 'Escape') return fechar();
+    if (e.key === 'Enter') { e.preventDefault(); if (!sug.hidden && marcado >= 0) escolher(vistos[marcado]); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    if (sug.hidden) filtrar();
+    if (vistos.length) { marcado = e.key === 'ArrowDown' ? (marcado + 1) % vistos.length : (marcado <= 0 ? vistos.length : marcado) - 1; marcar(); }
+  };
+  return { valores: () => { soltos(); return escolhidos; }, tem: () => escolhidos.length > 0 || (livre && !!campo.value.trim()), limpar: () => { escolhidos = []; campo.value = ''; pintar(); } };
 }
-function marcar() {
-  [...$('sugestoes').children].forEach((li, i) => { if (vistos.length) li.setAttribute('aria-selected', i === marcado); });
-  if (marcado >= 0) { $('artigo').setAttribute('aria-activedescendant', 'sug' + marcado); $('sug' + marcado).scrollIntoView({ block: 'nearest' }); } else $('artigo').removeAttribute('aria-activedescendant');
-}
-function fechar() { $('sugestoes').hidden = true; $('artigo').setAttribute('aria-expanded', 'false'); $('artigo').removeAttribute('aria-activedescendant'); }
-function escolher(a) { escolhidos.push(a); $('artigo').value = ''; erro('artigo', ''); pintarArtigos(); fechar(); }
-function pintarArtigos() {
-  $('escolhidos').replaceChildren(...escolhidos.map((a) => {
-    const li = el('li', '', a), x = el('button', '', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Remover ' + a);
-    x.onclick = () => { escolhidos = escolhidos.filter((k) => k !== a); pintarArtigos(); $('artigo').focus(); };
-    li.append(x); return li;
-  }));
-}
-$('artigo').oninput = $('artigo').onfocus = $('artigo').onclick = filtrar;
-$('artigo').onblur = fechar;
-$('artigo').onkeydown = (e) => {
-  if (e.key === 'Escape') return fechar();
-  if (e.key === 'Enter') { e.preventDefault(); if (!$('sugestoes').hidden && marcado >= 0) escolher(vistos[marcado]); return; }
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-  e.preventDefault();
-  if ($('sugestoes').hidden) filtrar();
-  if (vistos.length) { marcado = e.key === 'ArrowDown' ? (marcado + 1) % vistos.length : (marcado <= 0 ? vistos.length : marcado) - 1; marcar(); }
-};
+const artigos = campoLista('artigo', ARTIGOS, false, 100), itens = campoLista('item', ITENS, true, 50);
 
 /* ---------- registrar ---------- */
 $('rg').oninput = () => { $('rg').value = $('rg').value.replace(/\D/g, '').slice(0, 8); };
 $('placa').oninput = () => { $('placa').value = simples($('placa').value).replace(/[^a-z0-9]/g, '').slice(0, 8).toUpperCase(); };
-const TEXTOS = ['qra', 'rg', 'placa', 'modelo', 'cor'];
-const temAlgo = () => TEXTOS.some((k) => $(k).value.trim()) || escolhidos.length > 0 || fotos.rosto.length + fotos.bolso.length > 0;
+const TEXTOS = ['qra', 'rg', 'afTipo', 'afiliacao', 'placa', 'modelo', 'cor'];
+const temAlgo = () => TEXTOS.some((k) => $(k).value.trim()) || artigos.tem() || itens.tem() || fotos.rosto.length + fotos.bolso.length > 0;
 function erro(campo, texto) { $('e_' + campo).textContent = texto; const alvo = $(campo) || $('z_' + campo); if (alvo.matches('input')) alvo.setAttribute('aria-invalid', !!texto); }
 for (const k of ['qra', 'rg']) $(k).addEventListener('input', () => { if ($(k).value.trim()) erro(k, ''); });
 function limpar() {
-  for (const k of [...TEXTOS, 'artigo']) $(k).value = '';
-  escolhidos = []; fotos.rosto = []; fotos.bolso = [];
-  pintarArtigos(); pintarFotos('rosto'); pintarFotos('bolso'); ativar('rosto');
+  for (const k of TEXTOS) $(k).value = '';
+  artigos.limpar(); itens.limpar(); fotos.rosto = []; fotos.bolso = [];
+  pintarFotos('rosto'); pintarFotos('bolso'); ativar('rosto');
 }
 $('novo').onsubmit = async (e) => {
   e.preventDefault();
@@ -154,7 +169,7 @@ $('novo').onsubmit = async (e) => {
   if (b.disabled) return;
   const v = Object.fromEntries(TEXTOS.map((k) => [k, $(k).value.trim()]));
   const faltas = { qra: v.qra ? '' : 'Preencha o QRA.', rg: v.rg ? '' : 'Preencha o RG.', rosto: fotos.rosto.length ? '' : 'Coloque a foto do rosto.', bolso: fotos.bolso.length || tipo === 'individuo' ? '' : 'Coloque a foto do bolso ou da mochila.',
-    artigo: !escolhidos.length && tipo !== 'individuo' ? 'Escolha pelo menos um artigo da lista.' : '' };
+    artigo: !artigos.valores().length && tipo !== 'individuo' ? 'Escolha pelo menos um artigo da lista.' : '' };
   for (const k in faltas) erro(k, faltas[k]);
   $('novoErro').textContent = '';
   const falta = Object.keys(faltas).find((k) => faltas[k]);
@@ -163,8 +178,9 @@ $('novo').onsubmit = async (e) => {
   const id = Date.now().toString(36) + hex(crypto.getRandomValues(new Uint8Array(6)));
   const dados = { criado: { '.sv': 'timestamp' }, por: me.mid, usuario: me.user, tipo, qra: v.qra, rg: v.rg };
   const imagens = { rosto: fotos.rosto[0] };
-  if (tipo === 'apreensao') { dados.artigos = escolhidos; imagens.bolso = fotos.bolso; }
-  for (const k of ['placa', 'modelo', 'cor']) if (v[k]) dados[k] = v[k];
+  if (tipo === 'apreensao') { dados.artigos = artigos.valores(); imagens.bolso = fotos.bolso; }
+  if (itens.valores().length) dados.itens = itens.valores();
+  for (const k of ['afTipo', 'afiliacao', 'placa', 'modelo', 'cor']) if (v[k]) dados[k] = v[k];
   try {
     await Equipe.pedir('PATCH', 'die', { ['registros/' + id]: dados, ['registrosFotos/' + id]: imagens }, '&print=silent');
     $('feitoTxt').textContent = `${v.qra}, RG ${v.rg}.`;
@@ -183,7 +199,7 @@ addEventListener('beforeunload', (e) => { if (temAlgo()) e.preventDefault(); });
 /* ---------- telas ---------- */
 function escolherTipo(t) {   // trocar o tipo mantém o que já foi preenchido
   tipo = t; $('novo').className = t; $('novoTit').textContent = TIPOS[t].titulo;
-  for (const k of ['qra', 'rg', 'rosto', 'bolso', 'artigo']) erro(k, '');
+  for (const k of ['qra', 'rg', 'rosto', 'bolso', 'artigo', 'item']) erro(k, '');
   $('novoErro').textContent = ''; ativar('rosto'); aba('novo'); $('novoTit').focus();
 }
 for (const b of document.querySelectorAll('[data-tipo]')) b.onclick = () => escolherTipo(b.dataset.tipo);

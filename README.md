@@ -37,7 +37,7 @@ Quem garante isso são as regras do banco (`firebase-regras.json`), não só a t
 
 No Operacional, a aba "Registrar QRA" abre essa mesma página ali dentro, e a aba "Registrados" mostra a mesma lista (`js/registrados.js`), e "+ Foto dos registrados" põe a foto do rosto em quadros, com a ficha preenchida, e em relatórios. A foto é copiada: excluir o registro não a tira de lá.
 
-A lista de artigos sugeridos fica em `js/artigos.js`. No banco, os dados ficam em `die/registros/` e as fotos em `die/registrosFotos/`. `registrar-apreensao.html` só encaminha para o endereço novo.
+Itens ilícitos e afiliação são opcionais. A lista pesquisa em todos os campos e filtra por tipo, afiliação, item e artigo. As sugestões de artigos e itens ficam em `js/artigos.js`. No banco, os dados ficam em `die/registros/` e as fotos em `die/registrosFotos/`. `registrar-apreensao.html` só encaminha para o endereço novo.
 
 ## Mapas
 
