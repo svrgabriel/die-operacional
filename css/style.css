@@ -35,7 +35,7 @@ input:not([type=range]):not([type=file]){width:100%;padding:9px 11px;margin-bott
 input:not([type=range]):focus{border-color:var(--red);outline:none}
 .error{color:#ff6b6b;margin:0 0 10px;font-size:13px}
 .error:empty{display:none}
-.login-foot{margin:0;color:#808080;font-size:12px}
+.login-foot{margin:0;color:#808080;font-size:12px}.login-foot a{color:#c8c8c8}
 
 /* estrutura */
 .app{height:100vh;height:100dvh;display:grid;grid-template:var(--topo) minmax(0,1fr)/284px minmax(0,1fr)}
