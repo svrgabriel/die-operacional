@@ -1,6 +1,6 @@
 # DIE Operacional
 
-Site da DIE, para uma corporação BOPE de MTA (roleplay).
+Site da DIE, corporação BOPE do Legacy RP (Multi Theft Auto).
 
 | Página | Arquivo |
 |---|---|
