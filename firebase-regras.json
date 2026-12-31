@@ -251,6 +251,71 @@
         "$outro": {
           ".validate": false
         }
+      },
+      "inscricao": {
+        ".read": "(auth != null && auth.token.email === 'admin@die-operacional.example.com') || (data.child('fecha').isNumber() && data.child('fecha').val() > now)",
+        ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com'",
+        "fecha": {
+          ".read": true,
+          ".validate": "newData.isNumber() && newData.parent().hasChild('form')"
+        },
+        "form": {
+          ".validate": "newData.hasChildren(['titulo', 'perguntas'])"
+        },
+        "$outro": {
+          ".validate": false
+        }
+      },
+      "inscricoesModelos": {
+        ".read": "auth != null && auth.token.email === 'admin@die-operacional.example.com'",
+        "$id": {
+          ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com' && $id.length <= 40",
+          ".validate": "newData.hasChildren(['nome', 'form'])",
+          "nome": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+          },
+          "form": {
+            ".validate": "newData.hasChildren(['titulo', 'perguntas'])"
+          },
+          "$outro": {
+            ".validate": false
+          }
+        }
+      },
+      "inscricoes": {
+        ".read": "auth != null && auth.token.email === 'admin@die-operacional.example.com'",
+        "$protocolo": {
+          ".write": "(auth != null && auth.token.email === 'admin@die-operacional.example.com' && !newData.exists()) || (newData.exists() && newData.child('situacao').val() === 'analise' && root.child('die/inscricao/fecha').isNumber() && root.child('die/inscricao/fecha').val() > now && (!data.exists() || (data.child('chave').val() === newData.child('chave').val() && data.child('situacao').val() === 'analise')))",
+          ".validate": "$protocolo.matches(/^[0-9]{12}$/) && newData.hasChildren(['enviado', 'chave', 'situacao', 'respostas'])",
+          "enviado": {
+            ".validate": "newData.val() === now || newData.val() === data.val()"
+          },
+          "chave": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{24}$/)"
+          },
+          "situacao": {
+            ".read": true,
+            ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com' && data.exists() && newData.exists()",
+            ".validate": "newData.val() === 'analise' || newData.val() === 'aprovada' || newData.val() === 'reprovada'"
+          },
+          "respostas": {
+            "$n": {
+              ".validate": "$n.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['p', 'r'])",
+              "p": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300"
+              },
+              "r": {
+                ".validate": "newData.isString() && newData.val().length <= 4100"
+              },
+              "$outro": {
+                ".validate": false
+              }
+            }
+          },
+          "$outro": {
+            ".validate": false
+          }
+        }
       }
     }
   }

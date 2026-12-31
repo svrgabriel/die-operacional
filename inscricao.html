@@ -4,11 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Inscrição | BOPE - DIE</title>
-<meta name="description" content="Inscrição da DIE, em manutenção.">
+<meta name="description" content="Inscrição para a Divisão de Inteligência e Estratégia do BOPE, no Legacy RP. Não precisa de conta.">
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=48">
+<link rel="stylesheet" href="css/portal.css?v=49">
+<link rel="stylesheet" href="css/registro.css?v=49">
+<link rel="stylesheet" href="css/inscricao.css?v=49">
 </head>
 <body>
 <header class="topo">
@@ -19,15 +21,48 @@
     <a href="inscricao.html" aria-current="page">Inscrição</a>
   </nav>
 </header>
-<main class="capa">
-  <div>
+<main class="folha-ap insc">
+  <p id="carregando" role="status">Carregando...</p>
+
+  <section id="fechada" hidden>
     <h1>Inscrição</h1>
-    <p class="estado">Em manutenção</p>
-    <p>Esta página ainda não está disponível. Volte em breve.</p>
-    <a class="botao" href="./">Voltar à página inicial</a>
-  </div>
-  <img class="olho" src="img/olho-fechado.svg" width="960" height="560" alt="">
+    <p class="estado">Inscrições fechadas</p>
+    <p id="fechadaTxt"></p>
+  </section>
+
+  <form id="ficha" autocomplete="off" novalidate hidden>
+    <h1 id="titulo"></h1>
+    <p id="prazo" class="prazo"></p>
+    <p id="texto" class="texto"></p>
+    <p class="quando">Você não precisa de conta. No fim, aparece um número de protocolo para guardar.</p>
+    <div id="perguntas"></div>
+    <p id="fichaErro" class="erro" role="alert"></p>
+    <div class="fim"><button id="enviar" class="botao" type="submit">Enviar inscrição</button></div>
+  </form>
+
+  <section id="feita" hidden>
+    <h1 id="feitaTit" tabindex="-1">Inscrição concluída</h1>
+    <p>Este é o número de protocolo da sua inscrição:</p>
+    <p id="protocolo" class="protocolo"></p>
+    <button id="copiar" class="botao" type="button">Copiar número</button>
+    <div class="guardar">
+      <h2>Salve este número no bloco de notas</h2>
+      <p>Com ele você consulta o resultado nesta página. Se for aprovado, envie o número para um responsável da DIE.</p>
+      <p>O número também fica guardado neste navegador, mas some se você limpar os dados ou trocar de computador.</p>
+    </div>
+  </section>
+
+  <section id="consulta" class="consulta" aria-labelledby="consultaTit" hidden>
+    <h2 id="consultaTit">Consultar resultado</h2>
+    <form id="consultaForm" autocomplete="off" novalidate>
+      <label for="consultaNum">Número de protocolo</label>
+      <div class="consulta-linha"><input id="consultaNum" inputmode="numeric" maxlength="20" placeholder="0000-0000-0000" aria-describedby="consultaRes"><button id="consultaOk" class="simples" type="submit">Consultar</button></div>
+    </form>
+    <p id="consultaRes" role="status"></p>
+  </section>
 </main>
 <footer>Corporação do Legacy RP (Multi Theft Auto)</footer>
+<script src="js/config.js?v=49"></script>
+<script src="js/inscricao.js?v=49"></script>
 </body>
 </html>

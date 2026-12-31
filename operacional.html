@@ -7,8 +7,8 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/style.css?v=48">
-<link rel="stylesheet" href="css/registrados.css?v=48">
+<link rel="stylesheet" href="css/style.css?v=49">
+<link rel="stylesheet" href="css/registrados.css?v=49">
 </head>
 <body>
 
@@ -80,6 +80,7 @@
     <div class="who">
       <span id="sinc" role="status"></span>
       <span id="whoName"></span>
+      <button id="inscricoesBtn" class="btn admin-only" type="button">Inscrições</button>
       <button id="integrantesBtn" class="btn admin-only" type="button">Integrantes</button>
       <button id="accountsBtn" class="btn admin-only" type="button">Contas</button>
       <button id="logoutBtn" class="btn" type="button">Sair</button>
@@ -264,6 +265,65 @@
     </form>
   </main>
 
+  <!-- INSCRIÇÕES: só o admin. O candidato usa inscricao.html -->
+  <main id="inscricoes" class="pagina" hidden>
+    <h1>Inscrições</h1>
+    <p>O candidato se inscreve sem conta, na <a href="inscricao.html" target="_blank" rel="noopener">página de inscrição</a>, e recebe um protocolo. Só o admin vê as respostas.</p>
+    <p id="inscCarga" role="status"></p>
+    <div id="inscCorpo" hidden>
+      <div class="filtro-tipos insc-abas" role="group" aria-label="Partes da inscrição">
+        <button class="btn" type="button" data-insc-aba="form">Formulário e prazo</button>
+        <button class="btn" type="button" data-insc-aba="recebidas">Recebidas</button>
+      </div>
+      <div id="inscForm">
+        <form id="inscPrazo" class="conta-nova" autocomplete="off" novalidate>
+          <h2 id="inscEstado"></h2>
+          <div class="insc-prazo">
+            <div><label for="inscData">Data do encerramento</label><input id="inscData" type="date"></div>
+            <div><label for="inscHora">Horário (Brasília)</label><input id="inscHora" type="time"></div>
+            <button id="inscAbrir" class="btn red curto" type="submit"></button>
+            <button id="inscFechar" class="btn danger curto" type="button">Fechar agora</button>
+          </div>
+          <p id="inscPrazoErro" class="error" role="alert"></p>
+        </form>
+        <section class="conta-nova insc-editor" aria-labelledby="inscFormTit">
+          <h2 id="inscFormTit">Formulário</h2>
+          <div class="insc-modelos">
+            <div><label for="inscModelo">Modelos salvos</label><select id="inscModelo"></select></div>
+            <button id="inscUsar" class="btn curto" type="button">Usar modelo</button>
+            <button id="inscApagar" class="btn danger curto" type="button">Excluir modelo</button>
+            <button id="inscZero" class="btn curto" type="button">Começar do zero</button>
+          </div>
+          <label for="inscTitulo">Título</label><input id="inscTitulo" maxlength="100" autocomplete="off">
+          <label for="inscTexto">Texto de apresentação (opcional)</label><textarea id="inscTexto" rows="4" maxlength="3000"></textarea>
+          <div id="inscPerguntas"></div>
+          <button id="inscMais" class="btn dashed" type="button">+ Adicionar pergunta</button>
+          <p id="inscErro" class="error" role="alert"></p>
+          <div class="conta-acoes">
+            <button id="inscSalvar" class="btn red curto" type="button"></button>
+            <button id="inscGuardar" class="btn curto" type="button">Salvar como modelo</button>
+          </div>
+        </section>
+      </div>
+      <section id="inscRecebidas" aria-label="Inscrições recebidas" hidden>
+        <p>A decisão aparece na hora para quem consulta o protocolo na página de inscrição.</p>
+        <label for="inscBusca">Pesquisar por protocolo ou resposta</label>
+        <input id="inscBusca" type="search" autocomplete="off">
+        <div class="filtros">
+          <div class="filtro-tipos" role="group" aria-label="Filtrar por situação">
+            <button class="btn" type="button" data-insc-filtro="">Todas</button>
+            <button class="btn" type="button" data-insc-filtro="analise">Em análise</button>
+            <button class="btn" type="button" data-insc-filtro="aprovada">Aprovadas</button>
+            <button class="btn" type="button" data-insc-filtro="reprovada">Reprovadas</button>
+          </div>
+          <button id="inscAtualizar" class="btn curto" type="button">Atualizar lista</button>
+        </div>
+        <p id="inscTxt" role="status"></p>
+        <div id="inscLista"></div>
+      </section>
+    </div>
+  </main>
+
   <!-- CONTAS: só o admin -->
   <main id="contas" class="pagina" hidden>
     <h1>Contas</h1>
@@ -358,18 +418,19 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=48"></script>
-<script src="js/art.js?v=48"></script>
-<script src="js/config.js?v=48"></script>
-<script src="js/compartilhar.js?v=48"></script>
-<script src="js/equipe.js?v=48"></script>
-<script src="js/registrados.js?v=48"></script>
-<script src="js/relatorio-pdf.js?v=48"></script>
-<script src="js/relatorios.js?v=48"></script>
-<script src="js/mapas.js?v=48"></script>
-<script src="js/contas.js?v=48"></script>
-<script src="js/integrantes.js?v=48"></script>
-<script src="js/conteudo.js?v=48"></script>
-<script src="js/board.js?v=48"></script>
+<script src="js/auth.js?v=49"></script>
+<script src="js/art.js?v=49"></script>
+<script src="js/config.js?v=49"></script>
+<script src="js/compartilhar.js?v=49"></script>
+<script src="js/equipe.js?v=49"></script>
+<script src="js/registrados.js?v=49"></script>
+<script src="js/relatorio-pdf.js?v=49"></script>
+<script src="js/relatorios.js?v=49"></script>
+<script src="js/mapas.js?v=49"></script>
+<script src="js/contas.js?v=49"></script>
+<script src="js/integrantes.js?v=49"></script>
+<script src="js/inscricoes.js?v=49"></script>
+<script src="js/conteudo.js?v=49"></script>
+<script src="js/board.js?v=49"></script>
 </body>
 </html>
