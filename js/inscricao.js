@@ -102,6 +102,8 @@ const SITUACOES = {
   aprovada: ['Aprovada', 'Envie o seu número de protocolo no privado do Discord dos responsáveis:'],
   reprovada: ['Reprovada', 'Sua inscrição não foi aprovada desta vez.'],
 };
+/* A mesma lista da página de inscrição concluída */
+const contatos = () => [...$('responsaveis').children].map((r) => { const c = el('span', 'contato'); c.append(...r.cloneNode(true).childNodes); return c; });
 $('consultaForm').onsubmit = async (e) => {
   e.preventDefault();
   const n = $('consultaNum').value.replace(/\D/g, ''), b = $('consultaOk'), res = (...x) => $('consultaRes').replaceChildren(...x);
@@ -110,7 +112,8 @@ $('consultaForm').onsubmit = async (e) => {
   b.disabled = true; res('Consultando...');
   try {
     const s = SITUACOES[await ler(`inscricoes/${n}/situacao`)];
-    if (s) res(el('strong', '', s[0]), s[1], ...(s === SITUACOES.aprovada ? [...$('responsaveis').children].map((r) => { const c = el('span', 'contato'); c.append(...r.cloneNode(true).childNodes); return c; }) : [])); else res('Nenhuma inscrição com esse protocolo. Confira o número.');
+    if (s) res(el('strong', '', s[0]), s[1], ...(s === SITUACOES.aprovada ? contatos() : []));
+    else res('Nenhuma inscrição com esse protocolo. Confira o número.', el('span', 'duvida', 'Em caso de dúvidas, entre em contato com os responsáveis pela DIE no Discord:'), ...contatos());
   } catch (x) { console.error(x); res(SEM_BANCO); }
   b.disabled = false;
 };
