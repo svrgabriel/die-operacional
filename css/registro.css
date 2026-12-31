@@ -60,6 +60,11 @@ button,input{font:inherit;color:inherit}
 .sugestoes li{padding:10px 12px;border-radius:3px;cursor:pointer}
 .sugestoes li[aria-selected=true]{background:#5c1010}
 .sugestoes .nada{color:var(--muted);cursor:default}
+.itens{margin:24px 0 0;padding:0;border:0}
+.itens legend{padding:0;margin-bottom:6px;font-size:15px;color:#ddd}
+.itens legend span{color:var(--muted)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 130px 48px;gap:10px;margin-bottom:10px}
+.item button{min-height:48px;padding:0;font-size:20px}
 #novo>.erro{margin-top:22px}
 #novo>.botao{margin-top:26px}
 #feitoTxt{margin:16px 0 26px;color:var(--muted)}
@@ -67,5 +72,6 @@ button,input{font:inherit;color:inherit}
 #regLista>label{margin-top:22px}
 
 @media (max-width:700px){
+  .item{grid-template-columns:minmax(0,1fr) 84px 44px}
   .dois,.tres,.opcoes{grid-template-columns:minmax(0,1fr)}
 }
