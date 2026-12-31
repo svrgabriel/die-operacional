@@ -59,7 +59,7 @@ const Compartilhar = (() => {
   }
   /* Devolve os dados do link, para guardar junto do relatório neste navegador */
   async function criar(r) {
-    const s = { id: hex(aleatorio(12)), codigo: novoCodigo(), segredos: [segredo()], em: r.mudou };
+    const s = { id: hex(aleatorio(12)), codigo: novoCodigo(), segredos: [segredo()] };
     await mandar(s.id, await pacote(r, s.codigo), { nova: s.segredos[0] });
     return s;
   }
@@ -75,11 +75,13 @@ const Compartilhar = (() => {
     if (denovo) return trocar({ ...s, segredos: possiveis }, relatorio, anotar, false);   // o navegador pode ter repetido o envio sozinho
     throw new Error('negado');
   }
-  const atualizar = async (r, anotar) => { const em = r.mudou; return { ...await trocar(r.partilha, await pacote(r, r.partilha.codigo), anotar), em }; };
+  const atualizar = async (r, anotar) => trocar(r.partilha, await pacote(r, r.partilha.codigo), anotar);
   const desligar = (r, anotar) => trocar(r.partilha, null, anotar);
 
   const enderecoDe = (id) => location.href.split(/[?#]/)[0] + '#relatorio=' + id;
-  const idDoLink = () => (location.hash.match(/^#relatorio=([a-f0-9]{24})$/) || [])[1] || null;
+  const partes = () => location.hash.match(/^#relatorio=([a-f0-9]{24})(?:&quadro=([\w-]{1,40}))?$/) || [];
+  const idDoLink = () => partes()[1] || null;
+  const quadroDoLink = () => partes()[2] || null;   // link do PDF: abre direto neste quadro
 
   /* ---------- tela de quem recebeu o link ---------- */
   function telaCodigo(id) {
@@ -105,12 +107,25 @@ const Compartilhar = (() => {
         let r;
         try { r = await decifrar(p, campo.value); } catch { erro.textContent = 'Código incorreto. Confira e tente de novo.'; campo.select(); return; }
         if (!Relatorios.mostrarCopia(r)) { erro.textContent = 'Não foi possível abrir este relatório.'; return; }
-        $('codigoTela').hidden = true;
+        $('codigoTela').hidden = true; seguir(id, campo.value, p.iv);
       } catch { erro.textContent = 'Não foi possível carregar o relatório. Confira sua internet e tente de novo.'; }
       finally { bt.disabled = false; bt.textContent = 'Ver relatório'; }
     };
   }
+  /* Relatório aberto pelo link: quando sai uma versão nova, a folha muda sozinha. O iv é pequeno e muda a cada versão. */
+  function seguir(id, codigo, visto) {
+    let vez = Promise.resolve();
+    const canal = new EventSource(`${base()}/relatorios/${id}/iv.json`);
+    canal.addEventListener('put', (e) => { vez = vez.then(async () => {
+      const iv = JSON.parse(e.data).data;
+      if (iv === visto) return;
+      if (!iv) { visto = iv; return toast('Este link foi desligado. O que está na tela não muda mais.'); }
+      const p = await (await fetch(`${base()}/relatorios/${id}.json`, { cache: 'no-store' })).json();
+      if (!p || p.iv === visto) return;
+      if (Relatorios.mostrarCopia(await decifrar(p, codigo), true)) visto = p.iv;
+    }).catch((x) => console.warn('nova versão', x)); });
+  }
   addEventListener('hashchange', () => { if (idDoLink() || document.body.classList.contains('leitura') || !$('codigoTela').hidden) location.reload(); });
 
-  return { ativo: () => !!base(), criar, atualizar, desligar, enderecoDe, idDoLink, telaCodigo };
+  return { ativo: () => !!base(), criar, atualizar, desligar, enderecoDe, idDoLink, quadroDoLink, telaCodigo };
 })();

@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/style.css?v=22">
+<link rel="stylesheet" href="css/style.css?v=23">
 </head>
 <body>
 
@@ -272,6 +272,16 @@
   <div id="pickCorpo" class="pick-corpo"></div>
   <div class="two"><button id="pickNo" class="btn" type="button">Cancelar</button><button id="pickOk" class="btn red" type="button">Adicionar</button></div>
 </dialog>
+<dialog id="verQuadro" class="ver-quadro" aria-labelledby="vqNome">
+  <div class="vq-topo">
+    <strong id="vqNome"></strong>
+    <button id="vqMenos" class="btn" type="button" aria-label="Diminuir zoom">−</button>
+    <button id="vqTudo" class="btn" type="button" title="Ver o quadro inteiro">100%</button>
+    <button id="vqMais" class="btn" type="button" aria-label="Aumentar zoom">+</button>
+    <button id="vqFechar" class="btn red" type="button">Fechar</button>
+  </div>
+  <div id="vqArea" class="vq-area"><img id="vqImg" alt="" draggable="false"></div>
+</dialog>
 <dialog id="recorte" class="recorte" aria-labelledby="recTit">
   <h3 id="recTit">Recortar imagem</h3>
   <p>Arraste sobre a parte que você quer aproximar. A imagem original continua guardada.</p>
@@ -289,8 +299,7 @@
     <div class="copia"><input id="parLink" readonly><button id="parCopiaLink" class="btn" type="button">Copiar</button></div>
     <label for="parCodigo">Código</label>
     <div class="copia"><input id="parCodigo" class="codigo" readonly><button id="parCopiaCodigo" class="btn" type="button">Copiar</button></div>
-    <p id="parMudou">O relatório mudou depois do compartilhamento. Quem abrir o link ainda vê a versão anterior.</p>
-    <button id="parAtualizar" class="btn red" type="button">Atualizar o link com a versão atual</button>
+    <p id="parMudou"></p>
     <button id="parDesligar" class="btn danger" type="button">Desligar o link</button>
   </div>
   <p id="parErro" class="error" role="alert"></p>
@@ -299,16 +308,16 @@
 <div id="toast" class="toast" role="status"></div>
 <input id="file" type="file" hidden>
 
-<script src="js/auth.js?v=22"></script>
-<script src="js/art.js?v=22"></script>
-<script src="js/config.js?v=22"></script>
-<script src="js/compartilhar.js?v=22"></script>
-<script src="js/equipe.js?v=22"></script>
-<script src="js/relatorio-pdf.js?v=22"></script>
-<script src="js/relatorios.js?v=22"></script>
-<script src="js/mapas.js?v=22"></script>
-<script src="js/contas.js?v=22"></script>
-<script src="js/conteudo.js?v=22"></script>
-<script src="js/board.js?v=22"></script>
+<script src="js/auth.js?v=23"></script>
+<script src="js/art.js?v=23"></script>
+<script src="js/config.js?v=23"></script>
+<script src="js/compartilhar.js?v=23"></script>
+<script src="js/equipe.js?v=23"></script>
+<script src="js/relatorio-pdf.js?v=23"></script>
+<script src="js/relatorios.js?v=23"></script>
+<script src="js/mapas.js?v=23"></script>
+<script src="js/contas.js?v=23"></script>
+<script src="js/conteudo.js?v=23"></script>
+<script src="js/board.js?v=23"></script>
 </body>
 </html>

@@ -212,6 +212,16 @@ input:not([type=range]):focus{border-color:var(--red);outline:none}
 @media (hover:none){.ferramentas{opacity:1;pointer-events:auto}.secao{padding-top:34px}}
 
 .tres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.link-quadro{display:inline-block;margin-top:7px;font-size:13px;font-weight:600;color:#a01212;text-decoration:underline}
+.link-quadro:hover{color:#d01818}
+dialog.ver-quadro{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#0a0a0a}
+.ver-quadro[open]{display:flex;flex-direction:column}
+.vq-topo{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.vq-topo strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vq-topo .btn{width:auto;margin:0}
+.vq-area{flex:1;min-height:0;overflow:auto;display:flex;cursor:grab;scrollbar-color:#444 transparent}
+.vq-area:active{cursor:grabbing}
+.vq-area img{display:block;flex:none;max-width:none;margin:auto;user-select:none;-webkit-user-select:none}
 .recorte{width:max-content;max-width:calc(100vw - 32px)}
 .rec-fundo{display:grid;place-items:center;margin-bottom:16px}
 .rec-area{position:relative;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
@@ -340,8 +350,12 @@ input[type=checkbox].x,label.marca input:not([type=range]):not([type=file]){widt
   .f-corpo::after{content:"";display:block;clear:both}
   .bloco{margin-bottom:20px;clear:both}
   .imagem.f{page:deitada;width:auto;margin:0}
-  .imagem.f .foto:not(.janela){width:auto;max-width:100%;max-height:165mm;margin:0 auto}
-  .imagem.f .janela{width:min(100%,calc(165mm*var(--r)));margin:0 auto}
+  .imagem.f .foto:not(.janela){width:auto;max-width:100%;max-height:158mm;margin:0 auto}
+  .imagem.f .janela{width:min(100%,calc(158mm*var(--r)));margin:0 auto}
+  /* título sem texto antes de uma página inteira sai na mesma página da imagem */
+  .secao:has(+ .imagem.f):has(.b-texto:empty),.secao:has(+ .imagem.f):not(:has(.b-texto)){page:deitada;margin:0 0 3mm}
+  .secao:has(.b-texto:empty)+.imagem.f .foto:not(.janela){max-height:145mm}
+  .secao:has(.b-texto:empty)+.imagem.f .janela{width:min(100%,calc(145mm*var(--r)))}
   html,body{height:auto;background:#fff}
   .app{display:block;height:auto}
   .top,.side,.stage-wrap,#mapas,.sem-rel,.ferramentas,.toast,.zoom,dialog{display:none!important}

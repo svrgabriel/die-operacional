@@ -446,5 +446,6 @@ const Equipe = (() => {
 
   return { colecoes, entrar, ligar, salvar, enviar, esperar, excluir, resolver, pendente, espaco, podeEditar, acompanhar, criarCompartilhado, mover, mudarPessoas, compartilhados,
     comp: (id) => comp.get(id), link: (id) => links[id], guardarLink, verDe, marcarDeOutro: (id) => deOutro.add(id), contas, criarConta, trocarSenha, mudarCargo, excluirConta,
-    ligado: () => ligado, emLista, emObjeto, refDe, comImagem, REF };
+    lerLink: (id) => pedir('GET', `die/pessoal/${mid}/links/${id}`),
+    ligado: () => ligado, estavel, emLista, emObjeto, refDe, comImagem, REF };
 })();

@@ -64,7 +64,7 @@ function save() { if (!cur || !Equipe.podeEditar(cur.id)) return; clearTimeout(s
 function flush() {
   if (!saveTimer) return;
   clearTimeout(saveTimer); saveTimer = null;
-  if (cur) { Equipe.salvar('investigacoes', cur.id); renderCases(); }
+  if (cur) { Equipe.salvar('investigacoes', cur.id); renderCases(); Relatorios.quadroMudou(true); }
 }
 addEventListener('pagehide', flush);
 addEventListener('beforeunload', (e) => {   // fechar com mudança a caminho: o navegador pergunta antes
@@ -333,7 +333,7 @@ async function boardImage(c) {
   const k = 2, a = await boardContent(c), t = await boardCanvas(c, k), r = el('canvas');
   r.width = a.w * k; r.height = a.h * k;
   r.getContext('2d').drawImage(t, -a.x * k, -a.y * k);
-  return r.toDataURL('image/jpeg', .9);
+  return { img: r.toDataURL('image/jpeg', .9), area: [a.x, a.y, a.w, a.h] };
 }
 
 function renderCases() {
@@ -970,7 +970,7 @@ Equipe.colecoes.investigacoes = {
       }
     } else { cases[id] = c; }
     ids = Object.keys(cases).sort((a, b) => cases[b].criado - cases[a].criado);
-    if (pronto) mostrarCases(id);
+    if (pronto) { mostrarCases(id); Relatorios.quadroMudou(false); }
     Equipe.resolver(cases[id]).then((m) => { if (m && pronto) mostrarCases(id); });
   },
 };
@@ -1041,8 +1041,10 @@ async function start() {
   try { aberto = JSON.parse(sessionStorage.getItem('die.fora')); } catch { /* sem documento aberto */ }
   if (aberto && Equipe.comp(aberto.id)) openArea(AREA_DE[Equipe.comp(aberto.id).tipo], { tipo: Equipe.comp(aberto.id).tipo, id: aberto.id, volta: 'compartilhado' });
   else openArea(sessionStorage.getItem('die.area') || 'quadro');
+  Relatorios.abrirPeloLink(); Relatorios.quadroMudou(false);   // o que mudou com o site fechado entra agora nos relatórios e nos links
   mostrarSituacao();
 }
 $('carregandoSair').onclick = () => { Auth.logout(); location.reload(); };
 
+addEventListener('hashchange', () => { if (pronto) Relatorios.abrirPeloLink(); });
 start();

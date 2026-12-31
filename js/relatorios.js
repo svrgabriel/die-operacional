@@ -14,7 +14,7 @@ const Relatorios = (() => {
   /* ---------- armazenamento ---------- */
   const proprios = () => lista.filter((r) => Equipe.espaco(r.id) === 'proprio');
   const partilhaValida = (p) => p && /^[a-f0-9]{24}$/.test(p.id) && typeof p.codigo === 'string' && Array.isArray(p.segredos);
-  const gravar = (r) => Equipe.salvar('relatorios', r.id);
+  const gravar = (r) => { vigiarLinks(); return Equipe.salvar('relatorios', r.id); };
 
   Equipe.colecoes.relatorios = {
     pegar: (id) => lista.find((r) => r.id === id),
@@ -47,13 +47,142 @@ const Relatorios = (() => {
       if (n < 0) lista.push(r);
       else { if (!r.partilha) delete lista[n].partilha; Object.assign(lista[n], r); }
       if (Equipe.espaco(id) !== 'proprio') Conteudo.mudou();
+      vigiarLinks();
       if (!pronto) return;
       renderLista();
       if (aberto) { removidos = []; renderFolha(); completar(rel); } else if (!rel && !fora && area === 'relatorios' && Equipe.espaco(id) === 'proprio') abrirRel(r);
     },
   };
   /* As imagens de um relatório só são baixadas quando ele é aberto */
-  async function completar(r) { if (await Equipe.resolver(r) && rel === r && !document.activeElement?.closest('#folha .edita')) renderFolha(); }
+  async function completar(r) {
+    if (await Equipe.resolver(r) && rel === r && !document.activeElement?.closest('#folha .edita')) renderFolha();
+    if (await vivificar(r) && rel === r) trocarQuadros();
+  }
+
+  /* ---------- quadro sempre atualizado ----------
+     O bloco guarda, além da primeira imagem, o conteúdo do quadro (quadro.corpo). A imagem que aparece é desenhada
+     na hora: da própria investigação, se a pessoa tem acesso a ela, ou do conteúdo guardado no bloco. Quem edita
+     a investigação e o relatório leva a mudança de um para o outro. */
+  const vivos = new Map();   // bloco -> { fonte, img, area }
+  const vivo = (b) => typeof b.quadro === 'object' && !!b.quadro;
+  function corpoDe(c) {
+    const a = Equipe.colecoes.investigacoes.escrever(c);
+    for (const i of Object.values(a.items)) { delete i.guardada; if (i.semDescricao) delete i.text; }   // o que está escondido no quadro não vai para o relatório
+    const t = Equipe.estavel(a);
+    return t.includes('"img":"nova"') ? null : t;   // foto que ainda está sendo enviada: fica para a próxima
+  }
+  const fonteDe = (b) => (cases[b.quadro.id] && corpoDe(cases[b.quadro.id])) || b.quadro.corpo;
+  let vezQuadro = Promise.resolve();
+  /* Desenha os quadros que mudaram. true: algum mudou */
+  function vivificar(r) {
+    const faz = async () => {
+      let mudou = false;
+      for (const b of r.blocos.filter(vivo)) {
+        const fonte = fonteDe(b);
+        if (vivos.get(b.id)?.fonte === fonte) continue;
+        try {
+          const c = Equipe.colecoes.investigacoes.ler('quadro', JSON.parse(fonte));
+          await Equipe.resolver(c);
+          vivos.set(b.id, { ...await boardImage(c), fonte: c.items.some((i) => i.img?.startsWith('ref:')) ? null : fonte });
+          mudou = true;
+        } catch (e) { console.warn('quadro do relatório', e); }   // fica a última imagem que deu certo
+      }
+      return mudou;
+    };
+    return (vezQuadro = vezQuadro.then(faz, faz));
+  }
+  /* O recorte vale para o mesmo pedaço do quadro, mesmo que a imagem tenha crescido */
+  function corteEm(c, area) {
+    if (!c?.a) return c;
+    const [X, Y, L, A] = c.a, x0 = clamp((X + c.x * L - area[0]) / area[2], 0, 1), y0 = clamp((Y + c.y * A - area[1]) / area[3], 0, 1);
+    const x1 = clamp((X + (c.x + c.w) * L - area[0]) / area[2], 0, 1), y1 = clamp((Y + (c.y + c.h) * A - area[1]) / area[3], 0, 1);
+    return corteValido({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, r: area[2] / area[3], a: area });
+  }
+  function atual(b) { const v = vivo(b) && vivos.get(b.id); return v ? { ...b, img: v.img, corte: corteEm(b.corte, v.area) } : b; }
+  /* Cópia para sair do site (link, arquivo, PDF): os quadros viram imagem */
+  const semPartilha = ({ partilha, ...r }) => r;
+  const paraFora = (r) => ({ ...semPartilha(r), blocos: r.blocos.map((b) => { const x = { ...atual(b) }; if (x.quadro) x.quadro = true; return x; }) });
+  function trocarQuadros() {
+    for (const b of rel.blocos.filter(vivo)) $('folha').querySelector(`[data-id="${b.id}"] .foto`)?.replaceWith(foto(b));
+  }
+
+  let timerQuadro = null;
+  function quadroMudou(aqui) { clearTimeout(timerQuadro); timerQuadro = setTimeout(levarQuadros, aqui ? 1200 : 3000); }
+  function levarQuadros() {
+    for (const r of lista) {
+      if (Equipe.espaco(r.id) === 'outro' || !Equipe.podeEditar(r.id)) continue;
+      let mudou = false;
+      for (const b of r.blocos) {
+        if (b.tipo !== 'imagem') continue;
+        if (!vivo(b)) {   // quadro colocado antes de existir a atualização automática: reconhece pelo nome, se só houver um igual
+          const nome = /^Quadro: (.+)/.exec(b.legenda)?.[1].trim(), iguais = nome ? Object.values(cases).filter((c) => Equipe.espaco(c.id) !== 'outro' && nameOf(c) === nome) : [];
+          const corpo = iguais.length === 1 && corpoDe(iguais[0]);
+          if (corpo) { b.quadro = { id: iguais[0].id, corpo }; mudou = true; }
+          continue;
+        }
+        const c = cases[b.quadro.id], corpo = c && corpoDe(c);
+        if (corpo && corpo !== b.quadro.corpo) { b.quadro = { id: c.id, corpo }; mudou = true; }
+      }
+      if (mudou) gravar(r);
+    }
+    if (rel && area === 'relatorios') completar(rel);
+    vigiarLinks();
+  }
+
+  /* ---------- link público sempre atualizado ----------
+     Só o navegador de quem criou o link consegue publicar, então a versão nova sai enquanto essa conta estiver com o site aberto. */
+  let timerLinks = null, publicando = false, ultimaVez = 0, errosLink = 0;
+  const avisados = new Set();
+  const trancar = (id, fn) => (navigator.locks ? navigator.locks.request('die-link-' + id, fn) : fn());
+  async function versaoDe(r) {
+    const { mudou, ...x } = Equipe.colecoes.relatorios.escrever(r);
+    for (const b of r.blocos) if (vivo(b)) { const y = x.blocos[b.id]; y.quadro = fonteDe(b); delete y.img; }
+    const t = Equipe.estavel(x);
+    if (t.includes('"img":"nova"')) return null;
+    return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).slice(0, 40);
+  }
+  function vigiarLinks(ms = 5000) {
+    if (!lista.some((r) => r.partilha)) return;
+    clearTimeout(timerLinks); timerLinks = setTimeout(publicarLinks, Math.max(ms, ultimaVez + 15000 - Date.now()));
+  }
+  async function publicarLinks() {
+    if (publicando) return vigiarLinks();
+    publicando = true;
+    let denovo = false;
+    try {
+      for (const r of lista.filter((x) => x.partilha)) {
+        const v = await versaoDe(r);
+        if (!v) { denovo = true; continue; }
+        if (r.partilha?.v === v || avisados.has(r.id + v)) continue;
+        try { await trancar(r.id, () => publicar(r)); ultimaVez = Date.now(); errosLink = 0; }
+        catch (e) {
+          console.warn('link do relatório', e);
+          if (!['grande', 'negado'].includes(e.message)) { denovo = true; errosLink++; } else {
+            avisados.add(r.id + v);
+            toast(e.message === 'grande' ? `"${r.titulo || 'Sem título'}" tem imagens demais, e o link compartilhado ficou na versão anterior.` : `O link compartilhado de "${r.titulo || 'Sem título'}" não pôde ser atualizado.`);
+          }
+        }
+      }
+    } finally { publicando = false; }
+    if (denovo) vigiarLinks(Math.min(300000, 10000 * 2 ** errosLink));
+  }
+  async function publicar(r) {
+    // outro computador com a mesma conta pode ter publicado: vale o que está no banco
+    let p;
+    try { p = await Equipe.lerLink(r.id); } catch { throw new Error('rede'); }
+    if (!partilhaValida(p)) return;
+    r.partilha = p;
+    const v = await versaoDe(r);
+    if (!v || p.v === v) return;
+    await prontoParaSair(r);
+    const novo = await Compartilhar.atualizar({ ...paraFora(r), partilha: p }, (x) => { r.partilha = x; return guardarPartilha(r); });
+    r.partilha = { ...novo, v }; await guardarPartilha(r);
+  }
+  async function prontoParaSair(r) {
+    await Equipe.resolver(r); await vivificar(r);
+    if (r.blocos.some((b) => atual(b).img?.startsWith('ref:'))) throw new Error('rede');
+  }
+
   function salvar() { rel.mudou = Date.now(); clearTimeout(timer); timer = setTimeout(flush, 300); }
   async function flush() {
     if (!timer) return;
@@ -71,7 +200,7 @@ const Relatorios = (() => {
       const fixo = daEquipe && b ? { id: b.id, ...(Number.isFinite(b.o) && { o: b.o }) } : { id: uid() };
       const tam = ['p', 'm', 'g', 'f'].includes(b?.tam) ? b.tam : 'g';
       if (b?.tipo === 'secao') r.blocos.push({ ...fixo, tipo: 'secao', titulo: t(b.titulo, 1000), texto: t(b.texto, 200000) });
-      else if (b?.tipo === 'imagem' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img) || (daEquipe && b?.tipo === 'imagem' && Equipe.REF.test(b.img))) r.blocos.push({ ...fixo, tipo: 'imagem', img: b.img, legenda: t(b.legenda, 2000), tam, corte: corteValido(b.corte) });
+      else if (b?.tipo === 'imagem' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(b.img) || (daEquipe && b?.tipo === 'imagem' && Equipe.REF.test(b.img))) r.blocos.push({ ...fixo, tipo: 'imagem', img: b.img, legenda: t(b.legenda, 2000), tam, corte: corteValido(b.corte), ...(b.quadro && { quadro: daEquipe && typeof b.quadro.id === 'string' && typeof b.quadro.corpo === 'string' ? { id: b.quadro.id, corpo: b.quadro.corpo } : true }) });
       else if (b?.tipo === 'video' && link(b.url)) r.blocos.push({ ...fixo, tipo: 'video', url: link(b.url).href, legenda: t(b.legenda, 2000), tam });
     }
     return r;
@@ -81,9 +210,10 @@ const Relatorios = (() => {
   // corte: parte visível da imagem, em frações (x, y, w, h), e r = largura / altura da imagem original
   function corteValido(c) {
     const n = (v) => Number.isFinite(v) && v >= 0;
-    return c && n(c.x) && n(c.y) && c.w > .01 && c.h > .01 && c.x + c.w <= 1.001 && c.y + c.h <= 1.001 && c.r > .01 && c.r < 100 ? { x: c.x, y: c.y, w: c.w, h: c.h, r: c.r } : undefined;
+    return c && n(c.x) && n(c.y) && c.w > .01 && c.h > .01 && c.x + c.w <= 1.001 && c.y + c.h <= 1.001 && c.r > .01 && c.r < 100 ? { x: c.x, y: c.y, w: c.w, h: c.h, r: c.r, ...(Array.isArray(c.a) && c.a.length === 4 && c.a.every(Number.isFinite) && c.a[2] > 0 && c.a[3] > 0 && { a: c.a }) } : undefined;
   }
   function foto(b) {
+    b = atual(b);
     const m = el('img', 'foto'), c = b.corte; m.src = b.img.startsWith('ref:') ? VAZIA : b.img; m.alt = b.legenda || 'Imagem do relatório';
     if (!c) return m;
     const j = el('div', 'foto janela');
@@ -92,15 +222,84 @@ const Relatorios = (() => {
     j.append(m);
     return j;
   }
+
+  /* ---------- quadro em tamanho grande ---------- */
+  // quadros colocados antes desta opção são reconhecidos pela legenda que o site escrevia
+  const ehQuadro = (b) => b.tipo === 'imagem' && (b.quadro || /^Quadro: /.test(b.legenda));
+  /* Endereço para o PDF e a impressão: com link público, quem tem o código abre; sem ele, só quem tem login e acesso ao relatório */
+  function enderecoQuadro(r, b) {
+    const id = document.body.classList.contains('leitura') ? Compartilhar.idDoLink() : r.partilha?.id;
+    return id ? Compartilhar.enderecoDe(id) + '&quadro=' + b.id : location.href.split(/[?#]/)[0] + '#quadro=' + r.id + '.' + b.id;
+  }
+  function linkQuadro(b) {
+    const a = el('a', 'link-quadro', 'Abrir quadro em tamanho grande');
+    a.href = enderecoQuadro(rel, b); a.onclick = (e) => { e.preventDefault(); verQuadro(b); };
+    return a;
+  }
+  async function verQuadro(b) {
+    const d = $('verQuadro'), area = $('vqArea'), m = $('vqImg'), r = rel;
+    await Equipe.resolver(r); await vivificar(r); b = atual(b);
+    if (rel !== r || b.img.startsWith('ref:')) return toast('Não foi possível carregar o quadro. Confira sua internet e tente de novo.');
+    let src = b.img;
+    const i = new Image(); i.src = src;
+    try { await i.decode(); } catch { return toast('Não foi possível abrir o quadro.'); }
+    if (b.corte) {   // vale o recorte feito no relatório
+      const c = b.corte, t = el('canvas'), W = i.naturalWidth, H = i.naturalHeight;
+      t.width = Math.max(1, Math.round(c.w * W)); t.height = Math.max(1, Math.round(c.h * H));
+      t.getContext('2d').drawImage(i, c.x * W, c.y * H, c.w * W, c.h * H, 0, 0, t.width, t.height);
+      src = t.toDataURL('image/jpeg', .92);
+    }
+    m.src = src; m.alt = b.legenda || 'Quadro'; await m.decode().catch(() => {});
+    $('vqNome').textContent = b.legenda.split('\n')[0] || 'Quadro';
+    if (!d.open) d.showModal();
+    const prop = m.naturalWidth / m.naturalHeight;
+    let z = 1;
+    const base = () => Math.min(area.clientWidth, area.clientHeight * prop);
+    const zoom = (novo, px = area.clientWidth / 2, py = area.clientHeight / 2) => {   // px, py: ponto da tela que fica parado
+      const a = area.getBoundingClientRect(), q = m.getBoundingClientRect(), fx = q.width ? (a.left + px - q.left) / q.width : .5, fy = q.height ? (a.top + py - q.top) / q.height : .5;
+      z = clamp(novo, 1, 8); m.style.width = base() * z + 'px'; m.style.height = base() * z / prop + 'px'; $('vqTudo').textContent = Math.round(z * 100) + '%';
+      const n = m.getBoundingClientRect(); area.scrollLeft += n.left + fx * n.width - a.left - px; area.scrollTop += n.top + fy * n.height - a.top - py;
+    };
+    $('vqMais').onclick = () => zoom(z * 1.4); $('vqMenos').onclick = () => zoom(z / 1.4); $('vqTudo').onclick = () => zoom(1);
+    area.onwheel = (e) => { e.preventDefault(); const a = area.getBoundingClientRect(); zoom(z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX - a.left, e.clientY - a.top); };
+    area.onpointerdown = (e) => {
+      if (e.button || e.pointerType !== 'mouse') return;   // no toque, a própria tela rola
+      e.preventDefault(); const x = area.scrollLeft, y = area.scrollTop;
+      track(e, (ev) => { area.scrollLeft = x - (ev.clientX - e.clientX); area.scrollTop = y - (ev.clientY - e.clientY); }, () => {});
+    };
+    const ajustar = () => zoom(z);
+    addEventListener('resize', ajustar);
+    $('vqFechar').onclick = () => d.close(); d.onclose = () => { removeEventListener('resize', ajustar); m.removeAttribute('src'); };
+    zoom(1);
+  }
+  /* Link do PDF de quem tem login: #quadro=relatório.bloco */
+  async function abrirPeloLink() {
+    const [, id, bloco] = location.hash.match(/^#quadro=([\w-]{1,40})\.([\w-]{1,40})$/) || [];
+    if (!id) return;
+    window.history.replaceState(null, '', location.pathname + location.search);
+    const r = lista.find((x) => x.id === id);
+    if (!r) return toast('Sua conta não tem acesso a este relatório, ou ele foi excluído.');
+    if (Equipe.espaco(id) === 'comp') openArea('relatorios', { tipo: 'relatorios', id, volta: 'compartilhado' });
+    else { sessionStorage.setItem('die.relatorio', id); openArea('relatorios'); }
+    if (rel !== r) await abrirRel(r);
+    verBloco(bloco);
+  }
+  function verBloco(id) {
+    const b = rel.blocos.find((x) => x.id === id);
+    if (!b || b.tipo !== 'imagem') return toast('Este quadro não está mais no relatório.');
+    mostrar(id); return verQuadro(b);
+  }
+
   function recortar(b) {
     const d = $('recorte'), m = $('recImg'), q = $('recQuadro'), r = rel;
-    let c = b.corte ? { ...b.corte } : null;
+    const v = atual(b), area = vivo(b) ? vivos.get(b.id)?.area : null;
+    let c = v.corte ? { ...v.corte } : null;
     const pinta = () => {
       q.hidden = !c; $('recOk').disabled = !c;
       if (c) q.style.cssText = `left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%`;
     };
-    const aplica = (corte) => { d.close(); if (rel !== r) return; if (corte) b.corte = corte; else delete b.corte; salvar(); renderFolha(); mostrar(b.id); };
-    m.src = b.img; pinta();
+    const aplica = (corte) => { d.close(); if (rel !== r) return; if (corte) b.corte = { ...corte, ...(area && { a: area }) }; else delete b.corte; salvar(); renderFolha(); mostrar(b.id); };
+    m.src = v.img; pinta();
     $('recArea').onpointerdown = (e) => {
       if (e.button) return;
       e.preventDefault();
@@ -195,7 +394,7 @@ const Relatorios = (() => {
     if (!leitura) d.addEventListener('focusin', () => { ativo = b.id; }), d.addEventListener('pointerdown', () => { ativo = b.id; });
     if (b.tipo === 'secao') d.append(campo('b-titulo', 'Título da seção', b.titulo, (v) => { b.titulo = v; }, true), campo('b-texto', 'Escreva aqui', b.texto, (v) => { b.texto = v; }));
     else {
-      if (b.tipo === 'imagem') d.append(foto(b)); else d.append(...video(b));
+      if (b.tipo === 'imagem') d.append(foto(b), ...(ehQuadro(b) ? [linkQuadro(b)] : [])); else d.append(...video(b));
       d.append(campo('b-legenda', 'Legenda', b.legenda, (v) => { b.legenda = v; }));
     }
     if (leitura) return d;
@@ -277,7 +476,7 @@ const Relatorios = (() => {
     if (b) { b.url = u.href; salvar(); renderFolha(); } else inserir([{ id: uid(), tipo: 'video', url: u.href, legenda: '', tam: 'g' }]);
   }
 
-  const imagem = (img, legenda, tam) => ({ id: uid(), tipo: 'imagem', img, legenda, tam });
+  const imagem = (img, legenda, tam, quadro) => ({ id: uid(), tipo: 'imagem', img, legenda, tam, ...(quadro && { quadro }) });
   async function doArquivo(f) {
     const r = rel, img = await shrink(f, 1400, 'image/jpeg');
     if (img && rel === r) inserir([imagem(img, '', 'm')]);
@@ -306,7 +505,11 @@ const Relatorios = (() => {
     const grupos = ids.map((id) => {
       const c = cases[id];
       return grupo('Quadro: ' + nameOf(c), [
-        opcao(miniBoard(c, .1), 'Quadro inteiro', async () => imagem(await boardImage(c), 'Quadro: ' + nameOf(c), 'f')),
+        opcao(miniBoard(c, .1), 'Quadro inteiro', async () => {
+          const v = await boardImage(c), corpo = corpoDe(c), b = imagem(v.img, 'Quadro: ' + nameOf(c), 'f', corpo ? { id, corpo } : true);
+          if (corpo) vivos.set(b.id, { ...v, fonte: corpo });
+          return [{ id: uid(), tipo: 'secao', titulo: 'Quadro', texto: '' }, b];
+        }),
         ...c.items.filter((i) => i.img && isFoto(i)).map((i) => opcao(picture(i.img), i.ficha?.nome || i.text || 'Foto', () => imagem(i.img, legendaDe(i), 'p'))),
       ]);
     });
@@ -320,7 +523,7 @@ const Relatorios = (() => {
       const novos = [];
       let falhou = false;
       for (const gerar of marcados.values()) {
-        try { const b = await gerar(); if (b.img) novos.push(b); else falhou = true; } catch { falhou = true; }
+        try { const bs = [await gerar()].flat(); if (bs.at(-1).img) novos.push(...bs); else falhou = true; } catch { falhou = true; }
       }
       d.close();
       if (novos.length && rel === r) inserir(novos);
@@ -330,7 +533,6 @@ const Relatorios = (() => {
   }
 
   /* ---------- compartilhar por link ---------- */
-  const semPartilha = ({ partilha, ...r }) => r;
   async function copiar(texto, aviso) {
     try { await navigator.clipboard.writeText(texto); toast(aviso); } catch { toast('O navegador não deixou copiar. Selecione o texto e copie com Ctrl+C.'); }
   }
@@ -345,14 +547,14 @@ const Relatorios = (() => {
       $('parNovo').hidden = !!p; $('parPronto').hidden = !p; $('parErro').textContent = '';
       if (!p) return;
       $('parLink').value = Compartilhar.enderecoDe(p.id); $('parCodigo').value = p.codigo;
-      $('parMudou').hidden = $('parAtualizar').hidden = r.mudou === p.em;
+      $('parMudou').textContent = 'O link mostra sempre a versão atual. As mudanças chegam a ele alguns segundos depois, com o site aberto na conta que criou o link.';
     };
     const fazer = (b, espera, fn, aviso) => async () => {
       const nome = b.textContent, todos = d.querySelectorAll('button');
       for (const x of todos) x.disabled = true;
       b.textContent = espera; $('parErro').textContent = '';
       let erro = '';
-      try { await anotar(await fn()); toast(aviso); }
+      try { await trancar(r.id, async () => anotar(await fn())); toast(aviso); }
       catch (e) {
         console.error(e);
         erro = e.message === 'grande' ? 'Este relatório tem imagens demais para um link. Remova algumas ou envie o PDF.'
@@ -362,8 +564,7 @@ const Relatorios = (() => {
       for (const x of todos) x.disabled = false;
       b.textContent = nome; pinta(); $('parErro').textContent = erro;
     };
-    $('parCriar').onclick = fazer($('parCriar'), 'Criando...', () => Compartilhar.criar(r), 'Link criado.');
-    $('parAtualizar').onclick = fazer($('parAtualizar'), 'Atualizando...', () => Compartilhar.atualizar(r, anotar), 'Link atualizado.');
+    $('parCriar').onclick = fazer($('parCriar'), 'Criando...', async () => { const v = await versaoDe(r); await prontoParaSair(r); return { ...await Compartilhar.criar(paraFora(r)), v }; }, 'Link criado.');
     $('parDesligar').onclick = fazer($('parDesligar'), 'Desligando...', async () => { await Compartilhar.desligar(r, anotar); return null; }, 'Link desligado.');
     $('parCopiaLink').onclick = () => copiar($('parLink').value, 'Link copiado.');
     $('parCopiaCodigo').onclick = () => copiar($('parCodigo').value, 'Código copiado.');
@@ -374,22 +575,25 @@ const Relatorios = (() => {
   }
 
   /* Quem abriu o link: só a folha, sem edição e sem gravar nada neste navegador */
-  function mostrarCopia(raw) {
+  function mostrarCopia(raw, denovo) {
     const r = limpar(raw);
     if (!r) return false;
+    if (r.blocos.length === raw.blocos.length) r.blocos.forEach((b, n) => { const id = raw.blocos[n].id; if (/^[\w-]{1,40}$/.test(id)) b.id = id; });   // o link do PDF aponta para o bloco
     leitura = true; rel = r;
+    if (denovo) { renderFolha(); toast('O relatório foi atualizado.'); return true; }
     document.body.classList.add('leitura');
     $('app').hidden = $('relStage').hidden = false; $('side').hidden = document.querySelector('.stage-wrap').hidden = $('menuBtn').hidden = true;
     document.title = (r.titulo || TIPOS[r.tipo].titulo) + ' - BOPE DIE';
     ligarZoom(); $('verPdf').onclick = baixarPDF; $('verImprimir').onclick = imprimir;
     renderFolha();
+    if (Compartilhar.quadroDoLink()) verBloco(Compartilhar.quadroDoLink());
     return true;
   }
 
   async function exportar() {
-    await Equipe.resolver(rel);
+    await Equipe.resolver(rel); await vivificar(rel);
     const a = el('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(semPartilha(rel))], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(paraFora(rel))], { type: 'application/json' }));
     a.download = 'relatorio-' + (slug(rel.titulo) || rel.tipo) + '.json';
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
@@ -424,8 +628,8 @@ const Relatorios = (() => {
     await flush();
     b.disabled = true; b.textContent = 'Gerando o PDF...';
     try {
-      await Equipe.resolver(r);
-      const blob = await RelatorioPDF.gerar({ titulo: r.titulo, tipo: TIPOS[r.tipo].titulo, dados: CAMPOS_REL.map(([k, n]) => [n, r[k]]), blocos: r.blocos,
+      await Equipe.resolver(r); await vivificar(r);
+      const blob = await RelatorioPDF.gerar({ titulo: r.titulo, tipo: TIPOS[r.tipo].titulo, dados: CAMPOS_REL.map(([k, n]) => [n, r[k]]), blocos: r.blocos.map(atual), quadroDe: (b) => (ehQuadro(b) ? enderecoQuadro(r, b) : null),
         capaDe: (url) => { const y = youtube(url); return y && `https://i.ytimg.com/vi/${y.id}/hqdefault.jpg`; } });
       const a = el('a'); a.href = URL.createObjectURL(blob); a.download = (slug(r.titulo) || 'relatorio-' + r.tipo) + '.pdf';
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -433,7 +637,8 @@ const Relatorios = (() => {
     b.textContent = nome; b.disabled = !rel;
   }
   async function imprimir() {
-    await flush();
+    await flush(); await vivificar(rel);
+    if (!leitura) trocarQuadros();
     const antes = document.title;
     document.title = rel.titulo || TIPOS[rel.tipo].titulo;   // vira o nome do PDF
     window.print();
@@ -456,7 +661,7 @@ const Relatorios = (() => {
     if (!pronto) montar();
     if (id) return abrirRel(lista.find((r) => r.id === id) || null);
     const p = proprios(), ultimo = sessionStorage.getItem('die.relatorio');
-    if (rel && p.includes(rel)) return renderLista();
+    if (rel && p.includes(rel)) { completar(rel); return renderLista(); }
     return abrirRel(p.find((r) => r.id === ultimo) || p.sort((a, b) => b.criado - a.criado)[0] || null);
   }
   function montar() {
@@ -478,5 +683,5 @@ const Relatorios = (() => {
   const modelo = (tipo, titulo) => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return { id: uid(), tipo, titulo, criado: +d, mudou: +d, data: `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`, local: '', responsavel: '', equipe: '',
     blocos: TIPOS[tipo].secoes.map((s) => ({ id: uid(), tipo: 'secao', titulo: s, texto: '' })) }; };
   const receber = (r) => { lista = lista.filter((x) => x.id !== r.id); lista.push(r); };
-  return { abrir, flush, mostrarCopia, modelo, receber, TIPOS, aberto: () => rel };
+  return { abrir, abrirPeloLink, quadroMudou, flush, mostrarCopia, modelo, receber, TIPOS, aberto: () => rel };
 })();

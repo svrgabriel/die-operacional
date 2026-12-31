@@ -36,4 +36,5 @@ A aba "Relatórios" (`js/relatorios.js`) cria relatórios de operação, investi
 - O relatório é cifrado no navegador com o código (AES-GCM, `js/compartilhar.js`). O banco recebe só o texto cifrado, nunca o código.
 - O banco é um Realtime Database do Firebase (plano grátis). O endereço dele fica em `js/config.js`.
 - As regras do banco estão em `firebase-regras.json`. Cole em Realtime Database > Regras.
-- O link mostra a versão do momento em que foi criado ou atualizado. Quem criou o link consegue atualizar ou desligar.
+- O link mostra sempre a versão atual: o navegador de quem criou publica de novo, com o mesmo código, alguns segundos depois de cada mudança. Com o site dessa conta fechado, a mudança sai na próxima entrada.
+- Um quadro dentro de um relatório acompanha a investigação: o bloco guarda o conteúdo do quadro e a imagem é desenhada na hora.

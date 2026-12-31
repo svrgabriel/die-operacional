@@ -39,7 +39,7 @@ const RelatorioPDF = (() => {
     return { dados: t.toDataURL('image/jpeg', .92), r: t.width / t.height };
   }
 
-  /* info: { titulo, tipo, dados: [[nome, valor]], blocos, capaDe(url) } */
+  /* info: { titulo, tipo, dados: [[nome, valor]], blocos, capaDe(url), quadroDe(bloco) } */
   async function gerar(info) {
     const JsPDF = await biblioteca();
     const p = new JsPDF({ unit: 'mm', format: 'a4', compress: true });
@@ -90,23 +90,29 @@ const RelatorioPDF = (() => {
       fila.push(c);
     };
 
+    const linkQuadro = (url, x, yy) => { fonte(10, 'bold', [160, 18, 18]); p.textWithLink('Abrir quadro em tamanho grande', x, yy, { url }); };
     const formato = (dados) => /^data:image\/(\w+)/.exec(dados)[1].toUpperCase();
     /* Imagem numa página só dela, em pé ou deitada: vale a posição em que ela fica maior no A4 */
-    const paginaInteira = (b, img) => {
+    const paginaInteira = (b, img, titulo) => {
       soltar();
       const larg = (l, a) => Math.min(l - 20, (a - 30) * img.r);
       const deitada = larg(297, 210) > larg(210, 297), PL = deitada ? 297 : 210, PA = deitada ? 210 : 297, m = 10;
       p.addPage('a4', deitada ? 'l' : 'p');
       if (deitada) deitadas.add(p.getNumberOfPages());
+      fonte(13, 'bold'); const tituloPag = linhas(titulo || '', PL - 2 * m); const topo = m + (tituloPag.length ? tituloPag.length * altura(13) + 2 : 0);
+      tituloPag.forEach((l, j) => p.text(l, m, m + 13 * .3528 + j * altura(13)));
       fonte(9.5, 'normal', [60, 63, 67]);
-      const leg = linhas(b.legenda, PL - 2 * m).slice(0, 8), hl = leg.length ? 2 + leg.length * altura(9.5) : 0;
-      const w = Math.min(PL - 2 * m, (PA - m - 15 - hl) * img.r), h = w / img.r, x = (PL - w) / 2;
-      p.addImage(img.dados, formato(img.dados), x, m, w, h, undefined, 'FAST');
-      p.setDrawColor(207, 209, 211); p.setLineWidth(.2); p.rect(x, m, w, h);
-      leg.forEach((l, j) => p.text(l, x, m + h + 5 + j * altura(9.5)));
+      const leg = linhas(b.legenda, PL - 2 * m).slice(0, 8), url = info.quadroDe(b), hu = url ? 6 : 0, hl = hu + (leg.length ? 2 + leg.length * altura(9.5) : 0);
+      const w = Math.min(PL - 2 * m, (PA - topo - 15 - hl) * img.r), h = w / img.r, x = (PL - w) / 2;
+      p.addImage(img.dados, formato(img.dados), x, topo, w, h, undefined, 'FAST');
+      p.setDrawColor(207, 209, 211); p.setLineWidth(.2); p.rect(x, topo, w, h);
+      if (url) linkQuadro(url, x, topo + h + 5);
+      fonte(9.5, 'normal', [60, 63, 67]);
+      leg.forEach((l, j) => p.text(l, x, topo + h + hu + 5 + j * altura(9.5)));
       y = FIM + 1;   // o que vier depois começa em página nova
     };
 
+    let tituloSolto = '';   // título sem texto logo antes de uma página inteira: vai junto com a imagem
     for (const [n, b] of info.blocos.entries()) {
       if (b.tipo === 'secao') {
         soltar();
@@ -114,6 +120,7 @@ const RelatorioPDF = (() => {
         fonte(11); const corpo = linhas(b.texto, LARG);
         // seção sem texto só entra se for o título de imagens ou vídeos logo abaixo
         if (!corpo.length && (!t.length || (info.blocos[n + 1]?.tipo ?? 'secao') === 'secao')) continue;
+        if (!corpo.length && info.blocos[n + 1].tipo === 'imagem' && info.blocos[n + 1].tam === 'f') { tituloSolto = b.titulo; continue; }
         cabe(t.length * altura(13) + Math.min(2, corpo.length) * altura(11));   // título nunca fica sozinho no fim da página
         fonte(13, 'bold'); texto(t, 13); if (t.length) y += 1;
         fonte(11); texto(corpo, 11); y += 5;
@@ -124,14 +131,14 @@ const RelatorioPDF = (() => {
       const hLeg = leg.length ? 2 + leg.length * altura(9.5) : 0;
       if (b.tipo === 'imagem') {
         img = await recortada(b);
-        if (b.tam === 'f') { paginaInteira(b, img); continue; }
+        if (b.tam === 'f') { paginaInteira(b, img, tituloSolto); tituloSolto = ''; continue; }
         h = w / img.r;
       } else {
         h = w * 9 / 16;
         const url = info.capaDe(b.url);
         if (url) try { capa = tela(await abrirImagem(url, true), 960, 540); } catch { /* sem internet ou bloqueado: fica o fundo escuro */ }
       }
-      const hLink = b.tipo === 'video' ? 5 : 0, max = FIM - TOPO - hLeg - hLink;
+      const quadro = info.quadroDe(b), hLink = b.tipo === 'video' || quadro ? 5 : 0, max = FIM - TOPO - hLeg - hLink;
       const wi = h > max ? w * max / h : w; h = Math.min(h, max);
       empilhar({ w, h: h + hLeg + hLink, pintar: (x, y0) => {
         if (img) {
@@ -146,7 +153,7 @@ const RelatorioPDF = (() => {
           p.link(x, y0, wi, h, { url: b.url });
         }
         let yy = y0 + h;
-        if (hLink) {
+        if (quadro) { linkQuadro(quadro, x, yy + 4.5); yy += hLink; } else if (hLink) {
           fonte(8.5, 'normal', [160, 18, 18]);
           let t = limpo(b.url);
           if (p.getTextWidth(t) > w) { while (t && p.getTextWidth(t + '...') > w) t = t.slice(0, -1); t += '...'; }
