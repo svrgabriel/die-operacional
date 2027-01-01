@@ -43,4 +43,5 @@ footer{flex:none;padding:14px var(--lado);border-top:1px solid var(--line);color
   .olho{order:-1;width:118%;margin-left:-9%}
   .grupos{grid-template-columns:minmax(0,1fr)}
 }
+@media (max-width:420px){.menu{gap:8px}.menu a{font-size:16.5px}}
 @media (prefers-reduced-motion:reduce){#iris{transition:none}}
