@@ -8,6 +8,7 @@ Site da DIE, corporação BOPE do Legacy RP (Multi Theft Auto).
 | Operacional: investigações, mapas e relatórios, com login | `operacional.html` |
 | Registrar QRA, com login | `registrar-qra.html` |
 | Inscrição, sem login | `inscricao.html` |
+| Corregedoria, um site à parte (veja abaixo) | `corregedoria/` |
 
 O Operacional ficava em `index.html`. Os links de relatório antigos (`/#relatorio=...` e `/#quadro=...`) continuam valendo: a página inicial os encaminha para `operacional.html`. Não remova esse trecho. O visual da página inicial fica em `css/portal.css`.
 
@@ -77,13 +78,24 @@ A aba "Relatórios" (`js/relatorios.js`) cria relatórios de operação, investi
 - O link mostra sempre a versão atual: o navegador de quem criou publica de novo, com o mesmo código, alguns segundos depois de cada mudança. Com o site dessa conta fechado, a mudança sai na próxima entrada.
 - Um quadro dentro de um relatório acompanha a investigação: o bloco guarda o conteúdo do quadro e a imagem é desenhada na hora.
 
+## Corregedoria
+
+A pasta `corregedoria/` é outro site, em https://corregedoria-bope.web.app: página inicial com a tabela de advertências (`index.html`), pedido de tag do recruta, sem login (`tag.html`), e o sistema (`sistema.html`). Usa o mesmo banco, em `corregedoria/`, e não lê nem grava nada da DIE.
+
+- **Contas:** separadas das da DIE. Só o admin é o mesmo, com a mesma senha. O admin cria as contas e é o único que apaga blacklist e advertências. O corregedor cuida dos registros de todos. O militar bate o próprio ponto, pede ausência e vê as próprias advertências.
+- **Ausência:** mínimo de 3 dias. `situacao` só muda quando alguém responde; em `analise` há mais de 12 horas, vale como aprovada (`sitAusencia`). As regras não aceitam resposta depois disso.
+- **Ponto:** `pontos/<conta>/<id>` tem início, fim e pausas, sempre com a hora do Firebase. `emServico/<conta>` aponta o ponto aberto e `ultimo/<conta>` guarda a hora do último, para a lista de quem está há 72 h sem ponto.
+- **Advertências:** `advertencias/<conta>`, ou `advertencias/externo` quando o RG não é de nenhuma conta. A tabela fica em `js/infracoes.js`.
+- **Imagens:** desenhadas no navegador (`js/atos.js`).
+- **Bot do Discord (ainda não existe):** pode ler e gravar nos mesmos lugares. Cada registro tem `origem`: `site` ou `bot`.
+
 ## Publicação
 
 Cada mudança na `main` vai sozinha para os dois endereços. O GitHub Pages publica por conta própria; o Firebase, por `.github/workflows/site-firebase.yml`, com a mesma chave das regras do banco (veja abaixo). O resultado aparece na aba Actions. Se falhar antes do último passo, a versão anterior continua no ar.
 
 - Os dados são os mesmos nos dois, mas o que fica no navegador não passa de um para o outro: login, rascunho de registro e protocolo salvo.
 - O endereço do GitHub continua valendo por causa dos links de relatório já enviados. Não desative.
-- O README, as regras e os arquivos que começam com ponto não vão para o Firebase.
+- O README, as regras e os arquivos que começam com ponto não vão para o Firebase. A pasta `corregedoria/` vai só para o endereço dela.
 
 ## Regras do banco
 
