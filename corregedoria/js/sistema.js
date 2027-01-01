@@ -89,12 +89,11 @@
   /* ---------- páginas ---------- */
   const PAGINAS = {
     async painel() {
-      const [aus, tags, serv, ult] = await Promise.all(['ausencias', 'tags', 'emServico', 'ultimo'].map((x) => pedir('GET', x)));
-      const pend = ausencias(aus).filter((a) => sitAusencia(a) === 'analise'), pt = lista(tags).filter((t) => t.situacao === 'analise'), sp = semPonto(ult, serv, aus), fora = ativos().filter((c) => ausente(ausencias({ [c.id]: aus?.[c.id] })));
+      const [aus, serv, ult] = await Promise.all(['ausencias', 'emServico', 'ultimo'].map((x) => pedir('GET', x)));
+      const pend = ausencias(aus).filter((a) => sitAusencia(a) === 'analise'), sp = semPonto(ult, serv, aus), fora = ativos().filter((c) => ausente(ausencias({ [c.id]: aus?.[c.id] })));
       const sec = (t, ls, v) => { const s = el('section'); s.append(el('h2', '', `${t} (${ls.length})`), ...(ls.length ? ls : [vazio(v)])); return s; }, g = el('div', 'avisos');
       g.append(
         sec('Ausências para responder', pend.map((a) => linhaAusencia(a)), 'Nenhuma ausência esperando resposta.'),
-        sec('Pedidos de tag', pt.length ? [linha(pt.length === 1 ? '1 pedido esperando' : `${pt.length} pedidos esperando`, [], [botao('Ver pedidos', () => abrir('tags'))])] : [], 'Nenhum pedido de tag esperando.'),
         sec('Há 3 dias ou mais sem ponto', sp.map(({ c, dias }) => linha(nomeDe(c), [`${dias} dias sem registrar ponto`], [botao('Copiar aviso', () => copiar(`@${nomeDe(c)} está há ${dias} dias sem registrar ponto!`, 'Aviso copiado.'))])), 'Todos os militares estão em dia.'),
         sec('Em serviço agora', Object.keys(serv || {}).map((id) => linha(contaDe(id) ? nomeDe(contaDe(id)) : 'Conta removida', [])), 'Ninguém em serviço.'),
         sec('Ausentes', fora.map((c) => linha(nomeDe(c), [])), 'Ninguém ausente.'));
@@ -180,16 +179,11 @@
       return [...titulo('Bate-ponto', chefia() ? 'Os pontos de todos os militares.' : 'Não esqueça de fechar seu ponto ao terminar o patrulhamento.'), ...saida];
     },
 
+    /* Só leitura: pedir e aprovar a tag acontece no Discord, pelo bot, que grava em corregedoria/tags */
     async tags() {
-      const [t, fechada, bl] = await Promise.all([pedir('GET', 'tags'), pedir('GET', 'tagFechada'), pedir('GET', 'blacklist')]), ruim = new Map(lista(bl).map((b) => [b.rg, b]));
-      const responder = (p, situacao) => (b) => fazer(b, () => pedir('PATCH', 'tags/' + p.id, { situacao, por: eu.usuario }), situacao === 'aprovada' ? 'Tag aprovada. Coloque o apelido no Discord.' : 'Pedido recusado.');
-      const ls = lista(t).sort((a, b) => (b.situacao === 'analise') - (a.situacao === 'analise') || maisNovo(a, b)), bar = el('div', 'barra');
-      bar.append(el('p', '', fechada ? 'Os pedidos estão fechados.' : 'Os pedidos estão abertos na página "Solicitar Tag".'), botao(fechada ? 'Abrir pedidos' : 'Fechar pedidos', (b) => fazer(b, () => pedir(fechada ? 'DELETE' : 'PUT', 'tagFechada', fechada ? undefined : true), fechada ? 'Pedidos abertos.' : 'Pedidos fechados.')));
-      return [...titulo('Pedidos de tag', 'Recrutas que pediram a tag.'), bar, pesquisa('Pedidos', ls.map((p) => [`${p.nome} ${p.rg} ${p.discord}`, p]), (p) => {
-        const ap = apelidoCompleto('RCT', p.nome, p.rg), b = ruim.get(p.rg);
-        return linha(ap, [`Discord: ${p.discord}`, b && el('p', 'grave', `Atenção: este RG está na blacklist (${b.nome}).`), el('p', 'etq ' + p.situacao, SIT[p.situacao]), miudo(`Pedido em ${diaHora(p.criado)}` + (p.por ? `, respondido por ${p.por}` : ''))],
-          [botao('Copiar apelido', () => copiar(ap, 'Apelido copiado.')), ...(p.situacao === 'analise' ? [botao('Aprovar', responder(p, 'aprovada'), 'verde'), botao('Recusar', responder(p, 'recusada'), 'danger')] : [botao('Excluir', (x) => fazer(x, () => pedir('DELETE', 'tags/' + p.id), 'Pedido excluído.'), 'danger')])]);
-      }, 'Nenhum pedido de tag.')];
+      const ls = lista(await pedir('GET', 'tags')).sort(maisNovo);
+      return [...titulo('Registro de tags', 'Os pedidos de tag feitos no Discord. Aqui é só consulta.'), pesquisa('Pedidos', ls.map((p) => [`${p.nome} ${p.rg} ${p.discord} ${SIT[p.situacao]}`, p]), (p) =>
+        linha(apelidoCompleto('RCT', p.nome, p.rg), [`Discord: ${p.discord}`, el('p', 'etq ' + p.situacao, SIT[p.situacao]), miudo(`Pedido em ${diaHora(p.criado)}` + (p.por ? `, respondido por ${p.por}` : ''))]), 'Nenhum pedido ainda. Eles aparecem aqui quando o bot do Discord estiver funcionando.')];
     },
 
     async contas() {
@@ -260,7 +254,7 @@
   }
 
   /* ---------- navegação ---------- */
-  const ABAS = { painel: 'Painel', blacklist: 'Blacklist', advertencias: 'Advertências', ausencias: 'Ausências', ponto: 'Bate-ponto', tags: 'Pedidos de tag', contas: 'Contas' };
+  const ABAS = { painel: 'Painel', blacklist: 'Blacklist', advertencias: 'Advertências', ausencias: 'Ausências', ponto: 'Bate-ponto', tags: 'Registro de tags', contas: 'Contas' };
   const minhasAbas = () => (eu.cargo === 'admin' ? Object.keys(ABAS) : eu.cargo === 'corregedor' ? Object.keys(ABAS).filter((a) => a !== 'contas') : ['ponto', 'ausencias', 'advertencias']);
   async function abrir(qual, parado) {
     const v = ++vez, pg = $('pagina'), topo = parado ? pg.scrollTop : 0; area = qual; clearInterval(tick);
@@ -280,7 +274,7 @@
   }
   async function contar() {
     try {
-      const [aus, tags] = await Promise.all([pedir('GET', 'ausencias'), pedir('GET', 'tags')]), n = { ausencias: ausencias(aus).filter((a) => sitAusencia(a) === 'analise').length, tags: lista(tags).filter((t) => t.situacao === 'analise').length };
+      const aus = await pedir('GET', 'ausencias'), n = { ausencias: ausencias(aus).filter((a) => sitAusencia(a) === 'analise').length };
       for (const b of $('abas').children) { const k = n[b.dataset.area]; b.querySelector('b')?.remove(); if (k) { const x = el('b', '', k); x.title = 'esperando resposta'; b.append(x); } }
     } catch { /* tenta de novo na próxima */ }
   }
