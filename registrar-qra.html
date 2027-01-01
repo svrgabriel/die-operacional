@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Registrar QRA | BOPE - DIE</title>
-<meta name="description" content="Registro de apreensões e indivíduos do BOPE no Legacy RP. Entrada com login.">
+<meta name="description" content="Registro de apreensões e alvos de interesse do BOPE no Legacy RP. Entrada com login.">
 <link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
 <link rel="apple-touch-icon" href="img/icone-192.png">
-<link rel="stylesheet" href="css/portal.css?v=53">
-<link rel="stylesheet" href="css/registro.css?v=53">
-<link rel="stylesheet" href="css/registrados.css?v=53">
+<link rel="stylesheet" href="css/portal.css?v=54">
+<link rel="stylesheet" href="css/registro.css?v=54">
+<link rel="stylesheet" href="css/registrados.css?v=54">
 <script>if (parent !== window) document.documentElement.classList.add('dentro');</script>
 </head>
 <body>
@@ -58,7 +58,7 @@
       </div>
       <div class="opcoes">
         <button type="button" data-tipo="apreensao"><strong>Registrar apreensão</strong><span>Indivíduo que foi julgado e encarcerado.</span></button>
-        <button type="button" data-tipo="individuo"><strong>Registrar indivíduo</strong><span>Alvo de investigação ou qualquer propósito futuro.</span></button>
+        <button type="button" data-tipo="individuo"><strong>Registrar alvo de interesse</strong><span>Alvo de investigação ou qualquer propósito futuro.</span></button>
       </div>
       <button id="ajudaAbrir" class="ajuda-link" type="button" aria-haspopup="dialog">Não sabe como preencher? Veja como criar um registro</button>
     </section>
@@ -158,9 +158,9 @@
   <div class="ajuda-topo"><h2 id="ajudaTit" tabindex="-1" autofocus>Como criar um registro</h2><button class="simples ajuda-fechar" type="button">Fechar</button></div>
   <div class="ajuda-corpo">
     <ol>
-      <li>Escolha <strong>Registrar apreensão</strong>, para quem foi julgado e encarcerado, ou <strong>Registrar indivíduo</strong>, para um alvo de investigação ou uso futuro.</li>
+      <li>Escolha <strong>Registrar apreensão</strong>, para quem foi julgado e encarcerado, ou <strong>Registrar alvo de interesse</strong>, para quem está sendo investigado ou pode ser útil no futuro.</li>
       <li>Preencha os campos e coloque as fotos, como nos exemplos abaixo.</li>
-      <li>Não sabe tudo sobre o indivíduo? Em Registrar indivíduo, use <strong>Completar informações não preenchidas</strong>.</li>
+      <li>Não sabe tudo sobre o alvo? Em Registrar alvo de interesse, use <strong>Completar informações não preenchidas</strong>.</li>
       <li>Clique em <strong>Registrar</strong>. Se parar no meio, o rascunho fica salvo neste navegador.</li>
     </ol>
     <h3>Fotos</h3>
@@ -171,12 +171,12 @@
     </div>
     <h3>Campos</h3>
     <dl>
-      <dt>QRA</dt><dd>Nome do indivíduo sendo apreendido ou registrado. Em Registrar indivíduo, pode ser o apelido.</dd>
+      <dt>QRA</dt><dd>Nome do indivíduo sendo apreendido ou registrado. Em Registrar alvo de interesse, pode ser o apelido.</dd>
       <dt>RG</dt><dd>RG do indivíduo sendo apreendido ou registrado. Só números, até 8.</dd>
       <dt>Data</dt><dd>Dia da apreensão ou do registro. Já vem com a data de hoje.</dd>
       <dt>Artigo(s)</dt><dd>Os artigos pelos quais o indivíduo foi julgado na cidade. Só na apreensão.</dd>
       <dt>Itens ilícitos <span>(opcional)</span></dt><dd>Itens ilegais que estavam na mochila dele, com a quantidade. Coloque apenas os ilegais.</dd>
-      <dt>Telefone <span>(opcional)</span></dt><dd>Telefone do indivíduo, com 6 números: 000-000. Só em Registrar indivíduo.</dd>
+      <dt>Telefone <span>(opcional)</span></dt><dd>Telefone do indivíduo, com 6 números: 000-000. Só em Registrar alvo de interesse.</dd>
       <dt>Afiliação <span>(opcional)</span></dt><dd>O indivíduo faz parte de algum grupo? Gangue, facção, família, etc.</dd>
       <dt>Placa do veículo <span>(opcional)</span></dt><dd>Placa do veículo que o indivíduo estava usando. Até 8 letras e números.</dd>
       <dt>Modelo do veículo <span>(opcional)</span></dt><dd>Nome ou modelo do veículo que ele estava usando.</dd>
@@ -196,7 +196,7 @@
 <dialog id="completarPop" class="ajuda" aria-labelledby="completarTit">
   <div class="ajuda-topo"><h2 id="completarTit" tabindex="-1" autofocus>Para que serve?</h2><button class="simples ajuda-fechar" type="button">Fechar</button></div>
   <div class="ajuda-corpo">
-    <p>O registro de indivíduo guarda, no banco de dados da DIE, suspeitos que podem ter ligação com operações futuras. Por isso vale a pena registrar mesmo quando você ainda não sabe tudo sobre a pessoa.</p>
+    <p>O registro de alvo de interesse guarda, no banco de dados da DIE, suspeitos que podem ter ligação com operações futuras. Por isso vale a pena registrar mesmo quando você ainda não sabe tudo sobre a pessoa.</p>
     <p>O botão <strong>Completar informações não preenchidas</strong> preenche o que falta nos campos obrigatórios:</p>
     <ul>
       <li>QRA e RG vazios recebem <strong>N/A</strong>, que quer dizer "não informado".</li>
@@ -208,11 +208,11 @@
 </dialog>
 <input id="arquivo" type="file" accept=".png,.jpg,.jpeg,.webp" hidden>
 
-<script src="js/config.js?v=53"></script>
-<script src="js/auth.js?v=53"></script>
-<script src="js/equipe.js?v=53"></script>
-<script src="js/registrados.js?v=53"></script>
-<script src="js/artigos.js?v=53"></script>
-<script src="js/registro.js?v=53"></script>
+<script src="js/config.js?v=54"></script>
+<script src="js/auth.js?v=54"></script>
+<script src="js/equipe.js?v=54"></script>
+<script src="js/registrados.js?v=54"></script>
+<script src="js/artigos.js?v=54"></script>
+<script src="js/registro.js?v=54"></script>
 </body>
 </html>

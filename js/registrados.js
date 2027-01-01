@@ -3,7 +3,7 @@
    A foto usada em um quadro ou relatório é copiada para ele: aluno e link com código veem, e excluir o registro não a apaga. */
 const Registrados = (() => {
   const NA = 'N/A';   // campo obrigatório que ficou para completar depois
-  const TIPOS = { apreensao: 'Apreensão', individuo: 'Indivíduo' };
+  const TIPOS = { apreensao: 'Apreensão', individuo: 'Alvo de interesse' };
   const simples = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const ler = async () => Object.entries(await Equipe.pedir('GET', 'die/registros') || {}).map(([id, r]) => ({ id, ...r, artigos: Object.values(r.artigos || {}), itens: Object.values(r.itens || {}) })).sort((a, b) => ordem(b) - ordem(a) || b.criado - a.criado);
   /* Data do registro: a escolhida por quem registrou ou, sem ela, o dia em que foi feito */
@@ -36,7 +36,7 @@ const Registrados = (() => {
   function filtros(id, cls, aberto, mudou) {
     let tipo = '';
     const cx = el('div', 'reg-filtros'), g = el('div', 'reg-tipos'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Filtrar por tipo');
-    const tipos = [['', 'Todos'], ['apreensao', 'Apreensões'], ['individuo', 'Indivíduos']].map(([t, nome]) => {
+    const tipos = [['', 'Todos'], ['apreensao', 'Apreensões'], ['individuo', 'Alvos de interesse']].map(([t, nome]) => {
       const b = el('button', cls, nome); b.type = 'button'; b.dataset.regTipo = t; b.setAttribute('aria-pressed', t === tipo);
       b.onclick = () => { porTipo(t); mudou(); };
       return b;

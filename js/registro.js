@@ -1,9 +1,9 @@
-/* Registrar QRA. Qualquer conta registra uma apreensão ou um indivíduo; quem consulta está em CONSULTA e, de verdade, nas regras do banco.
+/* Registrar QRA. Qualquer conta registra uma apreensão ou um alvo de interesse (no código e no banco, 'individuo'); quem consulta está em CONSULTA e, de verdade, nas regras do banco.
    Cada registro fica em die/registros/<id>; as fotos ficam à parte, em die/registrosFotos/<id>, e só são baixadas ao abrir. */
 const CONSULTA = ['admin', 'membro'];
 const TIPOS = {
   apreensao: { titulo: 'Registrar apreensão', editar: 'Editar apreensão', feito: 'Apreensão registrada' },
-  individuo: { titulo: 'Registrar indivíduo', editar: 'Editar indivíduo', feito: 'Indivíduo registrado' },   // sem artigos e sem foto do bolso
+  individuo: { titulo: 'Registrar alvo de interesse', editar: 'Editar alvo de interesse', feito: 'Alvo de interesse registrado' },   // sem artigos e sem foto do bolso
 };
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -217,7 +217,7 @@ $('telefone').oninput = () => {
   $('telefone').value = n.length > 3 ? n.slice(0, 3) + '-' + n.slice(3) : n;
   if (!n || n.length === 6) erro('telefone', '');
 };
-/* Só no tipo indivíduo: o obrigatório que falta vira N/A, ou uma imagem com interrogação, para alguém completar depois */
+/* Só no alvo de interesse: o obrigatório que falta vira N/A, ou uma imagem com interrogação, para alguém completar depois */
 const { NA } = Registrados;
 function fotoVazia() {
   const c = el('canvas'), x = c.getContext('2d'); c.width = c.height = 600;
@@ -306,7 +306,7 @@ $('novo').addEventListener('input', mudou);
 addEventListener('pagehide', salvarRascunho);
 document.addEventListener('visibilitychange', () => { if (document.hidden) salvarRascunho(); });
 
-const nomeDe = (r) => `${r.tipo === 'individuo' ? 'Indivíduo' : 'Apreensão'}: ${r.textos.qra.trim() || 'sem QRA'}${r.textos.rg ? ', RG ' + r.textos.rg : ''}`;
+const nomeDe = (r) => `${r.tipo === 'individuo' ? 'Alvo de interesse' : 'Apreensão'}: ${r.textos.qra.trim() || 'sem QRA'}${r.textos.rg ? ', RG ' + r.textos.rg : ''}`;
 const naTelaOuGuardado = async () => (temNovo() ? retrato() : Rascunho.ler(me.mid));
 async function pintarRascunho() {
   const r = await naTelaOuGuardado(), cx = $('rascunho');
