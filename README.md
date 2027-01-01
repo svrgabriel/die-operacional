@@ -80,12 +80,13 @@ A aba "Relatórios" (`js/relatorios.js`) cria relatórios de operação, investi
 
 ## Corregedoria
 
-A pasta `corregedoria/` é outro site, em https://corregedoria-bope.web.app: página inicial com a tabela de advertências (`index.html`), pedido de tag do recruta, sem login (`tag.html`), e o sistema (`sistema.html`). Usa o mesmo banco, em `corregedoria/`, e não lê nem grava nada da DIE.
+A pasta `corregedoria/` é outro site, em https://corregedoria-bope.web.app: página inicial com a tabela de advertências (`index.html`) e o sistema (`sistema.html`). Usa o mesmo banco, em `corregedoria/`, e não lê nem grava nada da DIE.
 
 - **Contas:** separadas das da DIE. Só o admin é o mesmo, com a mesma senha. O admin cria as contas e é o único que apaga blacklist e advertências. O corregedor cuida dos registros de todos. O militar bate o próprio ponto, pede ausência e vê as próprias advertências.
 - **Ausência:** mínimo de 3 dias. `situacao` só muda quando alguém responde; em `analise` há mais de 12 horas, vale como aprovada (`sitAusencia`). As regras não aceitam resposta depois disso.
 - **Ponto:** `pontos/<conta>/<id>` tem início, fim e pausas, sempre com a hora do Firebase. `emServico/<conta>` aponta o ponto aberto e `ultimo/<conta>` guarda a hora do último, para a lista de quem está há 72 h sem ponto.
 - **Advertências:** `advertencias/<conta>`, ou `advertencias/externo` quando o RG não é de nenhuma conta. A tabela fica em `js/infracoes.js`.
+- **Tags:** pedir e aprovar é só no Discord, pelo bot, que grava em `tags/<id>` (`criado`, `nome`, `rg`, `discord`, `situacao`, `por`, `origem`). O site só mostra, e as regras não deixam ninguém gravar por ele.
 - **Imagens:** desenhadas no navegador (`js/atos.js`).
 - **Bot do Discord (ainda não existe):** pode ler e gravar nos mesmos lugares. Cada registro tem `origem`: `site` ou `bot`.
 

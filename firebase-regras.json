@@ -531,42 +531,8 @@
           }
         }
       },
-      "tagFechada": {
-        ".read": true,
-        ".write": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
-        ".validate": "newData.val() === true"
-      },
       "tags": {
-        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
-        "$id": {
-          ".write": "(auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && data.exists() && (!newData.exists() || (newData.child('criado').val() === data.child('criado').val() && newData.child('nome').val() === data.child('nome').val() && newData.child('rg').val() === data.child('rg').val() && newData.child('discord').val() === data.child('discord').val()))) || (!data.exists() && newData.exists() && newData.child('situacao').val() === 'analise' && newData.child('criado').val() === now && !newData.hasChild('por') && !root.child('corregedoria/tagFechada').exists())",
-          ".validate": "$id.matches(/^[0-9a-f]{24}$/) && newData.hasChildren(['criado', 'nome', 'rg', 'discord', 'situacao']) && newData.child('nome').val().length + newData.child('rg').val().length <= 23",
-          "criado": {
-            ".validate": "newData.val() === now || newData.val() === data.val()"
-          },
-          "nome": {
-            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 22"
-          },
-          "rg": {
-            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,8}$/)"
-          },
-          "discord": {
-            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 40"
-          },
-          "por": {
-            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
-          },
-          "origem": {
-            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10"
-          },
-          "situacao": {
-            ".read": true,
-            ".validate": "newData.val() === 'analise' || newData.val() === 'aprovada' || newData.val() === 'recusada'"
-          },
-          "$outro": {
-            ".validate": false
-          }
-        }
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))"
       }
     }
   }
