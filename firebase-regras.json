@@ -302,10 +302,10 @@
             "$n": {
               ".validate": "$n.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['p', 'r'])",
               "p": {
-                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000"
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 3000"
               },
               "r": {
-                ".validate": "newData.isString() && newData.val().length <= 4100"
+                ".validate": "newData.isString() && newData.val().length <= 5000"
               },
               "$outro": {
                 ".validate": false

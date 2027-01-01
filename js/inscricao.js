@@ -28,11 +28,8 @@ function montar(i) {
   atual = i;
   $('titulo').textContent = i.form.titulo; $('texto').textContent = i.form.texto || '';
   $('prazo').textContent = `Inscrições abertas até ${quando(i.fecha)}, horário de Brasília.`;
-  campos = [];
-  $('perguntas').replaceChildren(...Object.values(i.form.perguntas).map((p, n) => {
-    if (p.tipo === 'bloco') return el('h2', 'bloco-tit', p.texto);
-    const c = campo(p, n, antes.get(p.texto) || []); campos.push(c); return c.caixa;
-  }));
+  campos = Object.values(i.form.perguntas).map((p, n) => campo(p, n, antes.get(p.texto) || []));
+  $('perguntas').replaceChildren(...campos.map((c) => c.caixa));
 }
 function campo(p, n, antes) {
   const id = 'p' + n, escolha = p.tipo === 'uma' || p.tipo === 'varias';
@@ -46,7 +43,7 @@ function campo(p, n, antes) {
       i.setAttribute('aria-describedby', erro.id); l.append(i, el('span', '', o)); caixa.append(l); return i;
     });
   } else {
-    const i = el(p.tipo === 'longa' ? 'textarea' : 'input'); i.id = nome.htmlFor = id; i.maxLength = p.tipo === 'longa' ? 2000 : 200;
+    const i = el(p.tipo === 'longa' ? 'textarea' : 'input'); i.id = nome.htmlFor = id; i.maxLength = p.tipo === 'longa' ? 5000 : 300;
     if (p.tipo === 'longa') i.rows = 5;
     i.value = antes[0] || ''; i.setAttribute('aria-describedby', erro.id); caixa.append(i); entradas = [i];
   }
