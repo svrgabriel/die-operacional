@@ -32,3 +32,4 @@
 #responsaveis strong,#consultaRes .contato strong{display:inline;font:inherit;font-weight:700;user-select:all}
 .contato{display:block;margin-top:6px}
 .duvida{display:block;margin-top:12px}
+.insc .pergunta>label:not(.opcao),.pergunta>legend{white-space:pre-line}

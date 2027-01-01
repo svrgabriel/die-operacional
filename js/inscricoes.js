@@ -4,7 +4,7 @@
 const Inscricoes = (() => {
   const TIPOS = { curta: 'Resposta curta', longa: 'Resposta longa', uma: 'Escolher uma opção', varias: 'Escolher várias opções' };
   const SITUACOES = { analise: 'Em análise', aprovada: 'Aprovada', reprovada: 'Reprovada' };
-  const MAX = 60;
+  const MAX = 60, MAX_TEXTO = 3000;   // o mesmo limite de texto está em firebase-regras.json
   const BR = { timeZone: 'America/Sao_Paulo' };   // o prazo é sempre no horário de Brasília, qualquer que seja o do computador
   const quando = (ms) => `${new Date(ms).toLocaleDateString('pt-BR', BR)} às ${new Date(ms).toLocaleTimeString('pt-BR', { ...BR, hour: '2-digit', minute: '2-digit' })}`;
   const formatar = (n) => n.replace(/(\d{4})(?=\d)/g, '$1-');
@@ -34,9 +34,9 @@ const Inscricoes = (() => {
   function cartao(p, n) {
     const c = el('fieldset', 'insc-perg'), id = 'inscP' + n;
     const campo = (rotulo, i, sufixo) => { const d = el('div'), l = el('label', '', rotulo); i.id = l.htmlFor = id + sufixo; d.append(l, i); return d; };
-    const t = el('input'); t.value = p.texto; t.maxLength = 300; t.autocomplete = 'off'; t.oninput = () => { p.texto = t.value; };
+    const t = el('textarea', 'insc-texto'); t.value = p.texto; const altura = () => { t.rows = Math.max(1, Math.ceil(t.value.length / 70)); }; altura(); t.oninput = () => { p.texto = t.value; altura(); };   // sem maxLength: ele corta sem avisar
     const s = el('select'); for (const [k, v] of Object.entries(TIPOS)) s.append(new Option(v, k, false, k === p.tipo));
-    const o = el('textarea'); o.rows = 4; o.value = p.opcoes; o.maxLength = 2000; o.oninput = () => { p.opcoes = o.value; };
+    const o = el('textarea'); o.rows = 4; o.value = p.opcoes; o.maxLength = 4000; o.oninput = () => { p.opcoes = o.value; };
     const co = campo('Opções, uma por linha', o, 'Opcoes'); co.hidden = !temOpcoes(p);
     s.onchange = () => { p.tipo = s.value; co.hidden = !temOpcoes(p); };
     const linha = el('div', 'insc-linha'); linha.append(campo('Pergunta', t, 'Texto'), campo('Tipo de resposta', s, 'Tipo'));
@@ -58,6 +58,7 @@ const Inscricoes = (() => {
     if (!f.perguntas.length) return falha('Adicione pelo menos uma pergunta.', 'inscMais');
     for (const [n, p] of f.perguntas.entries()) {
       if (!p.texto) return falha(`Escreva a pergunta ${n + 1}.`, `inscP${n}Texto`);
+      if (p.texto.length > MAX_TEXTO) return falha(`A pergunta ${n + 1} tem ${p.texto.length} caracteres, e o limite é ${MAX_TEXTO}.`, `inscP${n}Texto`);
       if (f.perguntas.findIndex((q) => q.texto === p.texto) !== n) return falha(`A pergunta ${n + 1} repete outra.`, `inscP${n}Texto`);
       if (p.opcoes && p.opcoes.length < 2) return falha(`Escreva pelo menos duas opções na pergunta ${n + 1}, uma em cada linha.`, `inscP${n}Opcoes`);
       if (p.opcoes?.length > 30) return falha(`A pergunta ${n + 1} tem mais de 30 opções.`, `inscP${n}Opcoes`);
