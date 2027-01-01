@@ -317,6 +317,257 @@
           }
         }
       }
+    },
+    "corregedoria": {
+      "logins": {
+        "$usuario": {
+          ".read": true,
+          ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com'",
+          ".validate": "newData.isString() && $usuario.matches(/^[a-z0-9_-]{3,20}$/)"
+        }
+      },
+      "uids": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || auth.token.email === 'admin@die-operacional.example.com')",
+          ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com'",
+          ".validate": "newData.isString()"
+        }
+      },
+      "contas": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        "$mid": {
+          ".read": "auth != null && root.child('corregedoria/uids/' + auth.uid).val() === $mid",
+          ".write": "auth != null && auth.token.email === 'admin@die-operacional.example.com' && $mid !== 'admin' && $mid !== 'externo'",
+          ".validate": "newData.hasChildren(['usuario', 'cargo', 'nome', 'rg', 'posto', 'criado']) && (newData.child('cargo').val() === 'corregedor' || newData.child('cargo').val() === 'militar')",
+          "nome": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+          },
+          "rg": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,8}$/)"
+          },
+          "posto": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
+          }
+        }
+      },
+      "blacklist": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        "$id": {
+          ".write": "auth != null && ((auth.token.email === 'admin@die-operacional.example.com' && !newData.exists()) || ((auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && !data.exists() && newData.exists() && $id.length <= 40))",
+          ".validate": "newData.hasChildren(['criado', 'por', 'nome', 'rg', 'posto', 'motivo', 'assina', 'assinaPosto'])",
+          "criado": {
+            ".validate": "newData.val() === now || newData.val() === data.val()"
+          },
+          "por": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+          },
+          "nome": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+          },
+          "rg": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,8}$/)"
+          },
+          "posto": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
+          },
+          "motivo": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 400"
+          },
+          "assina": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+          },
+          "assinaPosto": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+          },
+          "origem": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10"
+          },
+          "$outro": {
+            ".validate": false
+          }
+        }
+      },
+      "advertencias": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        "$mid": {
+          ".read": "auth != null && root.child('corregedoria/uids/' + auth.uid).val() === $mid",
+          "$id": {
+            ".write": "auth != null && ((auth.token.email === 'admin@die-operacional.example.com' && !newData.exists()) || ((auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && !data.exists() && newData.exists() && $id.length <= 40 && ($mid === 'externo' || root.child('corregedoria/contas/' + $mid).exists())))",
+            ".validate": "newData.hasChildren(['criado', 'por', 'nome', 'rg', 'posto', 'grau', 'item', 'infracao', 'assina', 'assinaPosto'])",
+            "criado": {
+              ".validate": "newData.val() === now || newData.val() === data.val()"
+            },
+            "por": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+            },
+            "nome": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+            },
+            "rg": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,8}$/)"
+            },
+            "posto": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 30"
+            },
+            "grau": {
+              ".validate": "newData.val() === 'leve' || newData.val() === 'media' || newData.val() === 'grave'"
+            },
+            "item": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 99"
+            },
+            "infracao": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+            },
+            "observacao": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 400"
+            },
+            "exoneracao": {
+              ".validate": "newData.val() === true && newData.parent().child('grau').val() === 'grave'"
+            },
+            "assina": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "assinaPosto": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "origem": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "ausencias": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        "$mid": {
+          ".read": "auth != null && root.child('corregedoria/uids/' + auth.uid).val() === $mid",
+          "$id": {
+            ".write": "auth != null && (((auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && !newData.exists()) || (root.child('corregedoria/uids/' + auth.uid).val() === $mid && !newData.exists() && data.child('situacao').val() === 'analise') || (!data.exists() && newData.child('criado').val() === now && $id.length <= 40 && root.child('corregedoria/contas/' + $mid).exists() && ((root.child('corregedoria/uids/' + auth.uid).val() === $mid && newData.child('situacao').val() === 'analise' && newData.child('ida').val() >= now - 172800000) || ((auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && root.child('corregedoria/uids/' + auth.uid).val() !== $mid && newData.child('situacao').val() === 'aprovada'))) || (data.exists() && newData.exists() && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && root.child('corregedoria/uids/' + auth.uid).val() !== $mid && data.child('situacao').val() === 'analise' && data.child('criado').val() > now - 43200000 && newData.child('situacao').val() !== 'analise' && newData.child('criado').val() === data.child('criado').val() && newData.child('ida').val() === data.child('ida').val() && newData.child('retorno').val() === data.child('retorno').val() && newData.child('motivo').val() === data.child('motivo').val()))",
+            ".validate": "newData.hasChildren(['criado', 'ida', 'retorno', 'motivo', 'situacao']) && newData.child('retorno').val() >= newData.child('ida').val() + 259200000",
+            "criado": {
+              ".validate": "newData.val() === now || newData.val() === data.val()"
+            },
+            "ida": {
+              ".validate": "newData.isNumber()"
+            },
+            "retorno": {
+              ".validate": "newData.isNumber()"
+            },
+            "motivo": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+            },
+            "situacao": {
+              ".validate": "newData.val() === 'analise' || newData.val() === 'aprovada' || newData.val() === 'recusada'"
+            },
+            "por": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+            },
+            "origem": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "emServico": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        "$mid": {
+          ".read": "auth != null && root.child('corregedoria/uids/' + auth.uid).val() === $mid",
+          ".write": "auth != null && (((auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && !newData.exists()) || (root.child('corregedoria/uids/' + auth.uid).val() === $mid && ((!data.exists() && newData.exists() && newData.parent().parent().child('pontos/' + $mid + '/' + newData.val() + '/inicio').val() === now) || (data.exists() && !newData.exists() && newData.parent().parent().child('pontos/' + $mid + '/' + data.val() + '/fim').exists()))))",
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        }
+      },
+      "ultimo": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        "$mid": {
+          ".read": "auth != null && root.child('corregedoria/uids/' + auth.uid).val() === $mid",
+          ".write": "auth != null && root.child('corregedoria/uids/' + auth.uid).val() === $mid",
+          ".validate": "newData.val() === now"
+        }
+      },
+      "pontos": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        "$mid": {
+          ".read": "auth != null && root.child('corregedoria/uids/' + auth.uid).val() === $mid",
+          "$id": {
+            ".write": "auth != null && (((auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && !newData.exists()) || (root.child('corregedoria/uids/' + auth.uid).val() === $mid && !data.exists() && newData.exists() && !root.child('corregedoria/emServico/' + $mid).exists() && newData.parent().parent().parent().child('emServico/' + $mid).val() === $id && newData.child('inicio').val() === now && !newData.hasChild('fim') && !newData.hasChild('pausas')))",
+            ".validate": "newData.hasChildren(['inicio', 'origem'])",
+            "inicio": {
+              ".validate": "newData.isNumber()"
+            },
+            "origem": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10"
+            },
+            "fim": {
+              ".write": "auth != null && data.parent().child('inicio').exists() && !data.parent().child('fim').exists() && newData.exists() && ((root.child('corregedoria/uids/' + auth.uid).val() === $mid && newData.val() === now) || (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')))",
+              ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= newData.parent().child('inicio').val()"
+            },
+            "fechadoPor": {
+              ".write": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && data.parent().child('inicio').exists() && !data.parent().child('fim').exists() && newData.exists()",
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+            },
+            "pausas": {
+              "$n": {
+                ".write": "auth != null && root.child('corregedoria/uids/' + auth.uid).val() === $mid && data.parent().parent().child('inicio').exists() && !data.parent().parent().child('fim').exists() && ((!data.exists() && newData.child('de').val() === now && !newData.hasChild('ate')) || (data.exists() && !data.child('ate').exists() && newData.child('de').val() === data.child('de').val() && newData.child('ate').val() === now))",
+                ".validate": "$n.matches(/^p[0-9]{1,3}$/) && newData.hasChild('de')",
+                "de": {
+                  ".validate": "newData.isNumber()"
+                },
+                "ate": {
+                  ".validate": "newData.isNumber()"
+                },
+                "$outro": {
+                  ".validate": false
+                }
+              }
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "tagFechada": {
+        ".read": true,
+        ".write": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        ".validate": "newData.val() === true"
+      },
+      "tags": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        "$id": {
+          ".write": "(auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && data.exists() && (!newData.exists() || (newData.child('criado').val() === data.child('criado').val() && newData.child('nome').val() === data.child('nome').val() && newData.child('rg').val() === data.child('rg').val() && newData.child('discord').val() === data.child('discord').val()))) || (!data.exists() && newData.exists() && newData.child('situacao').val() === 'analise' && newData.child('criado').val() === now && !newData.hasChild('por') && !root.child('corregedoria/tagFechada').exists())",
+          ".validate": "$id.matches(/^[0-9a-f]{24}$/) && newData.hasChildren(['criado', 'nome', 'rg', 'discord', 'situacao']) && newData.child('nome').val().length + newData.child('rg').val().length <= 23",
+          "criado": {
+            ".validate": "newData.val() === now || newData.val() === data.val()"
+          },
+          "nome": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 22"
+          },
+          "rg": {
+            ".validate": "newData.isString() && newData.val().matches(/^[0-9]{1,8}$/)"
+          },
+          "discord": {
+            ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 40"
+          },
+          "por": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20"
+          },
+          "origem": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 10"
+          },
+          "situacao": {
+            ".read": true,
+            ".validate": "newData.val() === 'analise' || newData.val() === 'aprovada' || newData.val() === 'recusada'"
+          },
+          "$outro": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOPE - Corregedoria</title>
+<meta name="description" content="Corregedoria do BOPE, corporação do Legacy RP (Multi Theft Auto).">
+<link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<link rel="stylesheet" href="css/portal.css?v=1">
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="./"><img src="img/emblema.webp" alt=""> BOPE - Corregedoria</a>
+  <nav class="menu" aria-label="Menu principal">
+    <a href="./" aria-current="page">Página Inicial</a>
+    <a href="tag.html">Solicitar Tag</a>
+    <a href="sistema.html">Sistema</a>
+  </nav>
+</header>
+<main class="capa">
+  <div>
+    <h1>Corregedoria do BOPE</h1>
+    <p>Ponto, ausências, advertências e lista restritiva da corporação em um só lugar.</p>
+    <div class="botoes"><a class="botao" href="sistema.html">Entrar no sistema</a><a class="botao vazado" href="tag.html">Solicitar tag de recruta</a></div>
+  </div>
+  <img class="emblema" src="img/emblema.webp" width="720" height="720" alt="Emblema do BOPE, Corregedoria">
+</main>
+<section class="faixa" aria-labelledby="advTit">
+  <h2 id="advTit">Sistema de Advertências</h2>
+  <p>Infrações graves não necessitam de advertências anteriores. Caso comprovada a conduta, o membro poderá ser exonerado imediatamente.</p>
+  <div id="grupos" class="grupos"></div>
+</section>
+<footer>Corporação do Legacy RP (Multi Theft Auto)</footer>
+<script src="js/infracoes.js?v=1"></script>
+<script>
+for (const g of Object.values(INFRACOES)) {
+  const d = document.createElement('div'), h = document.createElement('h3'), o = document.createElement('ol');
+  d.style.setProperty('--cor', g.cor); h.textContent = g.plural;
+  o.append(...g.itens.map((t) => { const l = document.createElement('li'); l.textContent = t; return l; }));
+  d.append(h, o); document.getElementById('grupos').append(d);
+}
+</script>
+</body>
+</html>

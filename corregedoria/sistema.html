@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corregedoria - Sistema</title>
+<meta name="description" content="Corregedoria do BOPE, corporação do Legacy RP (Multi Theft Auto).">
+<link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<link rel="stylesheet" href="css/sistema.css?v=1">
+</head>
+<body>
+<main id="login" class="login" hidden>
+  <form id="loginForm" class="login-box" autocomplete="on">
+    <img src="img/emblema.webp" alt="Emblema do BOPE, Corregedoria" class="login-logo">
+    <h1>Corregedoria</h1>
+    <p class="sub">Batalhão de Operações Policiais Especiais</p>
+    <label for="user">Usuário</label>
+    <input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="pass">Senha</label>
+    <input id="pass" name="password" type="password" autocomplete="current-password" required>
+    <p id="loginErro" class="error" role="alert"></p>
+    <button id="loginOk" class="btn red" type="submit">Entrar</button>
+  </form>
+  <p class="login-foot">Corporação do Legacy RP (Multi Theft Auto)<br><a href="./">Página inicial da Corregedoria</a></p>
+</main>
+<div id="app" class="app" hidden>
+  <header class="top">
+    <img src="img/emblema.webp" alt="">
+    <div class="brand"><strong>BOPE</strong><span>Corregedoria</span></div>
+    <nav id="abas" class="tabs" aria-label="Áreas do sistema"></nav>
+    <div class="who"><span id="quem"></span><button id="sair" class="btn" type="button">Sair</button></div>
+  </header>
+  <main id="pagina" class="pagina" tabindex="-1"></main>
+</div>
+<dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
+<div id="toast" class="toast" role="status"></div>
+<script src="js/base.js?v=1"></script>
+<script src="js/infracoes.js?v=1"></script>
+<script src="js/atos.js?v=1"></script>
+<script src="js/sistema.js?v=1"></script>
+</body>
+</html>
