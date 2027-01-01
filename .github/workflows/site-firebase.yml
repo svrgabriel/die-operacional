@@ -1,0 +1,27 @@
+name: Publicar site no Firebase
+
+# Publica o site em https://die-bope.web.app a cada mudança na main.
+# Também dá para rodar à mão em Actions > Publicar site no Firebase > Run workflow.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-firebase
+
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: node .github/publicar-site.mjs
+        env:
+          FIREBASE_CHAVE: ${{ secrets.FIREBASE_CHAVE }}
