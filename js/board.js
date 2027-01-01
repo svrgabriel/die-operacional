@@ -973,7 +973,7 @@ function openArea(a, aberto = null) {
   if (a === 'quadro') { if (aberto) openCase(aberto.id); else abrirPropria(); fit(); }
   else if (a === 'relatorios') Relatorios.abrir(aberto?.id);
   else if (a === 'mapas') Mapas.abrir(aberto?.id);
-  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=51'; $('registrar').focus(); }
+  else if (a === 'registrar') { if (!$('registrar').src) $('registrar').src = 'registrar-qra.html?v=52'; $('registrar').focus(); }
   else if (a === 'registrados') listaRegistrados.carregar();
   else if (a === 'compartilhado') Conteudo.entrar();
   else if (a === 'integrantes') Integrantes.abrir();

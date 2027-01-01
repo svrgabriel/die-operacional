@@ -28,8 +28,11 @@ function montar(i) {
   atual = i;
   $('titulo').textContent = i.form.titulo; $('texto').textContent = i.form.texto || '';
   $('prazo').textContent = `Inscrições abertas até ${quando(i.fecha)}, horário de Brasília.`;
-  campos = Object.values(i.form.perguntas).map((p, n) => campo(p, n, antes.get(p.texto) || []));
-  $('perguntas').replaceChildren(...campos.map((c) => c.caixa));
+  campos = [];
+  $('perguntas').replaceChildren(...Object.values(i.form.perguntas).map((p, n) => {
+    if (p.tipo === 'bloco') return el('h2', 'bloco-tit', p.texto);
+    const c = campo(p, n, antes.get(p.texto) || []); campos.push(c); return c.caixa;
+  }));
 }
 function campo(p, n, antes) {
   const id = 'p' + n, escolha = p.tipo === 'uma' || p.tipo === 'varias';

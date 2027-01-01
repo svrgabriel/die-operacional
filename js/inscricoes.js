@@ -2,7 +2,7 @@
    No banco: die/inscricao { fecha, form } (o candidato só lê o formulário enquanto fecha está no futuro), die/inscricoesModelos
    e die/inscricoes/<protocolo>. A página do candidato é inscricao.html (js/inscricao.js). */
 const Inscricoes = (() => {
-  const TIPOS = { curta: 'Resposta curta', longa: 'Resposta longa', uma: 'Escolher uma opção', varias: 'Escolher várias opções' };
+  const TIPOS = { curta: 'Resposta curta', longa: 'Resposta longa', uma: 'Escolher uma opção', varias: 'Escolher várias opções', bloco: 'Título de bloco' };
   const SITUACOES = { analise: 'Em análise', aprovada: 'Aprovada', reprovada: 'Reprovada' };
   const MAX = 60;
   const BR = { timeZone: 'America/Sao_Paulo' };   // o prazo é sempre no horário de Brasília, qualquer que seja o do computador
@@ -18,7 +18,7 @@ const Inscricoes = (() => {
   /* ---------- formulário ---------- */
   /* Em edição, as opções são um texto com uma por linha; no banco, uma lista */
   const montado = () => ({ titulo: $('inscTitulo').value.trim(), texto: $('inscTexto').value.trim(),
-    perguntas: perguntas.map((p) => ({ texto: p.texto.trim(), tipo: p.tipo, obrigatoria: p.obrigatoria, ...(temOpcoes(p) && { opcoes: opcoesDe(p) }) })) });
+    perguntas: perguntas.map((p) => ({ texto: p.texto.trim(), tipo: p.tipo, obrigatoria: p.obrigatoria && p.tipo !== 'bloco', ...(temOpcoes(p) && { opcoes: opcoesDe(p) }) })) });
   const texto = () => JSON.stringify(montado());
   const mudou = () => salvo !== null && texto() !== salvo;
   function colocar(f) {
@@ -31,38 +31,48 @@ const Inscricoes = (() => {
     $('inscPerguntas').replaceChildren(...perguntas.map(cartao));
     $('inscMais').disabled = perguntas.length >= MAX;
   }
+  /* "Pergunta 3" ou "Título de bloco": os blocos não entram na contagem */
+  const rotulo = (ps, n) => (ps[n].tipo === 'bloco' ? 'Título de bloco' : `Pergunta ${ps.slice(0, n + 1).filter((p) => p.tipo !== 'bloco').length}`);
   function cartao(p, n) {
     const c = el('fieldset', 'insc-perg'), id = 'inscP' + n;
     const campo = (rotulo, i, sufixo) => { const d = el('div'), l = el('label', '', rotulo); i.id = l.htmlFor = id + sufixo; d.append(l, i); return d; };
-    const t = el('input'); t.value = p.texto; t.maxLength = 300; t.autocomplete = 'off'; t.oninput = () => { p.texto = t.value; };
+    const t = el('textarea', 'insc-texto'); t.rows = 1; t.value = p.texto; t.maxLength = 1000; t.oninput = () => { p.texto = t.value; };
     const s = el('select'); for (const [k, v] of Object.entries(TIPOS)) s.append(new Option(v, k, false, k === p.tipo));
     const o = el('textarea'); o.rows = 4; o.value = p.opcoes; o.maxLength = 2000; o.oninput = () => { p.opcoes = o.value; };
     const co = campo('Opções, uma por linha', o, 'Opcoes'); co.hidden = !temOpcoes(p);
-    s.onchange = () => { p.tipo = s.value; co.hidden = !temOpcoes(p); };
-    const linha = el('div', 'insc-linha'); linha.append(campo('Pergunta', t, 'Texto'), campo('Tipo de resposta', s, 'Tipo'));
-    const ob = el('label', 'marca'), x = el('input'); x.type = 'checkbox'; x.checked = p.obrigatoria; x.onchange = () => { p.obrigatoria = x.checked; }; ob.append(x, 'Obrigatória');
+    s.onchange = () => { p.tipo = s.value; pintarPerguntas(); $(id + 'Tipo').focus(); };
+    const linha = el('div', 'insc-linha'); linha.append(campo(p.tipo === 'bloco' ? 'Título' : 'Pergunta', t, 'Texto'), campo('Tipo de resposta', s, 'Tipo'));
+    const ob = el('label', 'marca'), x = el('input'); x.type = 'checkbox'; x.checked = p.obrigatoria; x.onchange = () => { p.obrigatoria = x.checked; }; ob.append(x, 'Obrigatória'); ob.hidden = p.tipo === 'bloco';
     const mover = (d, seta, nome) => { const b = botao(seta, () => { perguntas.splice(n, 1); perguntas.splice(n + d, 0, p); pintarPerguntas(); const q = $('inscPerguntas').children[n + d].querySelectorAll('.conta-acoes button')[d < 0 ? 0 : 1]; (q.disabled ? $(`inscP${n + d}Texto`) : q).focus(); }); b.setAttribute('aria-label', nome); b.title = nome; b.disabled = n + d < 0 || n + d >= perguntas.length; return b; };
     const pe = el('div', 'insc-pe'), ac = el('div', 'conta-acoes');
     ac.append(mover(-1, '↑', 'Mover para cima'), mover(1, '↓', 'Mover para baixo'), botao('Remover', async () => {
-      if ((p.texto.trim() || p.opcoes.trim()) && !await ask({ title: 'Remover esta pergunta?', text: p.texto.trim(), ok: 'Remover', danger: true })) return;
+      if ((p.texto.trim() || p.opcoes.trim()) && !await ask({ title: p.tipo === 'bloco' ? 'Remover este título?' : 'Remover esta pergunta?', text: p.texto.trim(), ok: 'Remover', danger: true })) return;
       perguntas.splice(n, 1); pintarPerguntas(); $('inscMais').focus();
     }, 'danger'));
-    pe.append(ob, ac); c.append(el('legend', '', `Pergunta ${n + 1}`), linha, co, pe);
+    pe.append(ob, ac); c.append(el('legend', '', rotulo(perguntas, n)), linha, co, pe);
     return c;
+  }
+  /* O que falta no formulário, como [texto, id do campo], ou null se está pronto */
+  function problema(f) {
+    if (!f.titulo) return ['Escreva um título para o formulário.', 'inscTitulo'];
+    if (!f.perguntas.some((p) => p.tipo !== 'bloco')) return ['Adicione pelo menos uma pergunta.', 'inscMais'];
+    if (f.perguntas.length > MAX) return [`O formulário aceita até ${MAX} itens, contando os títulos de bloco.`, 'inscMais'];
+    for (const [n, p] of f.perguntas.entries()) {
+      const qual = rotulo(f.perguntas, n), id = `inscP${n}`;
+      if (!p.texto) return [`${qual}: falta o texto.`, id + 'Texto'];
+      if (p.texto.length > 1000) return [`${qual}: o texto passa de 1000 caracteres.`, id + 'Texto'];
+      if (f.perguntas.findIndex((q) => q.texto === p.texto) !== n) return [`${qual}: o texto repete outro item.`, id + 'Texto'];
+      if (p.opcoes && p.opcoes.length < 2) return [`${qual}: escreva pelo menos duas opções, uma em cada linha.`, id + 'Opcoes'];
+      if (p.opcoes?.length > 30) return [`${qual}: tem mais de 30 opções.`, id + 'Opcoes'];
+    }
+    return null;
   }
   /* Devolve o formulário pronto para o banco, ou null depois de mostrar o que falta */
   function conferido() {
-    erro('');
-    const f = montado(), falha = (t, id) => { erro(t); $(id).focus(); return null; };
-    if (!f.titulo) return falha('Escreva um título para o formulário.', 'inscTitulo');
-    if (!f.perguntas.length) return falha('Adicione pelo menos uma pergunta.', 'inscMais');
-    for (const [n, p] of f.perguntas.entries()) {
-      if (!p.texto) return falha(`Escreva a pergunta ${n + 1}.`, `inscP${n}Texto`);
-      if (f.perguntas.findIndex((q) => q.texto === p.texto) !== n) return falha(`A pergunta ${n + 1} repete outra.`, `inscP${n}Texto`);
-      if (p.opcoes && p.opcoes.length < 2) return falha(`Escreva pelo menos duas opções na pergunta ${n + 1}, uma em cada linha.`, `inscP${n}Opcoes`);
-      if (p.opcoes?.length > 30) return falha(`A pergunta ${n + 1} tem mais de 30 opções.`, `inscP${n}Opcoes`);
-    }
-    return f;
+    const f = montado(), ruim = problema(f);
+    erro(ruim ? ruim[0] : '');
+    if (ruim) $(ruim[1]).focus();
+    return ruim ? null : f;
   }
   async function gravar(b, dados, aviso, mostrarErro = erro) {
     b.disabled = true;
@@ -83,13 +93,39 @@ const Inscricoes = (() => {
     if (!m || (temAlgo() && texto() !== JSON.stringify(limpo(m.form)) && !await ask({ title: `Usar o modelo ${m.nome}?`, text: 'Ele entra no lugar das perguntas que estão na tela. Nada muda para o candidato até você salvar.', ok: 'Usar modelo' }))) return;
     erro(''); colocar(m.form); toast(`Modelo ${m.nome} carregado. Salve para valer.`);
   }
+  /* Modelo a partir de um texto: cada linha é uma pergunta de resposta longa, e as que começam com "Bloco" são títulos.
+     Não passa pelo formulário da tela, que pode ser o que está aberto para os candidatos. */
+  async function modeloDeTexto() {
+    const t = el('textarea', 'insc-colar'); t.rows = 10; t.id = 'inscColar'; t.placeholder = 'Bloco 1 - Identificação\nQual é o seu QRA?\nPor que quer entrar para a DIE?';
+    const l = el('label', '', 'Perguntas'), corpo = el('div'); l.htmlFor = t.id; corpo.append(l, t);
+    let aviso = 'Uma pergunta por linha. Linhas que começam com "Bloco" viram títulos. Depois de usar o modelo, você pode mudar tudo.', nome = '';
+    for (;;) {
+      const resposta = ask({ title: 'Criar modelo colando perguntas', text: aviso, corpo, fields: [{ id: 'nome', label: 'Nome do modelo', max: 60 }], ok: 'Criar modelo' });
+      $('f_nome').value = nome; t.focus();
+      const r = await resposta;
+      if (!r) return;
+      nome = r.nome;
+      const f = { titulo: 'Inscrição para a DIE', texto: '', perguntas: t.value.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => { const bloco = /^bloco\b/i.test(x); return { texto: x, tipo: bloco ? 'bloco' : 'longa', obrigatoria: !bloco }; }) };
+      const ruim = problema(f);
+      if (ruim) { aviso = ruim[0]; continue; }
+      if (!nome) { aviso = 'Escreva um nome para o modelo.'; continue; }
+      const id = idDoNome(nome);
+      if (modelos[id] && !await ask({ title: `Trocar o modelo ${modelos[id].nome}?`, text: 'Já existe um modelo com esse nome. Ele é trocado pelo novo.', ok: 'Trocar' })) { aviso = 'Escolha outro nome para o modelo.'; continue; }
+      if (!await gravarModelo(id, { nome, form: f })) return;
+      const n = f.perguntas.filter((p) => p.tipo !== 'bloco').length;
+      return toast(`Modelo ${nome} criado, com ${n} ${n === 1 ? 'pergunta' : 'perguntas'}.`);
+    }
+  }
+  const idDoNome = (nome) => Object.keys(modelos).find((k) => modelos[k].nome.toLowerCase() === nome.toLowerCase()) || hex(crypto.getRandomValues(new Uint8Array(8)));
+  async function gravarModelo(id, m) {
+    try { await Equipe.pedir('PUT', 'die/inscricoesModelos/' + id, m, '&print=silent'); modelos[id] = m; pintarModelos(); $('inscModelo').value = id; return true; }
+    catch (e) { console.error(e); erro(falhaBanco(e)); return false; }
+  }
   async function guardarModelo() {
     const f = conferido(); if (!f) return;
     const r = await ask({ title: 'Salvar como modelo', text: 'Com o nome de um modelo que já existe, ele é trocado por este.', fields: [{ id: 'nome', label: 'Nome do modelo', max: 60 }], ok: 'Salvar modelo' });
     if (!r?.nome) return;
-    const id = Object.keys(modelos).find((k) => modelos[k].nome.toLowerCase() === r.nome.toLowerCase()) || hex(crypto.getRandomValues(new Uint8Array(8))), m = { nome: r.nome, form: f };
-    try { await Equipe.pedir('PUT', 'die/inscricoesModelos/' + id, m, '&print=silent'); modelos[id] = m; pintarModelos(); $('inscModelo').value = id; toast(`Modelo ${r.nome} salvo.`); }
-    catch (e) { console.error(e); erro(falhaBanco(e)); }
+    if (await gravarModelo(idDoNome(r.nome), { nome: r.nome, form: f })) toast(`Modelo ${r.nome} salvo.`);
   }
   async function apagarModelo() {
     const id = $('inscModelo').value, m = modelos[id];
@@ -140,7 +176,7 @@ const Inscricoes = (() => {
   }
   function linha(r, aberto) {
     const d = el('details', 'registro insc-rec'), s = el('summary'), dl = el('dl'); d.dataset.id = r.id; d.open = aberto;
-    s.append(el('strong', '', r.respostas.find((x) => x.r)?.r || 'Sem respostas'), el('span', '', 'Protocolo ' + formatar(r.id)), el('span', 'insc-' + r.situacao, SITUACOES[r.situacao]), el('span', '', quando(r.enviado)));
+    s.append(el('strong', 'insc-nome', r.respostas.find((x) => x.r)?.r || 'Sem respostas'), el('span', '', 'Protocolo ' + formatar(r.id)), el('span', 'insc-' + r.situacao, SITUACOES[r.situacao]), el('span', '', quando(r.enviado)));
     for (const x of r.respostas) dl.append(el('dt', '', x.p), el('dd', x.r ? '' : 'nada', x.r || 'Não respondeu'));
     const ac = el('div', 'reg-acoes');
     for (const [k, t, cls] of [['aprovada', 'Aprovar', 'red'], ['reprovada', 'Reprovar', ''], ['analise', 'Voltar para análise', '']]) if (k !== r.situacao) ac.append(botao(t, (e) => avaliar(e.target, r, k), cls));
@@ -184,7 +220,7 @@ const Inscricoes = (() => {
     $('inscMais').onclick = () => { perguntas.push(nova()); pintarPerguntas(); $(`inscP${perguntas.length - 1}Texto`).focus(); };
     $('inscSalvar').onclick = () => { const f = conferido(); if (f) gravar($('inscSalvar'), { form: f }, fecha > Date.now() ? 'Formulário salvo. A página do candidato já mostra a versão nova.' : 'Formulário salvo.'); };
     $('inscZero').onclick = async () => { if (temAlgo() && !await ask({ title: 'Começar do zero?', text: 'As perguntas que estão na tela saem. Nada muda para o candidato até você salvar.', ok: 'Começar do zero', danger: true })) return; erro(''); colocar(null); $('inscTitulo').focus(); };
-    $('inscUsar').onclick = usar; $('inscGuardar').onclick = guardarModelo; $('inscApagar').onclick = apagarModelo;
+    $('inscUsar').onclick = usar; $('inscGuardar').onclick = guardarModelo; $('inscApagar').onclick = apagarModelo; $('inscDeTexto').onclick = modeloDeTexto;
     for (const b of document.querySelectorAll('[data-insc-aba]')) b.onclick = () => { aba = b.dataset.inscAba; pintarRecebidas(); };
     for (const b of document.querySelectorAll('[data-insc-filtro]')) b.onclick = () => { filtro = b.dataset.inscFiltro; pintarRecebidas(); };
     $('inscBusca').oninput = pintarRecebidas; $('inscAtualizar').onclick = abrir;

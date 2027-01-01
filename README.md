@@ -54,7 +54,7 @@ A página inicial mostra a lista de integrantes a qualquer visitante, sem login.
 O admin cuida de tudo no Operacional, no botão "Inscrições" (`js/inscricoes.js`): monta o formulário do zero ou de um modelo salvo, abre com data e horário de encerramento (sempre no horário de Brasília), fecha antes se quiser e avalia o que chegou. O candidato usa `inscricao.html` (`js/inscricao.js`), sem conta.
 
 - `die/inscricao` guarda o formulário e o prazo (`fecha`). As regras só entregam o formulário e só aceitam envio antes do prazo, pelo relógio do Firebase. Fechar agora é pôr o prazo no momento atual.
-- `die/inscricoesModelos` guarda os modelos. Só o admin lê.
+- `die/inscricoesModelos` guarda os modelos. Só o admin lê. "Criar modelo colando perguntas" faz um modelo de um texto com uma pergunta por linha; linhas que começam com "Bloco" viram títulos. O repositório é público: não escreva perguntas de inscrição nos arquivos.
 - `die/inscricoes/<protocolo>` guarda cada inscrição, com o texto da pergunta junto da resposta: mudar o formulário não altera as recebidas. Só o admin lê as respostas.
 - O aviso do Discord e os contatos dos responsáveis ficam escritos em `inscricao.html`. A consulta usa a mesma lista de contatos quando a inscrição foi aprovada ou não foi encontrada.
 - O protocolo tem 12 números sorteados. Com ele, qualquer pessoa lê só a situação (em análise, aprovada ou reprovada). O número também fica no navegador do candidato (`die.protocolo`).
