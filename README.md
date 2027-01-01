@@ -11,7 +11,7 @@ Site da DIE, corporação BOPE do Legacy RP (Multi Theft Auto).
 
 O Operacional ficava em `index.html`. Os links de relatório antigos (`/#relatorio=...` e `/#quadro=...`) continuam valendo: a página inicial os encaminha para `operacional.html`. Não remova esse trecho. O visual da página inicial fica em `css/portal.css`.
 
-HTML, CSS e JavaScript puros, sem instalação. No ar pelo GitHub Pages; é preciso internet para entrar.
+HTML, CSS e JavaScript puros, sem instalação. No ar em https://die-bope.web.app (Firebase Hosting) e em https://svrgabriel.github.io/die-operacional/ (GitHub Pages); é preciso internet para entrar.
 
 ## Quem faz o quê
 
@@ -76,6 +76,14 @@ A aba "Relatórios" (`js/relatorios.js`) cria relatórios de operação, investi
 - As regras do banco estão em `firebase-regras.json` e são publicadas sozinhas (veja abaixo).
 - O link mostra sempre a versão atual: o navegador de quem criou publica de novo, com o mesmo código, alguns segundos depois de cada mudança. Com o site dessa conta fechado, a mudança sai na próxima entrada.
 - Um quadro dentro de um relatório acompanha a investigação: o bloco guarda o conteúdo do quadro e a imagem é desenhada na hora.
+
+## Publicação
+
+Cada mudança na `main` vai sozinha para os dois endereços. O GitHub Pages publica por conta própria; o Firebase, por `.github/workflows/site-firebase.yml`, com a mesma chave das regras do banco (veja abaixo). O resultado aparece na aba Actions. Se falhar antes do último passo, a versão anterior continua no ar.
+
+- Os dados são os mesmos nos dois, mas o que fica no navegador não passa de um para o outro: login, rascunho de registro e protocolo salvo.
+- O endereço do GitHub continua valendo por causa dos links de relatório já enviados. Não desative.
+- O README, as regras e os arquivos que começam com ponto não vão para o Firebase.
 
 ## Regras do banco
 
