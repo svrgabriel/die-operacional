@@ -23,14 +23,20 @@ const CAMPOS = {
     ['esperados', 'Esperados nas reuniões', 'Quem entra na lista de faltas se não aparecer', 25],
     ['marcar', 'Pode marcar reuniões', 'Quem usa o /reuniao. Administradores sempre podem', 25],
   ],
+  advertencias: [
+    ['leve', 'Advertência leve', 'Os cargos que a pessoa recebe', 25],
+    ['media', 'Advertência média', 'Os cargos que a pessoa recebe', 25],
+    ['grave', 'Advertência grave', 'Os cargos que a pessoa recebe', 25],
+  ],
 };
+const ENTREGA = ['recruta', 'leve', 'media', 'grave'];   // cargos que o bot dá às pessoas
 const REAGE = ['tags', 'reuniao'];   // canais em que o bot põe reações
 const soAdmin = (m) => { if (!admin(m)) throw new Aviso('Só um administrador pode fazer isso.'); };
 /* marcados=false: sem mostrar o que já está escolhido, caso o Discord recuse */
 export function formConfig(i, parte, marcados = true) {
   soAdmin(i.member);
   const g = servidor();
-  return formulario('configurar:' + parte, `Configurar ${parte === 'reuniao' ? 'reunião' : parte}`, CAMPOS[parte].map(([id, nome, dica, max, tipos]) => {
+  return formulario('configurar:' + parte, `Configurar ${{ reuniao: 'reunião', advertencias: 'advertências' }[parte] || parte}`, CAMPOS[parte].map(([id, nome, dica, max, tipos]) => {
     const l = new LabelBuilder().setLabel(nome).setDescription(dica), onde = tipos ? g.channels.cache : g.roles.cache, ja = marcados ? (estado.config[id] || []).filter((x) => onde.has(x)) : [];
     if (tipos) return l.setChannelSelectMenuComponent(new ChannelSelectMenuBuilder().setCustomId(id).setChannelTypes(...tipos).setMaxValues(max).setRequired(false).setDefaultChannels(ja));
     return l.setRoleSelectMenuComponent(new RoleSelectMenuBuilder().setCustomId(id).setMaxValues(max).setRequired(false).setDefaultRoles(ja));
@@ -45,7 +51,7 @@ export async function configurar(i, parte) {
     novo[id] = v; linhas.push(`**${nome}:** ${v.map((x) => (tipos ? `<#${x}>` : `<@&${x}>`)).join(', ') || 'não escolhido'}`);
     for (const x of v) {
       if (tipos) { const p = servidor().channels.cache.get(x)?.permissionsFor(eu); if (!p?.has(id === 'patrulha' ? ['ViewChannel'] : ['ViewChannel', 'SendMessages', 'AttachFiles', ...(REAGE.includes(id) ? ['AddReactions', 'ReadMessageHistory'] : [])])) alertas.push(`⚠️ O bot não tem acesso a <#${x}>. Libere "Ver canal"${id === 'patrulha' ? '' : ', "Enviar mensagens", "Anexar arquivos"' + (REAGE.includes(id) ? ', "Adicionar reações" e "Ver histórico de mensagens"' : '')} para ele.`); }
-      else if (id === 'recruta' && !servidor().roles.cache.get(x)?.editable) alertas.push(`⚠️ Para entregar <@&${x}>, o cargo do bot precisa ficar acima dele em Configurações do servidor > Cargos, com a permissão "Gerenciar cargos".`);
+      else if (ENTREGA.includes(id) && !servidor().roles.cache.get(x)?.editable) alertas.push(`⚠️ Para entregar <@&${x}>, o cargo do bot precisa ficar acima dele em Configurações do servidor > Cargos, com a permissão "Gerenciar cargos".`);
     }
   }
   await mudar(Object.fromEntries(Object.entries(novo).map(([k, v]) => [`bot/config/${k}`, v.length ? v : null])));
