@@ -1,5 +1,6 @@
 /* Publica os dois sites no Firebase Hosting: o da DIE (https://die-bope.web.app), com a raiz do repositório,
    e o da Corregedoria (https://corregedoria-bope.web.app), com a pasta corregedoria/.
+   O bot do Discord (bot/) não vai para nenhum dos dois.
    Usa a chave da conta de serviço que está no secret FIREBASE_CHAVE do GitHub (chave.mjs).
    A troca da versão no ar é o último passo: se algo falhar antes, a anterior continua valendo. */
 import { createHash } from 'node:crypto';
@@ -9,11 +10,11 @@ import { gzipSync } from 'node:zlib';
 import { PROJETO, parar, pedirToken } from './chave.mjs';
 
 const API = process.env.API_TESTE || 'https://firebasehosting.googleapis.com/v1beta1';
-const FORA = ['README.md', 'firebase-regras.json'];   // não fazem parte do site; os que começam com ponto também não
+const FORA = ['README.md', 'firebase-regras.json', 'Dockerfile'];   // não fazem parte do site; os que começam com ponto também não
 
 const raiz = new URL('../', import.meta.url);
 const todos = execFileSync('git', ['ls-files', '-z'], { cwd: raiz, encoding: 'utf8' }).split('\0')
-  .filter((f) => f && !FORA.includes(f) && !f.split('/').some((p) => p.startsWith('.')));
+  .filter((f) => f && !FORA.includes(f) && !f.startsWith('bot/') && !f.split('/').some((p) => p.startsWith('.')));
 const PASTA = 'corregedoria/';
 
 const autorizacao = { Authorization: `Bearer ${await pedirToken('https://www.googleapis.com/auth/firebase')}` };

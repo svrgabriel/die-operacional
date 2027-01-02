@@ -1,0 +1,140 @@
+/* O que alguém pede e o comando responde: /ausencia e /tag. E a /licenca, que o comando registra direto. */
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, UserSelectMenuBuilder } from 'discord.js';
+import { AGORA, gravar, ler, mudar } from './banco.mjs';
+import { Aviso, campo, campoRG, canal, contaDe, estado, formulario, precisa, privado, quemE, servidor, soChefe, soMilitar, temCargo, texto, trava } from './base.mjs';
+import { apelido, choque, DIA, diaUTC, hojeUTC, lerData, lista, MIN_AUSENCIA, novoId, PRAZO_AUSENCIA, sitAusencia } from './regras.mjs';
+
+const botoes = (id, ok) => [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${id}:ok`).setLabel(ok).setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(`${id}:nao`).setLabel('Recusar').setStyle(ButtonStyle.Danger))];
+const chamarComando = () => { const ids = estado.config.comando || []; return { texto: ids.map((c) => `<@&${c}>`).join(' '), roles: ids }; };
+async function postar(c, corpo) {
+  try { return await c.send(corpo); } catch (e) { console.error(e); throw new Aviso(`O bot não consegue escrever em <#${c.id}>. Avise um administrador para conferir as permissões dele no canal.`); }
+}
+/* Troca o texto da mensagem do pedido. Se alguém a apagou, segue em frente. */
+async function trocar(ref, content) {
+  try { await servidor().channels.cache.get(ref.canal).messages.edit(ref.msg, { content, components: [], allowedMentions: { parse: [] } }); } catch (e) { console.error('mensagem do pedido:', e.message); }
+}
+
+/* ---------- ausência ---------- */
+const textoAusencia = (quem, a, fim) => `QRA: <@${quem}>\nData de início: ${diaUTC(a.ida)}\nData de retorno: ${diaUTC(a.retorno)}\nMotivo: ${a.motivo}\n\n${fim}`;
+const datas = () => [texto('ida', 'Data de ida', { max: 10, exemplo: '28/12/2026' }), texto('retorno', 'Data de retorno', { max: 10, exemplo: '05/01/2027', dica: `A ausência mínima é de ${MIN_AUSENCIA} dias` }), texto('motivo', 'Motivo', { max: 300, longo: true })];
+function lerDatas(i, passado) {
+  const ida = lerData(campo(i, 'ida')), retorno = lerData(campo(i, 'retorno')), motivo = campo(i, 'motivo');
+  if (ida === null || retorno === null) throw new Aviso('Não entendi a data. Escreva no formato dia/mês/ano, como `28/12/2026`.');
+  if (!passado && ida < hojeUTC()) throw new Aviso('A data de ida já passou.');
+  if (retorno - ida < MIN_AUSENCIA * DIA) throw new Aviso(`A ausência precisa ser de pelo menos ${MIN_AUSENCIA} dias.`);
+  if (retorno - hojeUTC() > 366 * DIA) throw new Aviso('A data de retorno está a mais de um ano. Confira o ano.');
+  if (!motivo) throw new Aviso('Escreva o motivo.');
+  return { ida, retorno, motivo };
+}
+async function semChoque(mid, a) {
+  const c = choque(await ler('ausencias/' + mid), a.ida, a.retorno);
+  if (c) throw new Aviso(`Já existe uma ausência de ${diaUTC(c.ida)} a ${diaUTC(c.retorno)}.`);
+}
+export const formAusencia = (i) => { soMilitar(i.member); return formulario('ausencia', 'Pedir ausência', datas()); };
+export async function ausencia(i) {
+  soMilitar(i.member);
+  const a = lerDatas(i), c = await canal('ausencias'), mid = (await contaDe(i.member)).id;
+  return trava(mid, async () => {
+    await semChoque(mid, a);
+    const id = novoId(), cmd = chamarComando(), onde = `ausencias/${mid}/${id}`, ate = Math.floor((Date.now() + PRAZO_AUSENCIA) / 1000);
+    await gravar(onde, { ...a, situacao: 'analise', criado: AGORA, origem: 'bot' });
+    let msg;
+    try { msg = await postar(c, { content: textoAusencia(i.user.id, a, `🕒 **Em análise.** Sem resposta até <t:${ate}:f>, é aprovada sozinha. ${cmd.texto}`), components: botoes(`ausencia:${mid}:${id}`, 'Aprovar'), allowedMentions: { roles: cmd.roles } }); }
+    catch (e) { await gravar(onde, null); throw e; }
+    const ref = { mid, discord: i.user.id, canal: c.id, msg: msg.id };
+    estado.ausencias[id] = ref; await mudar({ [`bot/ausencias/${id}`]: ref });
+    return `Pedido enviado em <#${c.id}>. O comando tem até 12 horas para responder.`;
+  });
+}
+/* Mostra no Discord o que foi decidido, aqui ou no site */
+async function encerrar(id, a) {
+  const ref = estado.ausencias[id]; if (!ref) return;
+  const s = a && sitAusencia(a), sozinha = s === 'aprovada' && a.situacao === 'analise';
+  if (a) {
+    await trocar(ref, textoAusencia(ref.discord, a, s === 'aprovada' ? `✅ **Aprovada** ${sozinha ? 'sozinha, sem resposta em 12 horas.' : `por ${a.por}.`}` : `❌ **Recusada** por ${a.por}.`));
+    await privado(ref.discord, `Sua ausência de ${diaUTC(a.ida)} a ${diaUTC(a.retorno)} foi **${s}**.`);
+  } else await trocar(ref, `~~Pedido de ausência de <@${ref.discord}>~~\nCancelado pelo site.`);
+  await mudar({ [`bot/ausencias/${id}`]: null }); delete estado.ausencias[id];
+}
+export function responderAusencia(i, mid, id, resposta) {
+  soChefe(i.member);
+  return trava(mid, async () => {
+    const a = await ler(`ausencias/${mid}/${id}`);
+    if (!a || sitAusencia(a) !== 'analise') { await encerrar(id, a); throw new Aviso('Este pedido já foi respondido ou cancelado.'); }
+    if (estado.discord[i.user.id] === mid) throw new Aviso('Você não pode responder o próprio pedido.');
+    const situacao = resposta === 'ok' ? 'aprovada' : 'recusada', por = quemE(i.member);
+    await mudar({ [`ausencias/${mid}/${id}/situacao`]: situacao, [`ausencias/${mid}/${id}/por`]: por });
+    await encerrar(id, { ...a, situacao, por });
+    return `Ausência ${situacao}.`;
+  });
+}
+/* De minuto em minuto: o que foi respondido pelo site e o que passou de 12 horas */
+export async function conferirAusencias() {
+  for (const [id, { mid }] of Object.entries(estado.ausencias)) await trava(mid, async () => {
+    const a = await ler(`ausencias/${mid}/${id}`);
+    if (!a || sitAusencia(a) !== 'analise') await encerrar(id, a);
+  }).catch((e) => console.error('ausência', id, e));
+}
+
+export const formLicenca = (i) => { soChefe(i.member); return formulario('licenca', 'Registrar licença', [new LabelBuilder().setLabel('Militar').setUserSelectMenuComponent(new UserSelectMenuBuilder().setCustomId('quem')), ...datas()]); };
+export async function licenca(i) {
+  soChefe(i.member);
+  const a = lerDatas(i, true), u = i.fields.getSelectedUsers('quem', true).first(), m = await servidor().members.fetch(u.id).catch(() => null), c = await canal('ausencias');
+  if (!m || !temCargo(m, 'militar')) throw new Aviso(`<@${u.id}> não tem o cargo de militar.`);
+  const mid = (await contaDe(m)).id, por = quemE(i.member);
+  return trava(mid, async () => {
+    await semChoque(mid, a);
+    await gravar(`ausencias/${mid}/${novoId()}`, { ...a, situacao: 'aprovada', por, criado: AGORA, origem: 'bot' });
+    await postar(c, { content: textoAusencia(u.id, a, `✅ **Licença registrada** por ${por}.`), allowedMentions: { users: [u.id] } });
+    return `Licença de <@${u.id}> registrada.`;
+  });
+}
+
+/* ---------- tag de recruta ---------- */
+const LIMITE = 32;   // do apelido, no Discord
+const semTag = (m) => { if (temCargo(m, 'recruta') || temCargo(m, 'militar')) throw new Aviso('Você já tem a tag.'); };
+export const formTag = (i) => { semTag(i.member); return formulario('tag', 'Pedir a tag de recruta', [texto('nome', 'Nome do personagem', { max: 26, exemplo: 'Wiper Ferreira' }), texto('rg', 'RG', { max: 8, exemplo: '20144' })]); };
+export async function tag(i) {
+  semTag(i.member); precisa('recruta');
+  const c = await canal('tags'), nome = campo(i, 'nome').replace(/[[\]]/g, '').trim(), rg = campoRG(i), novo = apelido({ posto: 'RCT', nome, rg });
+  if (!nome) throw new Aviso('Escreva o nome do personagem.');
+  if (novo.length > LIMITE) throw new Aviso(`O apelido ficaria com ${novo.length} letras, e o Discord só aceita ${LIMITE}. Abrevie o nome: com esse RG cabem ${LIMITE - 8 - rg.length}.`);
+  return trava('tag:' + i.user.id, async () => {
+    const antes = estado.tags[i.user.id];
+    if (antes) {
+      const existe = await servidor().channels.cache.get(antes.canal)?.messages.fetch(antes.msg).catch((e) => e.code !== 10008);   // 10008: mensagem apagada
+      if (existe) throw new Aviso('Seu pedido já foi enviado. Espere a resposta do comando.');
+      await mudar({ [`tags/${antes.id}/situacao`]: 'recusada', [`tags/${antes.id}/por`]: 'bot, pedido refeito', [`bot/tags/${i.user.id}`]: null });
+      delete estado.tags[i.user.id];
+    }
+    const [bl, contas] = await Promise.all([ler('blacklist'), ler('contas')]), preso = lista(bl).find((b) => b.rg === rg), dono = lista(contas).find((x) => !x.excluida && x.rg === rg);
+    const id = novoId(), cmd = chamarComando(), onde = 'tags/' + id;
+    await gravar(onde, { nome, rg, discord: i.user.username, situacao: 'analise', criado: AGORA, origem: 'bot' });
+    let msg;
+    try {
+      msg = await postar(c, { content: [`**Pedido de tag de recruta** de <@${i.user.id}> (${i.user.username})`, `Apelido: \`${novo}\``, preso && `⛔ **Este RG está na blacklist** (${preso.nome}): ${preso.motivo}`, dono && `⚠️ Este RG já é de ${apelido(dono)}.`, cmd.texto].filter(Boolean).join('\n'),
+        components: botoes(`tag:${i.user.id}:${id}`, 'Aprovar'), allowedMentions: { roles: cmd.roles } });
+    } catch (e) { await mudar({ [`${onde}/situacao`]: 'recusada', [`${onde}/por`]: 'bot, falha no envio' }); throw e; }
+    const ref = { id, canal: c.id, msg: msg.id };
+    estado.tags[i.user.id] = ref; await mudar({ [`bot/tags/${i.user.id}`]: ref });
+    return 'Pedido enviado. Você recebe a tag quando o comando aprovar.';
+  });
+}
+export function responderTag(i, quem, id, resposta) {
+  soChefe(i.member);
+  return trava('tag:' + quem, async () => {
+    const p = await ler('tags/' + id), ref = { canal: i.channelId, msg: i.message.id }, por = quemE(i.member);
+    if (!p || p.situacao !== 'analise') throw new Aviso('Este pedido já foi respondido.');
+    const novo = apelido({ posto: 'RCT', ...p }), m = await servidor().members.fetch(quem).catch(() => null);
+    const situacao = resposta === 'ok' && m ? 'aprovada' : 'recusada';
+    if (situacao === 'aprovada') {
+      const cargo = precisa('recruta')[0];
+      try { await m.roles.add(cargo); if (m.id !== servidor().ownerId) await m.setNickname(novo); }
+      catch (e) { console.error(e); throw new Aviso(`Não consegui dar a tag para <@${quem}>. Em Configurações do servidor > Cargos, o cargo do bot precisa ficar acima de <@&${cargo}> e dos cargos dessa pessoa, com as permissões "Gerenciar cargos" e "Gerenciar apelidos".`); }
+    }
+    await mudar({ [`tags/${id}/situacao`]: situacao, [`tags/${id}/por`]: por, [`bot/tags/${quem}`]: null }); delete estado.tags[quem];
+    await trocar(ref, `**Pedido de tag de recruta** de <@${quem}>\nApelido: \`${novo}\`\n${situacao === 'aprovada' ? '✅ **Aprovado**' : '❌ **Recusado**'} por ${por}${m ? '.' : ', porque a pessoa saiu do servidor.'}`);
+    if (m) await privado(quem, situacao === 'aprovada' ? `Sua tag de recruta foi aprovada. Seu apelido agora é ${novo}.` : 'Seu pedido de tag de recruta foi recusado. Fale com o comando.');
+    return situacao === 'aprovada' ? `Tag aprovada para <@${quem}>.` : m ? 'Pedido recusado.' : 'A pessoa saiu do servidor, então o pedido foi recusado.';
+  });
+}
