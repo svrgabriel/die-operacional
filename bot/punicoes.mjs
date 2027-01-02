@@ -1,7 +1,8 @@
 /* /blacklist (imagem no canal) e /advertencia (mensagem e cargos). As duas ficam registradas no site. */
+import { fileURLToPath } from 'node:url';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, CheckboxBuilder, EmbedBuilder, LabelBuilder, PermissionFlagsBits, StringSelectMenuBuilder, UserSelectMenuBuilder } from 'discord.js';
 import { AGORA, gravar, ler, mudar } from './banco.mjs';
-import { desenhar, INFRACOES } from './atos.mjs';
+import { INFRACOES } from './atos.mjs';
 import { Aviso, campo, campoRG, canal, contaDe, estado, formulario, quemE, servidor, soChefe, temCargo, texto, trava, VERMELHO } from './base.mjs';
 import { lerApelido, lista, novoId } from './regras.mjs';
 
@@ -16,11 +17,12 @@ async function lerAssina(i) {
   if (estado.assina[i.user.id] !== t) { await mudar({ [`bot/assina/${i.user.id}`]: t }); estado.assina[i.user.id] = t; }
   return { assina: m[1], assinaPosto: m[2] };
 }
-/* Primeiro a imagem, depois o banco, por último o canal: se o desenho falhar, nada fica registrado pela metade */
-async function publicar(tipo, onde, d, cartao) {
-  const c = await canal('punicoes'), png = await desenhar(tipo, { ...d, criado: Date.now() }), name = `${tipo}-${d.rg}.png`;
+const BANNER = { attachment: fileURLToPath(new URL('blacklist.png', import.meta.url)), name: 'blacklist.png' };
+/* O canal é conferido antes do banco: sem ele, nada fica registrado pela metade. No site, a blacklist continua com o documento completo. */
+async function publicar(onde, d, cartao) {
+  const c = await canal('punicoes');
   await gravar(onde, d);
-  try { await c.send({ embeds: [cartao.setColor(VERMELHO).setImage('attachment://' + name)], files: [{ attachment: png, name }] }); }
+  try { await c.send({ embeds: [cartao.setColor(VERMELHO).setImage('attachment://' + BANNER.name)], files: [BANNER] }); }
   catch (e) { console.error(e); throw new Aviso(`O registro foi salvo no site, mas o bot não conseguiu escrever em <#${c.id}>. Confira as permissões dele no canal. A imagem pode ser baixada pelo site.`); }
   return c;
 }
@@ -41,9 +43,9 @@ export async function blacklist(i) {
   return trava('blacklist', async () => {
     const ja = lista(await ler('blacklist')).find((b) => b.rg === rg);
     if (ja) throw new Aviso(`O RG ${rg} já está na blacklist (${ja.nome}).`);
-    const c = await publicar('blacklist', 'blacklist/' + novoId(), d, new EmbedBuilder().setTitle('⛔ BLACKLIST BOPE ⛔')
+    const c = await publicar('blacklist/' + novoId(), d, new EmbedBuilder().setTitle('⛔ BLACKLIST BOPE ⛔')
       .setDescription(`**NICK:** ${d.nome}\n**ID:** ${rg}\n**PATENTE:** ${d.posto}\n**MOTIVO:** ${d.motivo}`));
-    return `${d.nome} (RG ${rg}) entrou na blacklist. A imagem está em <#${c.id}>.`;
+    return `${d.nome} (RG ${rg}) entrou na blacklist. A mensagem está em <#${c.id}>.`;
   });
 }
 
