@@ -32,16 +32,18 @@ function perdidos(m, de, para) {
   const ficam = new Set(PATENTES.slice(0, para + 1).flatMap((_, n) => aMais(n).map((c) => c.id)));
   return PATENTES.flatMap((_, n) => (n > para && n <= de ? aMais(n) : [])).filter((c, n, l) => l.indexOf(c) === n && m.roles.cache.has(c.id) && !ficam.has(c.id));
 }
-/* destino: só no rebaixamento, a patente escolhida; sem ele, a logo abaixo.
+/* Ao subir, entram os cargos a mais de todas as patentes do caminho que a pessoa ainda não tem */
+const ganhos = (m, de, para) => PATENTES.flatMap((_, n) => (n > de && n <= para ? aMais(n) : [])).filter((c, n, l) => l.indexOf(c) === n && !m.roles.cache.has(c.id));
+/* destino: a patente escolhida; sem ele, a vizinha.
    Para onde a pessoa iria e, se não puder ir, por quê */
 function avaliar(m, teto, baixar, destino) {
-  const tem = patentesDe(m), de = tem[0], para = baixar ? destino ?? de - 1 : de + 1;
+  const tem = patentesDe(m), de = tem[0], para = destino ?? (baixar ? de - 1 : de + 1);
   if (!tem.length) return { erro: 'Sem patente.' };
   if (tem.length > 1) return { de: tem.at(-1), erro: `Está com mais de uma patente (${nomes(tem)}). Deixe só uma no Discord.` };
   if (baixar && de === 0) return { de, erro: 'Já está na primeira patente.' };
   if (!baixar && de === ULTIMA) return { de, erro: 'Já está na última patente.' };
-  if (baixar && !(Number.isInteger(para) && para >= 0 && para < de)) return { de, erro: 'A nova patente precisa ficar abaixo da atual.' };
-  const novo = cargoDaPatente(para), extra = baixar ? perdidos(m, de, para) : aMais(para), a = lerApelido(m.displayName), r = { de, para, extra: extra.map((c) => c.id), apelido: a && !dono(m) ? `[${PATENTES[para].sigla}] ${a.nome} [${a.rg}]` : '' };
+  if (!(Number.isInteger(para) && (baixar ? para >= 0 && para < de : para > de && para <= ULTIMA))) return { de, erro: `A nova patente precisa ficar ${baixar ? 'abaixo' : 'acima'} da atual.` };
+  const novo = cargoDaPatente(para), extra = baixar ? perdidos(m, de, para) : ganhos(m, de, para), a = lerApelido(m.displayName), r = { de, para, extra: extra.map((c) => c.id), apelido: a && !dono(m) ? `[${PATENTES[para].sigla}] ${a.nome} [${a.rg}]` : '' };
   const preso = novo && [cargoDaPatente(de), novo, ...extra].find((c) => !c.editable);
   r.erro = Math.max(de, para) >= teto ? `Só quem está em patente acima pode ${baixar ? 'rebaixar esta pessoa' : 'dar essa promoção'}.` : !novo ? `Falta escolher o cargo de ${PATENTES[para].nome} nas configurações do upamento.`
     : preso ? acima(preso) : !dono(m) && !m.manageable ? acima(m.roles.highest) : null;
@@ -69,8 +71,8 @@ async function abrirLista(i, baixar) {
     await mudar({
       ...Object.fromEntries(velhos.filter((u) => !u.promo).flatMap((u) => [[`bot/upamentos/${u.id}`, null], [`upamento/${u.id}`, null]])),
       [`bot/upamentos/${codigo}`]: { uid: m.id, ate, baixar: baixar || null },
-      [`upamento/${codigo}`]: { quem: m.displayName, ate, baixar: baixar || null, situacao: 'aberto', maximo: MAXIMO, patentes: PATENTES.map(({ nome, sigla }, n) => ({ nome, sigla, ...(baixar && { falta: !cargoDaPatente(n) || null, extras: aMais(n).map((c) => c.name) }) })),
-        membros: Object.fromEntries(ms.map((x) => { const a = avaliar(x, teto, baixar); return [x.id, { nome: x.displayName, usuario: x.user.username, ...a, extra: a.extra?.map((id) => cargo(id).name).join(', ') || null, ...(baixar && { tem: PATENTES.flatMap((_, n) => aMais(n)).filter((c) => x.roles.cache.has(c.id)).map((c) => c.name) }), dono: dono(x) || null }]; })) },
+      [`upamento/${codigo}`]: { quem: m.displayName, ate, baixar: baixar || null, situacao: 'aberto', maximo: MAXIMO, teto, patentes: PATENTES.map(({ nome, sigla }, n) => ({ nome, sigla, falta: !cargoDaPatente(n) || null, extras: aMais(n).map((c) => c.name) })),
+        membros: Object.fromEntries(ms.map((x) => { const a = avaliar(x, teto, baixar); return [x.id, { nome: x.displayName, usuario: x.user.username, ...a, extra: null, tem: PATENTES.flatMap((_, n) => aMais(n)).filter((c) => x.roles.cache.has(c.id)).map((c) => c.name), dono: dono(x) || null }]; })) },
     });
     return `Monte a lista de ${baixar ? 'rebaixamento' : 'promoção'} por este link:\n<${SITE}${codigo}>\nEle vale 30 minutos e serve para uma lista só. É seu: quem tiver o link ${baixar ? 'rebaixa' : 'promove'} em seu nome, então não passe para ninguém.`;
   });
@@ -88,7 +90,7 @@ async function trocarPatente(alvo, { de, para, apelido = '', porque }, teto, bai
     if (apelido.length > LIMITE) return { motivo: `O apelido passou de ${LIMITE} letras.` };
     if (novo?.posto !== sigla || (antigo && novo.rg !== antigo.rg)) return { motivo: `O apelido precisa ficar neste formato: [${sigla}] Nome [${antigo?.rg || 'RG'}].` };
   }
-  const extra = a.extra.filter((id) => m.roles.cache.has(id) === baixar), antes = m.nickname, [sai, entra] = baixar ? [extra, []] : [[], extra];   // extra: só os que mudaram, para o desfazer
+  const { extra } = a, antes = m.nickname, [sai, entra] = baixar ? [extra, []] : [[], extra];   // extra só tem os que mudam, e serve para o desfazer
   // Cargos e apelido em um pedido só: ou muda tudo, ou nada
   try { await m.edit({ roles: cargosDe(m, [cargoDaPatente(de).id, ...sai], [cargoDaPatente(a.para).id, ...entra]), ...(!dono(m) && { nick: apelido }), reason: baixar ? 'Rebaixamento pelo /rebaixamento' : 'Promoção pelo /upamento' }); } catch (e) { return { motivo: recusa(e) }; }
   return { sit: 'ok', nome: dono(m) ? m.displayName : apelido, para: a.para, extra, antes, apelido: dono(m) ? null : apelido };
@@ -100,43 +102,45 @@ async function postoNoSite(contas, uid, n) {
 }
 const patente = (n) => (cargoDaPatente(n) ? `<@&${cargoDaPatente(n).id}>` : PATENTES[n].nome);
 const chamada = () => { const c = cargo(estado.config.marca?.[0]); return c ? `\n<@&${c.id}>` : ''; };
-/* O comunicado de rebaixamento, também no modelo do comando: um por pessoa, com o motivo de cada uma */
-const comunicado = (x, p) => `🚨 BOPE | COMUNICADO OFICIAL DE REBAIXAMENTO DE PATENTE 🚨
+/* O comunicado de rebaixamento, com o conteúdo do modelo do comando: um por pessoa, com o motivo de cada uma */
+const comunicado = (x, p) => `## 🚨 BOPE | COMUNICADO OFICIAL DE REBAIXAMENTO DE PATENTE 🚨
+🛡️ **BATALHÃO DE OPERAÇÕES POLICIAIS ESPECIAIS**
+📋 **SETOR DISCIPLINAR — COMANDO-GERAL**
 
------------------------ 🛡️ BATALHÃO DE OPERAÇÕES POLICIAIS ESPECIAIS 📋 SETOR DISCIPLINAR — COMANDO-GERAL
+### 📌 REGISTRO DE MEDIDA DISCIPLINAR
+> **Policial:** <@${x.id}>
+> **ID:** ${lerApelido(x.nome)?.rg || 'não informado'}
+> **Patente atual:** ${patente(x.de)}
+> **Nova patente:** ${patente(x.para)}
+> **Responsável:** <@${p.porId}>
+> **Data:** ${new Date(p.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: '2-digit' })}
 
-📌 REGISTRO DE MEDIDA DISCIPLINAR
-
-Policial: <@${x.id}>
-ID: ${lerApelido(x.nome)?.rg || 'não informado'}
-Patente atual: ${patente(x.de)}
-Nova patente: ${patente(x.para)}
-Responsável: <@${p.porId}>
-Data: ${new Date(p.quando).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: '2-digit' })}
-⚖️ MOTIVO: ${x.porque}${chamada()}`;
-/* O boletim de promoção, no modelo que o comando já usava: um para cada patente nova, com todos os que chegaram a ela. Acima de 30 pessoas, divide, para caber no limite de letras do Discord. */
+### ⚖️ MOTIVO
+> ${x.porque}
+${chamada()}`;
+/* O boletim de promoção, com o conteúdo do modelo que o comando já usava: um para cada patente nova, com todos os que chegaram a ela vindo da mesma patente. Acima de 30 pessoas, divide, para caber no limite de letras do Discord. */
 function boletim(ids, { de, para }, porId) {
-  const n = ids.length > 1, fim = `${n ? 'os policiais passam' : 'o policial passa'} a exercer as atribuições, responsabilidades e autoridade correspondentes à nova patente, devendo`, assina = `<@${porId}>\n☠️ BOPE — Batalhão de Operações Policiais Especiais\n\nDISCIPLINA • CONDUTA • POSTURA\n\n`;
-  return `☠️ BOLETIM DE PROMOÇÃO — BOPE
+  const n = ids.length > 1, fim = `${n ? 'os policiais passam' : 'o policial passa'} a exercer as atribuições, responsabilidades e autoridade correspondentes à nova patente, devendo`, assina = `<@${porId}>\n\n### ☠️ BOPE — Batalhão de Operações Policiais Especiais\n**DISCIPLINA • CONDUTA • POSTURA**\n`;
+  return `## ☠️ BOLETIM DE PROMOÇÃO — BOPE
 
-Por determinação do Comando, ${n ? 'ficam oficialmente promovidos' : 'fica oficialmente promovido'}:
+Por determinação do Comando, **${n ? 'ficam oficialmente promovidos' : 'fica oficialmente promovido'}**:
 
-QRA: ${ids.map((id) => `<@${id}>`).join(', ')}
-De: ${patente(de)}
-Para: ${patente(para)}
+> **QRA:** ${ids.map((id) => `<@${id}>`).join(', ')}
+> **De:** ${patente(de)}
+> **Para:** ${patente(para)}
 
 A promoção é concedida em reconhecimento à disciplina, postura, conduta e ao desempenho operacional demonstrados dentro da corporação.
 
 A partir deste comunicado, ${fim} manter o padrão de excelência exigido pelo Batalhão.
 
-Promoção autorizada por:
-${assina}A promoção não é prêmio. É aumento de responsabilidade.${chamada()}`;
+**Promoção autorizada por:** ${assina}*A promoção não é prêmio. É aumento de responsabilidade.*${chamada()}`;
 }
 const canalBoletim = (baixar) => canal([baixar && 'boletimBaixa', 'promocoes'].find((k) => k && estado.config[k]?.length) || 'upamento');
 async function postarBoletins(ok, p) {
   const c = await canalBoletim(p.baixar); let roles = estado.config.marca || [];   // o cargo aparece em todos, mas só o primeiro notifica
   if (p.baixar) { for (const x of ok) { await postar(c, { content: comunicado(x, p), allowedMentions: { users: [x.id], roles } }); roles = []; } return; }
-  for (const para of [...new Set(ok.map((x) => x.para))].sort((a, b) => b - a)) for (let g = ok.filter((x) => x.para === para); g.length; g = g.slice(30)) {
+  const ordem = [...ok].sort((a, b) => b.para - a.para || b.de - a.de), chave = (x) => `${x.de}>${x.para}`;
+  for (const k of new Set(ordem.map(chave))) for (let g = ordem.filter((x) => chave(x) === k); g.length; g = g.slice(30)) {
     const ids = g.slice(0, 30).map((x) => x.id);
     await postar(c, { content: boletim(ids, g[0], p.porId), allowedMentions: { users: ids, roles } }); roles = [];
   }
@@ -165,8 +169,8 @@ async function receber(codigo, d) {
     const [link, autor, contas] = [await ler('upamento/' + codigo), await buscar(ref.uid), await ler('contas')];
     if (!autor || !podeFazer(autor, baixar)) return void await mudar({ [onde]: null, [`upamento/${codigo}`]: { situacao: 'feito', baixar: ref.baixar || null, aviso: 'Você não tem mais o cargo que pode fazer isso. Ninguém mudou de patente.' }, [`bot/upamentos/${codigo}`]: { uid: ref.uid, ate: ref.ate, feito: true } });
     const teto = tetoDe(autor), promo = novoId(), ms = link.membros || {};
-    const extraDe = (u, para) => { const m = servidor().members.cache.get(u); return m ? (avaliar(m, teto, baixar, para).extra || []).filter((id) => m.roles.cache.has(id) === baixar) : []; };
-    const fila = Object.entries(d.lista).filter(([u]) => ms[u]?.para !== undefined).slice(0, MAXIMO).map(([u, apelido]) => { const para = baixar ? Number(d.para?.[u] ?? ms[u].para) : ms[u].para; return [u, { extra: extraDe(u, para), nome: ms[u].nome, de: ms[u].de, para, apelido, ...(baixar && { porque: (d.motivos?.[u] || '').trim().replace(/\s+/g, ' ') }), antes: servidor().members.cache.get(u)?.nickname ?? null, sit: 'fila' }]; });
+    const extraDe = (u, para) => { const m = servidor().members.cache.get(u); return (m && avaliar(m, teto, baixar, para).extra) || []; };
+    const fila = Object.entries(d.lista).filter(([u]) => ms[u]?.para !== undefined).slice(0, MAXIMO).map(([u, apelido]) => { const para = Number(d.para?.[u] ?? ms[u].para); return [u, { extra: extraDe(u, para), nome: ms[u].nome, de: ms[u].de, para, apelido, ...(baixar && { porque: (d.motivos?.[u] || '').trim().replace(/\s+/g, ' ') }), antes: servidor().members.cache.get(u)?.nickname ?? null, sit: 'fila' }]; });
     await mudar({ [`bot/upamentos/${codigo}`]: { ...ref, promo, pego: Date.now() }, [`upamento/${codigo}/situacao`]: 'fazendo', [`upamento/${codigo}/membros`]: null, [`promocoes/${promo}`]: { quando: AGORA, por: autor.displayName, porId: autor.id, baixar: ref.baixar || null, itens: Object.fromEntries(fila) } });
     for (const [u, x] of fila) await trava('patente:' + u, async () => {
       const r = await trocarPatente(u, x, teto, baixar).catch((e) => ({ motivo: recusa(e) }));
@@ -219,8 +223,8 @@ export async function desfazerUpamento(i, id, uid) {
   });
   if (!feitas.length) throw new Aviso(erros.join('\n') || 'Isso já foi desfeito.');
   try {
-    const ls = feitas.map((x) => `<@${x.id}>: volta para ${PATENTES[x.de].nome}`), c = await canalBoletim(baixar);
-    for (let n = 0; n < ls.length; n += 30) await postar(c, { content: [`↩️ **${baixar ? 'Rebaixamento desfeito' : 'Promoção desfeita'}**`, ...ls.slice(n, n + 30), `Por <@${i.member.id}>.`].join('\n'), allowedMentions: { parse: [] } });
+    const ls = feitas.map((x) => `> <@${x.id}> volta para **${PATENTES[x.de].nome}**`), c = await canalBoletim(baixar);
+    for (let n = 0; n < ls.length; n += 30) await postar(c, { content: [`### ↩️ ${baixar ? 'REBAIXAMENTO DESFEITO' : 'PROMOÇÃO DESFEITA'}`, ...ls.slice(n, n + 30), `**Responsável:** <@${i.member.id}>.`].join('\n'), allowedMentions: { parse: [] } });
   } catch (e) { console.error('aviso:', e.message); erros.push('⚠️ O bot não conseguiu postar o aviso no canal.'); }
   return [feitas.length === 1 ? `${baixar ? 'Rebaixamento' : 'Promoção'} de ${feitas[0].nome}: desfeito.` : `${feitas.length} trocas de patente desfeitas.`, ...erros].join('\n');
 }
