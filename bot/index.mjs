@@ -3,7 +3,7 @@ import { EmbedBuilder, Events, GatewayDispatchEvents, InteractionContextType, Me
 import { mudar } from './banco.mjs';
 import { Aviso, carregar, cliente, estado, servidor, VERMELHO } from './base.mjs';
 import { clique, cobrar, criarCanalPonto, formPainel, formPontos, mudouCall, postarPainel, ronda, verPontos } from './ponto.mjs';
-import { advertencia, blacklist, formAdvertencia, formBlacklist } from './punicoes.mjs';
+import { advertencia, blacklist, conferirCargos, formAdvertencia, formBlacklist } from './punicoes.mjs';
 import { ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
 import { conferirReunioes, formReuniao, marcar, respondeu } from './reunioes.mjs';
 import { configurar, formConfig } from './config.mjs';
@@ -25,7 +25,7 @@ const COMANDOS = [
   comando('painel', 'Colocar o painel do bate-ponto em um canal', soAdmin),
   comando('comandos', 'Ver os comandos do bot', (c) => c.addSubcommand((s) => s.setName('corregedoria').setDescription('Lista os comandos, o que cada um faz e quem pode usar'))),
   comando('make', 'Criar o que o bot precisa no servidor', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('bate-ponto').setDescription('Cria ou reaproveita o canal do bate-ponto, com os botões')); }),
-  comando('configurar', 'Escolher os canais e cargos que o bot usa', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('canais').setDescription('Calls de patrulhamento, avisos, ausências, punições e tags')); c.addSubcommand((s) => s.setName('cargos').setDescription('Militar, recruta, comando e quem vê os pontos')); c.addSubcommand((s) => s.setName('reuniao').setDescription('Canal dos avisos, cargos esperados e quem pode marcar')); }),
+  comando('configurar', 'Escolher os canais e cargos que o bot usa', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('canais').setDescription('Calls de patrulhamento, avisos, ausências, punições e tags')); c.addSubcommand((s) => s.setName('cargos').setDescription('Militar, recruta, comando e quem vê os pontos')); c.addSubcommand((s) => s.setName('reuniao').setDescription('Canal dos avisos, cargos esperados e quem pode marcar')); c.addSubcommand((s) => s.setName('advertencias').setDescription('Os cargos que cada advertência entrega')); }),
 ];
 const FORMULARIOS = {
   tag: formTag, ausencia: formAusencia, pontos: formPontos, licenca: formLicenca, blacklist: formBlacklist, painel: formPainel, reuniao: formReuniao,
@@ -36,9 +36,9 @@ const LISTA = [
   ['Todos', ['`/tag`: pede a tag de recruta. O comando responde com ✅ ou ❌.', '`/comandos corregedoria`: mostra esta lista.']],
   ['Militares', ['`/ausencia`: pede ausência de 3 dias ou mais. Sem resposta em 12 horas, é aprovada sozinha.', 'Botões do bate-ponto: iniciar, pausar, retornar, terminar, 📂 ver os seus pontos e ver informações.']],
   ['Quem vê os pontos de todos', ['`/pontos`: mostra os pontos de um militar ou o total de todos.']],
-  ['Comando', ['`/licenca`: registra a ausência de um militar, já aprovada.', '`/advertencia leve`, `media` ou `grave`: aplica uma advertência e posta a imagem.', '`/blacklist`: inclui alguém na blacklist e posta a imagem.', 'Também responde os pedidos de ausência, pelos botões, e de tag, pelas reações.']],
+  ['Comando', ['`/licenca`: registra a ausência de um militar, já aprovada.', '`/advertencia leve`, `media` ou `grave`: aplica uma advertência, entrega o cargo dela e posta a imagem.', '`/blacklist`: inclui alguém na blacklist e posta a imagem.', 'Também responde os pedidos de ausência, pelos botões, e de tag, pelas reações.']],
   ['Quem pode marcar reuniões', ['`/reuniao`: marca uma reunião e, 15 minutos depois do horário, recebe no privado a lista de faltas.']],
-  ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando e quem vê os pontos.', '`/configurar reuniao`: escolhe o canal dos avisos, os cargos esperados e quem pode marcar.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar todos os outros comandos de cima, menos a `/ausencia`, que é só de militares.']],
+  ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando e quem vê os pontos.', '`/configurar reuniao`: escolhe o canal dos avisos, os cargos esperados e quem pode marcar.', '`/configurar advertencias`: escolhe os cargos que cada advertência entrega.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar todos os outros comandos de cima, menos a `/ausencia`, que é só de militares.']],
 ];
 const comandos = () => ({ embeds: [new EmbedBuilder().setColor(VERMELHO).setTitle('Comandos da Corregedoria').addFields(LISTA.map(([name, ls]) => ({ name, value: ls.join('\n') })))] });
 const DIRETOS = { make: criarCanalPonto, comandos };   // os que não precisam de formulário
@@ -78,8 +78,8 @@ async function adotar() {
   const g = cliente.guilds.cache.first();
   if (!g) return console.log(`O bot ainda não está em nenhum servidor. Abra este link para convidar: ${cliente.generateInvite({ scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands], permissions: PERMISSOES })}`);
   if (cliente.guilds.cache.size > 1) return console.error('O bot está em mais de um servidor. Remova-o dos outros.');
-  await mudar(Object.fromEntries(['config', 'desde', 'avisos', 'ausencias', 'tags', 'reunioes'].map((k) => [`bot/${k}`, null]).concat([['bot/servidor', g.id]])));
-  Object.assign(estado, { servidor: g.id, config: {}, desde: {}, avisos: {}, ausencias: {}, tags: {}, reunioes: {} });
+  await mudar(Object.fromEntries(['config', 'desde', 'avisos', 'ausencias', 'tags', 'reunioes', 'punidos'].map((k) => [`bot/${k}`, null]).concat([['bot/servidor', g.id]])));
+  Object.assign(estado, { servidor: g.id, config: {}, desde: {}, avisos: {}, ausencias: {}, tags: {}, reunioes: {}, punidos: {} });
 }
 async function chegar() {
   await adotar();
@@ -94,7 +94,7 @@ cliente.on(Events.GuildDelete, cuidar(chegar));   // removido de um: passa a ate
 cliente.once(Events.ClientReady, async () => {
   console.log(`Ligado como ${cliente.user.tag}.`);
   await cuidar(chegar)();
-  repetir(ronda, 30000); repetir(conferirReunioes, 30000); repetir(conferirAusencias, 60000); repetir(conferirTags, 10 * 60000); repetir(cobrar, 15 * 60000);
+  repetir(ronda, 30000); repetir(conferirReunioes, 30000); repetir(conferirAusencias, 60000); repetir(conferirTags, 10 * 60000); repetir(conferirCargos, 10 * 60000); repetir(cobrar, 15 * 60000);
 });
 
 /* No plano grátis, a Railway só religa o bot 10 vezes: melhor esperar e tentar de novo do que fechar */
