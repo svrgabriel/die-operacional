@@ -17,7 +17,7 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 | `/licenca` | comando | registra a ausência de um militar, já aprovada |
 | `/advertencia leve`, `media`, `grave` | comando | aplica a advertência, entrega os cargos escolhidos em `/configurar advertencias` e posta a mensagem no canal escolhido lá; a imagem fica só no site |
 | `/desligamento` | comando | posta a mensagem de desligamento e, depois da confirmação, expulsa a pessoa do servidor. Não registra no site |
-| `/blacklist` | comando | inclui na lista e posta um cartão com os dados e a imagem |
+| `/blacklist` | comando | inclui na lista e posta um cartão com os dados e o banner `blacklist.png` |
 | `/reuniao` | cargo "Pode marcar reuniões" | posta o aviso com ✅ e ❌ e manda a lista de faltas no privado |
 | `/pontos` | cargo "Vê os pontos de todos" | mostra os pontos de um militar ou de todos e o ranking da semana (de segunda a domingo) ou do mês |
 | `/pontos` | cargo "Mexe nas horas do ponto" | adiciona e remove horas, e zera os pontos de todos, com confirmação |

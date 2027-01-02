@@ -7,6 +7,6 @@ RUN npm ci --omit=dev --no-audit --no-fund
 COPY corregedoria/js/atos.js corregedoria/js/infracoes.js ../corregedoria/js/
 COPY corregedoria/fonts ../corregedoria/fonts
 COPY corregedoria/img/emblema.webp ../corregedoria/img/
-COPY bot/*.mjs ./
+COPY bot/*.mjs bot/blacklist.png ./
 USER node
 CMD ["node", "index.mjs"]
