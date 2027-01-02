@@ -4,11 +4,13 @@ Node.js com discord.js. Roda na Railway, pelo `Dockerfile` da raiz do repositór
 
 ## Comandos
 
-Todos abrem um formulário, menos `/make`, `/comandos` e `/foto`, que não têm o que perguntar. Ao criar ou mudar um comando, atualize também `LISTA`, em `index.mjs`.
+Todos abrem um formulário, menos `/make`, `/comandos`, `/foto` e `/upamento`, que não têm o que perguntar. Ao criar ou mudar um comando, atualize também `LISTA`, em `index.mjs`.
 
 | Comando | Quem usa | O que faz |
 |---|---|---|
 | `/configurar canais`, `cargos`, `reuniao`, `fotos`, `advertencias`, `quantidade` | administrador | escolhe os canais e cargos que o bot usa |
+| `/configurar upamento` | administrador | mostra o que está escolhido, com um botão para cada formulário: canais, boletim e quem promove; o cargo de cada patente; os cargos a mais de cada patente |
+| `/upamento` | cargo "Pode promover" ou "Promove sem limite", só no canal escolhido | dá um link de 30 minutos, de uso único, para montar a lista de promoção no site |
 | `/make bate-ponto` | administrador | cria o canal `bate-ponto`, ou usa o que já existe, com os botões do ponto |
 | `/painel` | administrador | põe o mesmo painel em outro canal |
 | `/comandos corregedoria` | qualquer pessoa do servidor | lista os comandos e quem usa cada um, só para quem pediu |
@@ -34,12 +36,17 @@ Todos abrem um formulário, menos `/make`, `/comandos` e `/foto`, que não têm 
 - **Ausência:** mesmas regras do site. Sem resposta em 12 horas, vale como aprovada.
 - **Reunião:** 15 minutos depois do horário, o bot confere quem está na call. Entram na lista os cargos esperados e quem confirmou, menos quem marcou ❌ ou está em ausência aprovada. Apagar o aviso cancela a reunião. Se o bot volta mais de 30 minutos depois da conferência, ele avisa que não conseguiu conferir.
 - **Foto do recruta:** ao aprovar a tag, o bot manda o link no privado. Com o privado fechado, marca a pessoa no canal das fotos, com um botão que mostra o link só para ela. O responsável escolhido ou o comando confere, no Discord ou no site; aprovada, a foto sai no canal das fotos com nome, RG e responsável. Um lembrete depois de 24 horas. Numa troca, a foto e a mensagem antigas só somem quando a nova é aprovada. Sem o canal das fotos escolhido, nada disso acontece.
+- **Promoção:** a ordem das patentes e as siglas do apelido ficam em `PATENTES`, em `regras.mjs`; a ordem se repete em `POSTOS`, em `corregedoria/js/sistema.js`. A pessoa sobe uma patente por vez: o bot tira o cargo da atual, dá o da próxima e os cargos a mais dela, e troca a sigla do apelido, tudo em um pedido só ao Discord. Os cargos a mais se somam. Cada um só promove para patentes abaixo da sua; administradores e "Promove sem limite" vão até Coronel. Quem está sem patente ou com duas não sobe. Vale na hora, e o bot confere tudo de novo ao receber a lista.
+- **Boletim:** um para cada patente nova da lista, com todos os que chegaram a ela. O cargo marcado no fim só notifica no primeiro.
+- **Desfazer promoção:** na aba Promoções do site. Devolve a patente e o apelido e tira só os cargos a mais que aquela promoção deu. Não vale se a pessoa já mudou de patente depois.
+- **Link do `/upamento`:** o site não pede login, então quem tem o link promove em nome de quem usou o comando. Um link novo cancela o anterior. Se o bot reinicia no meio de uma lista, ele a encerra em até 15 minutos e diz quem ficou de fora.
+- **Posto na conta do site:** a promoção atualiza as contas de militar. As de corregedor, só o admin muda.
 - **Conta:** o nome, o posto e o RG vêm do apelido, `[POSTO] Nome [RG]`. Se já existe conta no site com o RG, o bot usa essa; se não, cria uma sem senha. Para essa pessoa entrar no site, o admin usa "Trocar senha" em Contas.
 - **Um servidor só:** o bot atende o primeiro servidor em que entrar. Ao ser removido, a configuração é apagada e ele passa para o outro, se já tiver sido convidado.
 
 ## Ordens do site
 
-O site da Corregedoria manda o bot fazer no servidor o mesmo que os comandos, menos a `/tag`.
+O site da Corregedoria manda o bot fazer no servidor o mesmo que os comandos, menos a `/tag` e o `/upamento`, que tem página própria (`corregedoria/upamento.html`). Desfazer promoção é uma ordem.
 
 - O site grava a ordem em `corregedoria/ordens/<conta>/<id>`. O bot recebe na hora, por um canal aberto com o banco, e chama a mesma função do comando em nome do membro do Discord que é dono da conta. Depois grava a `resposta`, que o site mostra.
 - O dono é o membro já ligado à conta ou, se ela nunca foi ligada, o único com o RG dela no apelido. O admin do site escolhe quem é na aba Configurações.
@@ -54,6 +61,7 @@ O site da Corregedoria manda o bot fazer no servidor o mesmo que os comandos, me
 - `index.mjs`: liga o bot e distribui comandos, formulários e botões.
 - `ponto.mjs`, `pedidos.mjs`, `punicoes.mjs`, `reunioes.mjs`, `config.mjs`: cada parte.
 - `fotos.mjs`: as fotos dos recrutas, do link à postagem.
+- `upamento.mjs`: as promoções, do link ao boletim e ao desfazer.
 - `regras.mjs`: contas de datas e horas. As de ausência e ponto repetem `corregedoria/js/sistema.js`; mude nos dois.
 - `horas.mjs`: o menu do `/pontos`, o ranking, os ajustes e o zeramento.
 - `atos.mjs` e `imagens.mjs`: as imagens, desenhadas com o código do site (`corregedoria/js/atos.js`) em um processo à parte, para não ocupar memória o tempo todo.

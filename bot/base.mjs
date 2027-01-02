@@ -24,6 +24,7 @@ const NOMES = {
   patrulha: ['canais', 'as calls de patrulhamento'], aviso: ['canais', 'o canal dos avisos de ponto'], ausencias: ['canais', 'o canal das ausências'], punicoes: ['canais', 'o canal da blacklist'], tags: ['canais', 'o canal dos pedidos de tag'], desligamentos: ['canais', 'o canal dos desligamentos'],
   reuniao: ['reuniao', 'o canal dos avisos de reunião'], esperados: ['reuniao', 'os cargos esperados nas reuniões'],
   fotos: ['fotos', 'o canal das fotos'], conferir: ['fotos', 'o canal da conferência das fotos'],
+  upamento: ['upamento', 'o canal do upamento'], promocoes: ['upamento', 'o canal do boletim de promoção'],
   militar: ['cargos', 'o cargo de militar'], recruta: ['cargos', 'o cargo de recruta'], comando: ['cargos', 'o cargo do comando'],
 };
 export function precisa(chave) {

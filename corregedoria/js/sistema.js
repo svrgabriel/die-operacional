@@ -3,6 +3,7 @@
 (() => {
   let eu = null, contas = [], area = '', vez = 0, tick = null;
   let pode = {}, serv = {}, cfg = null, rank = 'semana:0';   // pode: o que o bot deixa esta conta mandar. serv: membros, calls e reuniões do Discord. cfg: a configuração do bot
+  const POSTOS = ['Recruta', 'Soldado', 'Cabo', '3° Sargento', '2° Sargento', '1° Sargento', 'Subtenente', '2° Tenente', '1° Tenente', 'Capitão', 'Major', 'Tenente-coronel', 'Coronel'];   // a ordem de PATENTES, em bot/regras.mjs
   const CARGO = { admin: 'Admin', corregedor: 'Corregedor', militar: 'Militar' };
   const chefia = () => eu.cargo !== 'militar';
   const nomeDe = (c) => apelidoCompleto(c.posto, c.nome, c.rg);
@@ -304,6 +305,24 @@
         pesquisa('Fichas com foto', de('aprovada').map((f) => [`${f.nome} ${f.rg} ${f.discord} ${f.responsavelNome || ''}`, f]), item, 'Nenhuma foto aprovada ainda.')];
     },
 
+    /* O histórico do /upamento. A lista é montada em upamento.html, pelo link do bot; daqui só se desfaz. */
+    async promocoes() {
+      const ps = lista(await Vivo.ler('promocoes')).sort((a, b) => b.quando - a.quando), vale = (x) => x.sit === 'ok' && !x.desfeito, passo = (x) => `${POSTOS[x.de]} > ${POSTOS[x.para]}`;
+      const desfazer = (texto, p, x) => botao(texto, async (b) => {
+        if (await janela({ tit: x ? `Desfazer a promoção de ${x.nome}?` : 'Desfazer a lista inteira?', texto: 'O bot devolve a patente e o apelido de antes, tira os cargos a mais que essa promoção deu e avisa no canal.', ok: 'Desfazer', perigo: true }))
+          await mandarJa(b, 'desfazerUpamento', { id: p.id, uid: x?.id || '' }, 'promocoes');
+      }, 'danger');
+      const item = (p) => {
+        const its = lista(p.itens).sort((a, b) => b.para - a.para || a.nome.localeCompare(b.nome, 'pt-BR')), n = its.filter(vale).length, cx = el('section', 'bloco');
+        cx.append(linha(`${diaHora(p.quando)}, por ${p.por}`, [], [pode.promover && n > 1 && desfazer('Desfazer todas', p)]), ...its.map((x) => linha(x.nome, [passo(x),
+          x.sit === 'falhou' ? el('p', 'etq recusada', `Não promovido: ${x.motivo}`) : x.sit === 'fila' ? el('p', 'etq analise', 'Em andamento') : x.desfeito && el('p', 'etq recusada', `Desfeita por ${x.desfeito.por} em ${diaHora(x.desfeito.quando)}`)], [pode.promover && vale(x) && desfazer('Desfazer', p, x)])));
+        return cx;
+      };
+      return [...titulo('Promoções', 'Para promover, use /upamento no canal escolhido, no Discord. O bot manda um link para montar a lista.'),
+        ...(pode.promover ? [] : [el('p', 'nota', 'Aqui você só consulta. Para desfazer, você precisa do cargo que pode promover no Discord.')]),
+        pesquisa('Histórico', ps.map((p) => [`${p.por} ${lista(p.itens).map((x) => x.nome).join(' ')}`, p]), item, 'Nenhuma promoção ainda.')];
+    },
+
     async horas() {
       const [pontos, servico] = await Promise.all([Vivo.ler('pontos'), Vivo.ler('emServico')]), [tipo, atras] = rank.split(':'), { de, ate } = periodo(tipo, +atras), saida = [];
       const ls = contas.map((c) => ({ c, t: lista(pontos?.[c.id]).filter((p) => p.inicio >= de && p.inicio < ate).reduce((s, p) => s + tempo(p), 0) })).filter((x) => x.t >= 1000).sort((a, b) => b.t - a.t);
@@ -410,8 +429,8 @@
       if (corpo.childNodes.length || !cfg) return;
       const f = el('form'), e = el('p', 'error'), ok = el('button', 'btn red', 'Salvar'), ler = {}; e.setAttribute('role', 'alert');
       for (const c of Object.values(campos)) {
-        const g = el('fieldset'), ja = Object.values(cfg.config?.[c.id] || {}), ops = c.tipo === 'cargo' ? Object.values(cfg.cargos || {}) : Object.values(cfg.canais || {}).filter((x) => x.voz === (c.tipo === 'voz'));
-        g.append(el('legend', '', c.nome), el('p', '', c.dica));
+        const g = el('fieldset'), salvo = Object.values(cfg.config?.[c.id] || {}), sug = Object.values(cfg.sugestoes?.[c.id] || {}), ja = salvo.length ? salvo : sug, ops = c.tipo === 'cargo' ? Object.values(cfg.cargos || {}) : Object.values(cfg.canais || {}).filter((x) => x.voz === (c.tipo === 'voz'));
+        g.append(el('legend', '', c.nome), el('p', '', c.dica)); if (sug.length && !salvo.length) g.append(el('p', 'sugestao', 'Sugestão pelo nome do cargo. Confira e salve para valer.'));
         if (c.max === 1) { const s = el('select'); s.setAttribute('aria-label', c.nome); s.append(new Option('Não escolhido', ''), ...ops.map((o) => new Option(o.nome, o.id))); s.value = ops.some((o) => o.id === ja[0]) ? ja[0] : ''; ler[c.id] = () => s.value; g.append(s); }
         else {
           const cx = el('div', 'marcas'), is = ops.map((o) => { const l = el('label', 'marca'), i = el('input'); i.type = 'checkbox'; i.value = o.id; i.checked = ja.includes(o.id); l.append(i, o.nome); cx.append(l); return i; });
@@ -476,16 +495,16 @@
   }
 
   /* ---------- navegação ---------- */
-  const ABAS = { painel: 'Painel', blacklist: 'Blacklist', advertencias: 'Advertências', ausencias: 'Ausências', ponto: 'Bate-ponto', horas: 'Ranking e horas', reunioes: 'Reuniões', desligamento: 'Desligamento', fotos: 'Fotos', tags: 'Registro de tags', contas: 'Contas', config: 'Configurações' };
-  const MANDA = { fotos: () => chefia() || pode.fotos, reunioes: () => pode.marcar, desligamento: () => pode.comando, config: () => pode.admin || eu.cargo === 'admin', contas: () => eu.cargo === 'admin' };   // as que dependem do cargo no Discord ou de ser o admin
-  const minhasAbas = () => (chefia() ? Object.keys(ABAS) : ['ponto', 'ausencias', 'advertencias', 'reunioes', 'fotos']).filter((a) => !MANDA[a] || MANDA[a]());
+  const ABAS = { painel: 'Painel', blacklist: 'Blacklist', advertencias: 'Advertências', ausencias: 'Ausências', ponto: 'Bate-ponto', horas: 'Ranking e horas', reunioes: 'Reuniões', desligamento: 'Desligamento', fotos: 'Fotos', promocoes: 'Promoções', tags: 'Registro de tags', contas: 'Contas', config: 'Configurações' };
+  const MANDA = { fotos: () => chefia() || pode.fotos, promocoes: () => chefia() || pode.promover, reunioes: () => pode.marcar, desligamento: () => pode.comando, config: () => pode.admin || eu.cargo === 'admin', contas: () => eu.cargo === 'admin' };   // as que dependem do cargo no Discord ou de ser o admin
+  const minhasAbas = () => (chefia() ? Object.keys(ABAS) : ['ponto', 'ausencias', 'advertencias', 'reunioes', 'fotos', 'promocoes']).filter((a) => !MANDA[a] || MANDA[a]());
   function desenharAbas() {
     if ([...$('abas').children].map((b) => b.dataset.area).join() === minhasAbas().join()) return;
     $('abas').replaceChildren(...minhasAbas().map((a) => { const b = el('button', '', ABAS[a]); b.type = 'button'; b.dataset.area = a; if (a === area) b.setAttribute('aria-current', 'page'); b.onclick = () => abrir(a); return b; }));
     if (chefia()) contar();
   }
-  const FONTES = { painel: ['emServico'], blacklist: ['blacklist'], advertencias: ['advertencias'], ponto: ['pontos'], horas: ['pontos', 'emServico'], tags: ['tags'], fotos: ['fotos'] };
-  const fontes = (a) => (chefia() ? ['contas', 'ausencias', ...(FONTES[a] || [])] : a === 'reunioes' ? [] : a === 'fotos' ? ['fotos'] : [`${{ ponto: 'pontos' }[a] || a}/${eu.id}`]);
+  const FONTES = { painel: ['emServico'], blacklist: ['blacklist'], advertencias: ['advertencias'], ponto: ['pontos'], horas: ['pontos', 'emServico'], tags: ['tags'], fotos: ['fotos'], promocoes: ['promocoes'] };
+  const fontes = (a) => (chefia() ? ['contas', 'ausencias', ...(FONTES[a] || [])] : a === 'reunioes' ? [] : ['fotos', 'promocoes'].includes(a) ? [a] : [`${{ ponto: 'pontos' }[a] || a}/${eu.id}`]);
   async function montar() {
     if (chefia()) { contas = lista(await Vivo.ler('contas')); await Vivo.ler('ausencias'); contar(); }
     return PAGINAS[area]();

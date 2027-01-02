@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corregedoria - Promoções</title>
+<meta name="description" content="Corregedoria do BOPE, corporação do Legacy RP (Multi Theft Auto).">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<link rel="stylesheet" href="css/sistema.css?v=6">
+<link rel="stylesheet" href="css/upamento.css?v=1">
+</head>
+<body>
+<header class="top">
+  <img src="img/emblema.webp" alt="">
+  <div class="brand"><strong>BOPE</strong><span>Corregedoria</span></div>
+</header>
+<main class="upa">
+  <section id="aviso" class="bloco" role="status"><p>Carregando...</p></section>
+  <div id="tela" hidden>
+    <h1>Promoções</h1>
+    <p id="quem" class="sub"></p>
+    <div class="lados">
+      <section class="bloco">
+        <h2>Membros</h2>
+        <div class="busca">
+          <input id="busca" type="search" placeholder="Nome, RG ou usuário" aria-label="Pesquisar membros">
+          <select id="filtro" aria-label="Patente"></select>
+        </div>
+        <div id="membros" class="rol"></div>
+      </section>
+      <section class="bloco">
+        <h2 id="conta">Lista de promoção (0)</h2>
+        <div id="lista"></div>
+        <p id="erro" class="error" role="alert"></p>
+        <button id="conferir" class="btn red" type="button" disabled>Conferir e promover</button>
+      </section>
+    </div>
+  </div>
+</main>
+<dialog id="dlg"><form id="dlgForm" method="dialog"></form></dialog>
+<script src="js/base.js?v=3"></script>
+<script src="js/upamento.js?v=1"></script>
+</body>
+</html>
