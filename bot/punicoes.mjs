@@ -1,5 +1,5 @@
 /* /blacklist (imagem no canal) e /advertencia (mensagem e cargos). As duas ficam registradas no site. */
-import { CheckboxBuilder, EmbedBuilder, LabelBuilder, StringSelectMenuBuilder, UserSelectMenuBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, CheckboxBuilder, EmbedBuilder, LabelBuilder, PermissionFlagsBits, StringSelectMenuBuilder, UserSelectMenuBuilder } from 'discord.js';
 import { AGORA, gravar, ler, mudar } from './banco.mjs';
 import { desenhar, INFRACOES } from './atos.mjs';
 import { Aviso, campo, campoRG, canal, contaDe, estado, formulario, quemE, servidor, soChefe, temCargo, texto, trava, VERMELHO } from './base.mjs';
@@ -47,19 +47,66 @@ export async function blacklist(i) {
   });
 }
 
-/* ---------- desligamento: só a mensagem no canal, sem registro no site e sem mexer em cargos ---------- */
+/* ---------- desligamento: a mensagem no canal e a expulsão do servidor, depois de quem usou conferir a pessoa. Sem registro no site. ---------- */
 export function formDesligamento(i) {
   soChefe(i.member);
-  return formulario('desligamento', 'Desligamento de efetivo', [texto('nome', 'QRA', { max: 60, exemplo: 'Nome Sobrenome' }), texto('rg', 'RG', { max: 8, exemplo: '00000' }), texto('motivo', 'Motivo', { max: 400, longo: true })]);
+  const m = i.options.getMember('usuario'), a = m && lerApelido(m.displayName);
+  return formulario('desligamento' + (m ? ':' + m.id : ''), 'Desligamento de efetivo', [texto('nome', 'QRA', { max: 60, valor: a?.nome ?? m?.displayName, exemplo: 'Nome Sobrenome' }), texto('rg', 'RG', { max: 8, valor: a?.rg, exemplo: '00000' }), texto('motivo', 'Motivo', { max: 400, longo: true })]);
 }
-export async function desligamento(i) {
-  soChefe(i.member);
-  const c = await canal('desligamentos'), nome = campo(i, 'nome'), rg = campoRG(i), motivo = campo(i, 'motivo').replace(/\s+/g, ' ');
-  if (!nome || !motivo) throw new Aviso('Preencha todos os campos.');
+const esperando = new Map();   // desligamentos à espera da confirmação; some se o bot reiniciar
+const botoesDesligar = (id, expulsa) => [new ActionRowBuilder().addComponents(...(expulsa ? [['sim', 'Postar e expulsar', ButtonStyle.Danger]] : []).concat([['so', 'Só postar', ButtonStyle.Secondary], ['nao', 'Cancelar', ButtonStyle.Secondary]]).map(([q, nome, estilo]) => new ButtonBuilder().setCustomId(`desligar:${id}:${q}`).setLabel(nome).setStyle(estilo)))];
+/* Por que o bot não pode expulsar, ou null */
+function impede(quem, m) {
+  const g = servidor();
+  if (m.id === g.ownerId) return 'é o dono do servidor, e ninguém pode expulsar o dono';
+  if (m.user.bot) return 'é um bot';
+  if (m.id === quem.id) return 'é você';
+  if (quem.id !== g.ownerId && m.roles.highest.comparePositionTo(quem.roles.highest) >= 0) return 'tem um cargo igual ou acima do seu';
+  if (!g.members.me.permissions.has(PermissionFlagsBits.KickMembers)) return 'não pode ser expulso por mim: ligue "Expulsar membros" no cargo do bot, em Configurações do servidor > Cargos';
+  return m.kickable ? null : 'tem um cargo igual ou acima do meu: suba o cargo do bot em Configurações do servidor > Cargos';
+}
+async function postarDesligamento({ nome, rg, motivo }) {
+  const c = await canal('desligamentos');
   try { await c.send({ content: `📋 **DESLIGAMENTO DE EFETIVO — BOPE**\n\nQRA: ${nome}\nRG: ${rg}\nMotivo: ${motivo}`, allowedMentions: { parse: [] } }); }
   catch (e) { console.error(e); throw new Aviso(`O bot não consegue escrever em <#${c.id}>. Confira as permissões dele no canal.`); }
   return `Desligamento postado em <#${c.id}>.`;
 }
+export async function desligamento(i, uid) {
+  soChefe(i.member);
+  await canal('desligamentos');
+  const d = { nome: campo(i, 'nome'), rg: campoRG(i), motivo: campo(i, 'motivo').replace(/\s+/g, ' ') }, g = servidor();
+  if (!d.nome || !d.motivo) throw new Aviso('Preencha todos os campos.');
+  let achados;
+  if (uid) achados = [await g.members.fetch(uid).catch(() => null)].filter(Boolean);
+  else {
+    if (g.members.cache.size < g.memberCount) await g.members.fetch().catch((e) => console.error('membros:', e.message));
+    // O número inteiro em qualquer lugar do apelido, porque nem todos seguem o formato
+    achados = [...g.members.cache.filter((m) => !m.user.bot && (m.displayName.match(/\d+/g) || []).includes(d.rg)).values()];
+  }
+  if (achados.length > 1) throw new Aviso(`Nada foi postado: mais de uma pessoa tem o RG ${d.rg} no apelido (${achados.slice(0, 5).map((m) => `<@${m.id}>`).join(', ')}). Use \`/desligamento\` de novo e escolha a pessoa em \`usuario\`.`);
+  const [m] = achados;
+  if (!m) return `${await postarDesligamento(d)} ${uid ? 'A pessoa já tinha saído do servidor.' : `Não achei ninguém com o RG ${d.rg} no apelido, então não expulsei ninguém. Se a pessoa ainda estiver no servidor, expulse à mão.`}`;
+  const id = novoId(), nao = impede(i.member, m);
+  esperando.set(id, { ...d, uid: m.id, autor: i.user.id }); setTimeout(() => esperando.delete(id), 15 * 60000).unref();
+  return { content: nao ? `<@${m.id}> (${m.displayName}) ${nao}. Quer só postar a mensagem?` : `Confira antes: **<@${m.id}>** (${m.displayName}) vai ser expulso do servidor.\nQRA: ${d.nome}\nRG: ${d.rg}\nMotivo: ${d.motivo}`, components: botoesDesligar(id, !nao), allowedMentions: { parse: [] } };
+}
+export const confirmarDesligamento = (i, id, resposta) => trava('desligar:' + id, async () => {
+  soChefe(i.member);
+  const d = esperando.get(id);
+  if (!d || d.autor !== i.user.id) throw new Aviso('Este desligamento já foi respondido ou venceu. Use `/desligamento` de novo.');
+  if (resposta === 'nao') { esperando.delete(id); return 'Cancelado. Nada foi postado, e ninguém foi expulso.'; }
+  if (resposta === 'so') { const t = await postarDesligamento(d); esperando.delete(id); return `${t} Ninguém foi expulso.`; }
+  await canal('desligamentos');
+  const m = await servidor().members.fetch({ user: d.uid, force: true }).catch((e) => { if (e.code === 10007) return null; throw e; });
+  if (m) {
+    const nao = impede(i.member, m); if (nao) throw new Aviso(`Não expulsei: <@${m.id}> ${nao}. Nada foi postado. Se quiser, use **Só postar**.`);
+    try { await m.kick(`Desligamento por ${quemE(i.member)}: ${d.motivo}`.slice(0, 400)); }
+    catch (e) { console.error('expulsar:', e); throw new Aviso(`O Discord não deixou expulsar <@${m.id}>. Nada foi postado. Confira se o cargo do bot tem "Expulsar membros" e está acima do cargo da pessoa. Se quiser, use **Só postar**.`); }
+  }
+  esperando.delete(id);
+  const fez = m ? `<@${d.uid}> foi expulso do servidor.` : 'A pessoa já tinha saído do servidor.';
+  try { return `${await postarDesligamento(d)} ${fez}`; } catch (e) { if (e instanceof Aviso) throw new Aviso(`${fez} Mas a mensagem não saiu. ${e.message}`); throw e; }
+});
 
 /* ---------- advertência ---------- */
 export function formAdvertencia(i, grau) {

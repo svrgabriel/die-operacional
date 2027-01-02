@@ -4,7 +4,7 @@ import { mudar } from './banco.mjs';
 import { Aviso, carregar, cliente, estado, servidor, VERMELHO } from './base.mjs';
 import { clique, cobrar, criarCanalPonto, formPainel, mudouCall, postarPainel, ronda, verPontos } from './ponto.mjs';
 import { ajustar, desfazer, formsPontos, menuPontos, ranking, zerar } from './horas.mjs';
-import { advertencia, blacklist, conferirCargos, desligamento, formAdvertencia, formBlacklist, formDesligamento } from './punicoes.mjs';
+import { advertencia, blacklist, conferirCargos, confirmarDesligamento, desligamento, formAdvertencia, formBlacklist, formDesligamento } from './punicoes.mjs';
 import { apagarRespondidas, ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
 import { conferirReunioes, formReuniao, marcar, respondeu } from './reunioes.mjs';
 import { configurar, formConfig } from './config.mjs';
@@ -20,7 +20,7 @@ const COMANDOS = [
   comando('ausencia', 'Pedir ausência de 3 dias ou mais'),
   comando('pontos', 'Ver os pontos, o ranking e ajustar horas'),
   comando('licenca', 'Registrar a ausência de um militar, já aprovada'),
-  comando('desligamento', 'Anunciar o desligamento de alguém'),
+  comando('desligamento', 'Anunciar o desligamento de alguém e expulsar do servidor', (c) => c.addUserOption((o) => o.setName('usuario').setDescription('Se ainda estiver no servidor, preenche o formulário'))),
   comando('blacklist', 'Incluir alguém na blacklist', (c) => c.addUserOption((o) => o.setName('usuario').setDescription('Se ainda estiver no servidor, preenche o formulário'))),
   comando('advertencia', 'Aplicar uma advertência', (c) => { for (const [n, d] of [['leve', 'Falhas disciplinares'], ['media', 'Condutas indevidas'], ['grave', 'Infrações de alta gravidade']]) c.addSubcommand((s) => s.setName(n).setDescription(d)); }),
   comando('reuniao', 'Marcar uma reunião, com confirmação de presença'),
@@ -40,14 +40,14 @@ const LISTA = [
   ['Militares', ['`/ausencia`: pede ausência de 3 dias ou mais. Sem resposta em 12 horas, é aprovada sozinha.', 'Botões do bate-ponto: iniciar, pausar, retornar, terminar, 📂 ver os seus pontos e ver informações.']],
   ['Quem vê os pontos de todos', ['`/pontos`: mostra os pontos de um militar ou de todos, e o ranking semanal e mensal.']],
   ['Quem mexe nas horas do ponto', ['`/pontos`: também adiciona e remove horas e zera os pontos de todos.']],
-  ['Comando', ['`/licenca`: registra a ausência de um militar, já aprovada.', '`/advertencia leve`, `media` ou `grave`: aplica uma advertência, entrega o cargo dela e posta a mensagem.', '`/blacklist`: inclui alguém na blacklist e posta os dados com a imagem.', '`/desligamento`: posta a mensagem de desligamento de alguém.', 'Também responde os pedidos de ausência, pelos botões, e de tag, pelas reações.']],
+  ['Comando', ['`/licenca`: registra a ausência de um militar, já aprovada.', '`/advertencia leve`, `media` ou `grave`: aplica uma advertência, entrega o cargo dela e posta a mensagem.', '`/blacklist`: inclui alguém na blacklist e posta os dados com a imagem.', '`/desligamento`: posta a mensagem de desligamento e, depois de você confirmar a pessoa, expulsa do servidor.', 'Também responde os pedidos de ausência, pelos botões, e de tag, pelas reações.']],
   ['Quem pode marcar reuniões', ['`/reuniao`: marca uma reunião e, 15 minutos depois do horário, recebe no privado a lista de faltas.']],
   ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando, quem vê os pontos e quem mexe nas horas.', '`/configurar reuniao`: escolhe o canal dos avisos, os cargos esperados e quem pode marcar.', '`/configurar advertencias`: escolhe o cargo de cada gravidade e o canal da mensagem.', '`/configurar quantidade`: escolhe o cargo da 1ª, da 2ª, da 3ª advertência e assim por diante.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar todos os outros comandos de cima, menos a `/ausencia`, que é só de militares.']],
 ];
 const comandos = () => ({ embeds: [new EmbedBuilder().setColor(VERMELHO).setTitle('Comandos da Corregedoria').addFields(LISTA.map(([name, ls]) => ({ name, value: ls.join('\n') })))] });
 const DIRETOS = { make: criarCanalPonto, pontos: menuPontos, comandos };   // os que não precisam de formulário
 const ENVIOS = { tag, ausencia, pontos: verPontos, licenca, blacklist, desligamento, painel: postarPainel, reuniao: marcar, advertencia, configurar, 'pontos-ajuste': ajustar, 'pontos-zerar': zerar, 'pontos-desfazer': desfazer };
-const BOTOES = { ponto: clique, ausencia: responderAusencia, pontos: (i, _, ...r) => ranking(i, ...r) };
+const BOTOES = { ponto: clique, ausencia: responderAusencia, desligar: confirmarDesligamento, pontos: (i, _, ...r) => ranking(i, ...r) };
 const ABRIR = { pontos: (i, qual) => formsPontos[qual](i), config: formConfig };   // botões que abrem formulário
 
 cliente.on(Events.InteractionCreate, async (i) => {
@@ -77,7 +77,7 @@ cliente.on(Events.VoiceStateUpdate, mudouCall);
 cliente.ws.on(GatewayDispatchEvents.MessageReactionAdd, (d) => { for (const fn of [reagiu, respondeu]) fn(d).catch((e) => console.error('reação', e)); });
 
 // MentionEveryone é o que deixa chamar o cargo do comando. O bot nunca menciona @everyone: veja allowedMentions, em base.mjs.
-const PERMISSOES = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'ManageChannels', 'ManageRoles', 'ManageNicknames', 'MentionEveryone'];
+const PERMISSOES = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'ManageChannels', 'ManageRoles', 'ManageNicknames', 'KickMembers', 'MentionEveryone'];
 /* O bot atende um servidor só: o primeiro em que entrar. Ao ser removido dele, fica livre para outro, com a configuração zerada.
    Assim, quem convidar o bot para outro servidor não chega aos dados. */
 async function adotar() {
