@@ -494,7 +494,7 @@
         "$mid": {
           ".read": "auth != null && root.child('corregedoria/uids/' + auth.uid).val() === $mid",
           "$id": {
-            ".write": "auth != null && (((((auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && !newData.exists()) || (root.child('corregedoria/uids/' + auth.uid).val() === $mid && !data.exists() && newData.exists() && !root.child('corregedoria/emServico/' + $mid).exists() && newData.parent().parent().parent().child('emServico/' + $mid).val() === $id && newData.child('inicio').val() === now && !newData.hasChild('fim') && !newData.hasChild('pausas')))) || ((root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot') && newData.exists() && $id.length <= 40 && newData.child('inicio').val() === (data.exists() ? data.child('inicio').val() : now)))",
+            ".write": "auth != null && (((((auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && !newData.exists()) || (root.child('corregedoria/uids/' + auth.uid).val() === $mid && !data.exists() && newData.exists() && !root.child('corregedoria/emServico/' + $mid).exists() && newData.parent().parent().parent().child('emServico/' + $mid).val() === $id && newData.child('inicio').val() === now && !newData.hasChild('fim') && !newData.hasChild('pausas')))) || ((root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot') && newData.exists() && $id.length <= 40 && (data.exists() ? newData.child('inicio').val() === data.child('inicio').val() : newData.child('inicio').val() <= now)))",
             ".validate": "newData.hasChildren(['inicio', 'origem'])",
             "inicio": {
               ".validate": "newData.isNumber()"
@@ -505,6 +505,12 @@
             "fim": {
               ".write": "auth != null && data.parent().child('inicio').exists() && !data.parent().child('fim').exists() && newData.exists() && ((root.child('corregedoria/uids/' + auth.uid).val() === $mid && newData.val() === now) || (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')))",
               ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= newData.parent().child('inicio').val()"
+            },
+            "ajuste": {
+              ".validate": "newData.isNumber() && newData.val() >= -720000000 && newData.val() <= 720000000 && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot')"
+            },
+            "motivo": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 100 && newData.parent().hasChild('ajuste')"
             },
             "fechadoPor": {
               ".write": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) && data.parent().child('inicio').exists() && !data.parent().child('fim').exists() && newData.exists()",
@@ -529,6 +535,12 @@
               ".validate": false
             }
           }
+        }
+      },
+      "pontosArquivo": {
+        ".read": "auth != null && (auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor'))",
+        "$rid": {
+          ".write": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot') && newData.exists() && $rid.length <= 40"
         }
       },
       "tags": {

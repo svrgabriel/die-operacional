@@ -42,7 +42,7 @@ export async function criarCanalPonto(i) {
 /* ---------- botões ---------- */
 const naCall = (id) => { const c = servidor()?.voiceStates.cache.get(id)?.channelId; return !!c && (estado.config.patrulha || []).includes(c); };
 const exigeCall = (m) => { const ids = precisa('patrulha'); if (!naCall(m.id)) throw new Aviso(`Entre em uma call de patrulhamento: ${ids.map((x) => `<#${x}>`).join(', ')}.`); };
-async function aberto(mid) {
+export async function aberto(mid) {
   const id = await ler('emServico/' + mid), p = id && await ler(`pontos/${mid}/${id}`);
   return p ? { ...p, id } : null;
 }
@@ -95,11 +95,13 @@ async function informacoes(mid, p) {
 /* ---------- histórico ---------- */
 async function historico(mid, titulo) {
   const pontos = await ler('pontos/' + mid), ls = lista(pontos).sort((a, b) => b.inicio - a.inicio);
-  const linhas = ls.slice(0, 15).map((p) => `${diaHora(p.inicio)} até ${!p.fim ? 'agora' : dia(p.fim) === dia(p.inicio) ? diaHora(p.fim).slice(-5) : diaHora(p.fim)}: **${duracao(tempo(p))}**${p.fechadoPor ? ` (fechado por ${p.fechadoPor})` : ''}`);
+  const linhas = ls.slice(0, 15).map((p) => p.ajuste ? `${diaHora(p.inicio)}: **${p.ajuste > 0 ? '+' : '-'}${duracao(Math.abs(p.ajuste))}**, ajuste de ${p.fechadoPor} (${p.motivo})` : `${diaHora(p.inicio)} até ${!p.fim ? 'agora' : dia(p.fim) === dia(p.inicio) ? diaHora(p.fim).slice(-5) : diaHora(p.fim)}: **${duracao(tempo(p))}**${p.fechadoPor ? ` (fechado por ${p.fechadoPor})` : ''}`);
   if (ls.length > 15) linhas.push(`E mais ${ls.length - 15}. A lista completa fica no site da Corregedoria.`);
-  return { embeds: [new EmbedBuilder().setColor(VERMELHO).setTitle(`📂 ${titulo} (${ls.length})`).setDescription(ls.length ? `Últimos 7 dias: **${duracao(soma(pontos, 7))}**. Últimos 30 dias: **${duracao(soma(pontos, 30))}**.\n\n${linhas.join('\n')}` : 'Nenhum ponto registrado.')] };
+  return { embeds: [new EmbedBuilder().setColor(VERMELHO).setTitle(`📂 ${titulo} (${ls.filter((p) => !p.ajuste).length})`).setDescription(ls.length ? `Últimos 7 dias: **${duracao(soma(pontos, 7))}**. Últimos 30 dias: **${duracao(soma(pontos, 30))}**.\n\n${linhas.join('\n')}` : 'Nenhum ponto registrado.')] };
 }
-const podeVer = (m) => { if (!admin(m) && !temCargo(m, 'pontos')) throw new Aviso('Você não tem o cargo que vê os pontos de todos. Para ver os seus, use o botão 📂 do painel.'); };
+/* Quem mexe nas horas: cargo próprio, escolhido no fim do /configurar cargos */
+export const gerente = (m) => admin(m) || temCargo(m, 'horas');
+export const podeVer = (m) => { if (!gerente(m) && !temCargo(m, 'pontos')) throw new Aviso('Você não tem o cargo que vê os pontos de todos. Para ver os seus, use o botão 📂 do painel.'); };
 export const formPontos = (i) => { podeVer(i.member); return formulario('pontos', 'Ver pontos', [new LabelBuilder().setLabel('Militar').setDescription('Deixe vazio para ver o total de todos').setUserSelectMenuComponent(new UserSelectMenuBuilder().setCustomId('quem').setRequired(false))]); };
 export async function verPontos(i) {
   podeVer(i.member);

@@ -92,7 +92,7 @@
   const SIT = { analise: 'Em análise', aprovada: 'Aprovada', recusada: 'Recusada' };
   const ausencias = (arv) => Object.entries(arv || {}).flatMap(([mid, l]) => lista(l).map((a) => ({ ...a, mid }))).sort(maisNovo);
   const ausente = (as) => as.some((a) => sitAusencia(a) === 'aprovada' && a.ida <= hojeUTC() && hojeUTC() < a.retorno);
-  const tempo = (p, ate = p.fim || Date.now()) => ate - p.inicio - lista(p.pausas).reduce((s, x) => s + Math.max(0, (x.ate || ate) - x.de), 0);
+  const tempo = (p, ate = p.fim || Date.now()) => (p.ajuste || 0) + ate - p.inicio - lista(p.pausas).reduce((s, x) => s + Math.max(0, (x.ate || ate) - x.de), 0);
   const pausado = (p) => lista(p.pausas).some((x) => !x.ate);
   /* Quem está há 72 h ou mais sem ponto. A conta começa no último ponto, na criação da conta ou no fim da última ausência. */
   function semPonto(ultimo, servico, arv) {
@@ -180,7 +180,7 @@
         const meus = chefia() ? (await Vivo.ler('pontos'))?.[eu.id] : await Vivo.ler('pontos/' + eu.id);
         saida.push(cartaoPonto(lista(meus).filter((p) => !p.fim).sort((a, b) => b.inicio - a.inicio)[0] || null));
         const ls = lista(meus).filter((p) => p.fim).sort((a, b) => b.inicio - a.inicio), s = junto([]);
-        s.append(el('h2', '', `Seus pontos (${ls.length})`), ...(ls.length ? [el('p', '', `Últimos 7 dias: ${duracao(soma(ls, 7))}. Últimos 30 dias: ${duracao(soma(ls, 30))}.`), ...ls.slice(0, 100).map((p) => linhaPonto(p, eu.id))] : [vazio('Nenhum ponto registrado.')]));
+        s.append(el('h2', '', `Seus pontos (${ls.filter((p) => !p.ajuste).length})`), ...(ls.length ? [el('p', '', `Últimos 7 dias: ${duracao(soma(ls, 7))}. Últimos 30 dias: ${duracao(soma(ls, 30))}.`), ...ls.slice(0, 100).map((p) => linhaPonto(p, eu.id))] : [vazio('Nenhum ponto registrado.')]));
         if (chefia()) { s.style.marginBottom = '36px'; } saida.push(s);
       }
       if (chefia()) {
@@ -188,7 +188,7 @@
         const gente = contas.filter((c) => !c.excluida || tudo?.[c.id]).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
         saida.push(pesquisa('Pontos de todos', gente.map((c) => [nomeDe(c), c]), (c) => {
           const ls = lista(tudo?.[c.id]).sort((a, b) => b.inicio - a.inicio), d = el('details'), r = el('summary'), m = el('div');
-          r.append(el('strong', '', nomeDe(c)), el('span', '', `7 dias: ${duracao(soma(ls, 7))}`), el('span', '', `30 dias: ${duracao(soma(ls, 30))}`), el('span', '', ls.some((p) => !p.fim) ? 'Em serviço agora' : ls[0] ? `Último: ${dia(ls[0].inicio)}` : 'Sem ponto'));
+          r.append(el('strong', '', nomeDe(c)), el('span', '', `7 dias: ${duracao(soma(ls, 7))}`), el('span', '', `30 dias: ${duracao(soma(ls, 30))}`), el('span', '', ls.some((p) => !p.fim) ? 'Em serviço agora' : ls.some((p) => !p.ajuste) ? `Último: ${dia(ls.find((p) => !p.ajuste).inicio)}` : 'Sem ponto'));
           d.preencher = () => { if (!m.childNodes.length) m.append(...(ls.length ? ls.slice(0, 100).map((p) => linhaPonto(p, c.id, true)) : [vazio('Nenhum ponto registrado.')])); };
           d.ontoggle = () => { if (d.open) d.preencher(); };
           d.append(r, m); return d;
@@ -247,7 +247,7 @@
   const soma = (ls, dias) => ls.filter((p) => p.inicio >= Date.now() - dias * DIA).reduce((s, p) => s + tempo(p), 0);
   function linhaPonto(p, mid, gerir) {
     const n = lista(p.pausas).length;
-    return linha(`${diaHora(p.inicio)} até ${p.fim ? diaHora(p.fim) : 'agora'}`, [`${duracao(tempo(p))}${n ? `, com ${n} ${n === 1 ? 'pausa' : 'pausas'}` : ''}${!p.fim ? (pausado(p) ? ' (pausado)' : ' (em serviço)') : ''}`, p.fechadoPor && miudo(`Fechado por ${p.fechadoPor}`)], gerir ? [
+    return linha(p.ajuste ? `${diaHora(p.inicio)}, ajuste de horas` : `${diaHora(p.inicio)} até ${p.fim ? diaHora(p.fim) : 'agora'}`, p.ajuste ? [`${p.ajuste > 0 ? '+' : '-'}${duracao(Math.abs(p.ajuste))}`, `Motivo: ${p.motivo}`, miudo(`Feito por ${p.fechadoPor}`)] : [`${duracao(tempo(p))}${n ? `, com ${n} ${n === 1 ? 'pausa' : 'pausas'}` : ''}${!p.fim ? (pausado(p) ? ' (pausado)' : ' (em serviço)') : ''}`, p.fechadoPor && miudo(`Fechado por ${p.fechadoPor}`)], gerir ? [
       !p.fim && botao('Fechar ponto', async (b) => {
         const r = await janela({ tit: 'Fechar este ponto', texto: 'Informe quando o serviço terminou, no horário de Brasília.', ok: 'Fechar ponto', campos: [{ id: 'fim', nome: 'Terminou em', tipo: 'datetime-local', valor: isoBR(Date.now()) }] });
         if (!r) return; const fim = Date.parse(r.fim + ':00-03:00');

@@ -18,7 +18,8 @@ export const diaHora = (t) => new Date(t).toLocaleString('pt-BR', { ...BR, day: 
 /* Datas de ausência são guardadas como meia-noite UTC do dia escolhido */
 export const diaUTC = (t) => new Date(t).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 export const hojeUTC = (agora = Date.now()) => Date.parse(new Date(agora - 3 * HORA).toISOString().slice(0, 10));
-export const duracao = (ms) => { const m = Math.max(0, Math.floor(ms / MINUTO)); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}min`; };
+const dois = (n) => String(n).padStart(2, '0');
+export const duracao = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 3600)}h ${dois(Math.floor(s / 60) % 60)}min ${dois(s % 60)}s`; };
 
 /* "5/1", "05/01/27" ou "05/01/2027". Sem o ano, vale a próxima vez que esse dia chegar. Devolve null se a data não existir. */
 export function lerData(texto, agora = Date.now()) {
@@ -35,6 +36,19 @@ export function lerData(texto, agora = Date.now()) {
 export function lerHora(texto) {
   const m = texto.trim().toLowerCase().match(/^(\d{1,2})(?:\s*[h:]\s*(\d{2})?)?$/);
   return m && +m[1] < 24 && +(m[2] || 0) < 60 ? +m[1] * HORA + +(m[2] || 0) * MINUTO : null;
+}
+
+/* "2h", "2h30", "2:30", "45min" ou "2" (horas). Devolve milissegundos, ou null se não der para entender ou passar de 200 horas. */
+export function lerDuracao(texto) {
+  const t = texto.trim().toLowerCase(), h = t.match(/^(\d{1,3})(?:\s*(?:horas?|h|:)\s*(?:e\s*)?(?:([0-5]?\d)\s*(?:minutos?|min|m)?)?)?$/), m = t.match(/^(\d{1,4})\s*(?:minutos?|min|m)$/);
+  const ms = h ? +h[1] * HORA + +(h[2] || 0) * MINUTO : m ? +m[1] * MINUTO : 0;
+  return ms > 0 && ms <= 200 * HORA ? ms : null;
+}
+/* A semana (de segunda a domingo) ou o mês de agora, ou "atras" períodos antes, à meia-noite de Brasília */
+export function periodo(tipo, atras = 0, agora = Date.now()) {
+  const hoje = hojeUTC(agora), d = new Date(hoje), mes = (n) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1), seg = hoje - ((d.getUTCDay() + 6) % 7) * DIA;
+  const [de, ate] = tipo === 'mes' ? [mes(-atras), mes(1 - atras)] : [seg - 7 * atras * DIA, seg + 7 * (1 - atras) * DIA];
+  return { de: de + 3 * HORA, ate: ate + 3 * HORA };
 }
 
 /* "[POSTO] Nome Sobrenome [00000]" */
@@ -54,7 +68,8 @@ export function diasSemPonto({ ultimo = 0, desde = 0, ausencias }, agora = Date.
   return Math.floor((agora - Math.max(ultimo, desde, ...voltas)) / DIA);
 }
 
-export const tempo = (p, ate = p.fim || Date.now()) => ate - p.inicio - lista(p.pausas).reduce((s, x) => s + Math.max(0, (x.ate || ate) - x.de), 0);
+/* ajuste: horas postas ou tiradas à mão, com sinal */
+export const tempo = (p, ate = p.fim || Date.now()) => (p.ajuste || 0) + ate - p.inicio - lista(p.pausas).reduce((s, x) => s + Math.max(0, (x.ate || ate) - x.de), 0);
 export const pausa = (p) => lista(p.pausas).find((x) => !x.ate);
 export const soma = (pontos, dias) => lista(pontos).filter((p) => p.inicio >= Date.now() - dias * DIA).reduce((s, p) => s + tempo(p), 0);
 /* Fim do ponto fechado sozinho: a saída da call, sem ficar antes do início nem de uma pausa feita pelo site */
