@@ -13,7 +13,8 @@ const INFRACOES = {
     'Utilizar linguagem inadequada ou pouco profissional.',
     'Utilizar indevidamente os canais internos da corporação.',
     'Enviar mensagens, imagens ou conteúdos inadequados nos canais da unidade.',
-    'Inatividade: ficar 72 horas (3 dias) ou mais sem bater ponto, sem ausência ou licença aprovada.'] },
+    'Inatividade: ficar 72 horas (3 dias) ou mais sem bater ponto, sem ausência ou licença aprovada.',
+    'Estar em serviço sem participar de patrulha, operação ou curso.'] },
   media: { nome: 'Média', plural: 'Advertências médias', resumo: 'Condutas indevidas', cor: '#ff7a1a', itens: [
     'Desrespeitar ou desacatar um superior durante o serviço.',
     'Abandonar patrulhamento, operação ou ocorrência sem autorização ou justificativa.',
