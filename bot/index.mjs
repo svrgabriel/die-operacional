@@ -1,0 +1,88 @@
+/* Bot do Discord do BOPE. Variáveis: DISCORD_TOKEN e BOT_SENHA. O passo a passo está no README desta pasta. */
+import { Events, GatewayDispatchEvents, InteractionContextType, MessageFlags, OAuth2Scopes, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { mudar } from './banco.mjs';
+import { Aviso, carregar, cliente, estado, servidor } from './base.mjs';
+import { clique, cobrar, formPainel, formPontos, mudouCall, postarPainel, ronda, verPontos } from './ponto.mjs';
+import { advertencia, blacklist, formAdvertencia, formBlacklist } from './punicoes.mjs';
+import { ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
+import { configurar, formConfig } from './config.mjs';
+
+for (const v of ['DISCORD_TOKEN', 'BOT_SENHA']) if (!process.env[v]) { console.error(`Falta a variável ${v}.`); process.exit(1); }
+process.on('unhandledRejection', (e) => console.error('erro solto:', e));
+cliente.on(Events.Error, (e) => console.error('Discord:', e));
+
+const comando = (nome, sobre, extra) => { const c = new SlashCommandBuilder().setName(nome).setDescription(sobre).setContexts(InteractionContextType.Guild); extra?.(c); return c.toJSON(); };
+const soAdmin = (c) => c.setDefaultMemberPermissions(PermissionFlagsBits.Administrator);
+const COMANDOS = [
+  comando('tag', 'Pedir a tag de recruta'),
+  comando('ausencia', 'Pedir ausência de 3 dias ou mais'),
+  comando('pontos', 'Ver os pontos dos militares'),
+  comando('licenca', 'Registrar a ausência de um militar, já aprovada'),
+  comando('blacklist', 'Incluir alguém na blacklist', (c) => c.addUserOption((o) => o.setName('usuario').setDescription('Se ainda estiver no servidor, preenche o formulário'))),
+  comando('advertencia', 'Aplicar uma advertência', (c) => { for (const [n, d] of [['leve', 'Falhas disciplinares'], ['media', 'Condutas indevidas'], ['grave', 'Infrações de alta gravidade']]) c.addSubcommand((s) => s.setName(n).setDescription(d)); }),
+  comando('painel', 'Colocar o painel do bate-ponto em um canal', soAdmin),
+  comando('configurar', 'Escolher os canais e cargos que o bot usa', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('canais').setDescription('Calls de patrulhamento, avisos, ausências, punições e tags')); c.addSubcommand((s) => s.setName('cargos').setDescription('Militar, recruta, comando e quem vê os pontos')); }),
+];
+const FORMULARIOS = {
+  tag: formTag, ausencia: formAusencia, pontos: formPontos, licenca: formLicenca, blacklist: formBlacklist, painel: formPainel,
+  advertencia: (i) => formAdvertencia(i, i.options.getSubcommand()), configurar: (i) => formConfig(i, i.options.getSubcommand()),
+};
+const ENVIOS = { tag, ausencia, pontos: verPontos, licenca, blacklist, painel: postarPainel, advertencia, configurar };
+const BOTOES = { ponto: clique, ausencia: responderAusencia };
+
+cliente.on(Events.InteractionCreate, async (i) => {
+  const so = (t) => (typeof t === 'string' ? { content: t } : t);
+  try {
+    if (!i.inCachedGuild() || i.guildId !== estado.servidor) { if (i.isRepliable()) await i.reply({ content: 'O bot está ligando ou pertence a outro servidor. Tente de novo em um minuto.', flags: MessageFlags.Ephemeral }); return; }
+    if (i.isChatInputCommand()) {
+      try { await i.showModal(FORMULARIOS[i.commandName](i)); }
+      catch (e) { if (e instanceof Aviso || i.commandName !== 'configurar') throw e; console.error(e); await i.showModal(formConfig(i, i.options.getSubcommand(), false)); }
+      return;
+    }
+    const [nome, ...resto] = (i.customId || '').split(':'), fn = (i.isModalSubmit() ? ENVIOS : i.isButton() ? BOTOES : {})[nome];
+    if (!fn) return;
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    await i.editReply(so(await fn(i, ...resto)));
+  } catch (e) {
+    if (!(e instanceof Aviso)) console.error(i.commandName || i.customId, e);
+    const r = so(e instanceof Aviso ? e.message : 'Algo deu errado. Tente de novo em um minuto.');
+    await (i.deferred || i.replied ? i.editReply(r) : i.reply({ ...r, flags: MessageFlags.Ephemeral })).catch((x) => console.error('resposta:', x.message));
+  }
+});
+cliente.on(Events.VoiceStateUpdate, mudouCall);
+cliente.ws.on(GatewayDispatchEvents.MessageReactionAdd, (d) => reagiu(d).catch((e) => console.error('reação', e)));
+
+// MentionEveryone é o que deixa chamar o cargo do comando. O bot nunca menciona @everyone: veja allowedMentions, em base.mjs.
+const PERMISSOES = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'ManageRoles', 'ManageNicknames', 'MentionEveryone'];
+/* O bot atende um servidor só: o primeiro em que entrar. Ao ser removido dele, fica livre para outro, com a configuração zerada.
+   Assim, quem convidar o bot para outro servidor não chega aos dados. */
+async function adotar() {
+  if (servidor()) return;
+  const g = cliente.guilds.cache.first();
+  if (!g) return console.log(`O bot ainda não está em nenhum servidor. Abra este link para convidar: ${cliente.generateInvite({ scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands], permissions: PERMISSOES })}`);
+  if (cliente.guilds.cache.size > 1) return console.error('O bot está em mais de um servidor. Remova-o dos outros.');
+  await mudar(Object.fromEntries(['config', 'desde', 'avisos', 'ausencias', 'tags'].map((k) => [`bot/${k}`, null]).concat([['bot/servidor', g.id]])));
+  Object.assign(estado, { servidor: g.id, config: {}, desde: {}, avisos: {}, ausencias: {}, tags: {} });
+}
+async function chegar() {
+  await adotar();
+  const g = servidor();
+  if (g) { await g.commands.set(COMANDOS); console.log(`Atendendo ${g.name}, com ${COMANDOS.length} comandos.`); }
+}
+const cuidar = (fn) => async () => { try { await fn(); } catch (e) { console.error(fn.name, e.message); } };
+function repetir(fn, ms) { const f = cuidar(fn); (async function volta() { await f(); setTimeout(volta, ms); })(); }
+
+cliente.on(Events.GuildCreate, cuidar(chegar));
+cliente.once(Events.ClientReady, async () => {
+  console.log(`Ligado como ${cliente.user.tag}.`);
+  await cuidar(chegar)();
+  repetir(ronda, 30000); repetir(conferirAusencias, 60000); repetir(conferirTags, 10 * 60000); repetir(cobrar, 15 * 60000);
+});
+
+/* No plano grátis, a Railway só religa o bot 10 vezes: melhor esperar e tentar de novo do que fechar */
+async function insistir(oQue, fn) { for (let n = 1; ; n++) { try { return await fn(); } catch (e) { console.error(`${oQue}: ${e.message}. Nova tentativa em breve.`); await new Promise((ok) => setTimeout(ok, Math.min(n * 15000, 300000))); } } }
+await insistir('Banco', carregar);
+await insistir('Discord', () => cliente.login(process.env.DISCORD_TOKEN.trim()).catch((e) => {
+  throw /disallowed intents/i.test(e.message) ? new Error('ligue a opção "Server Members Intent" na página Bot do painel do Discord') : /invalid token/i.test(e.message) ? new Error('o DISCORD_TOKEN está errado; gere outro com "Reset Token" e troque na Railway') : e;
+}));
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { cliente.destroy(); process.exit(0); });

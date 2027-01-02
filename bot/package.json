@@ -1,0 +1,17 @@
+{
+  "name": "bot-bope",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "@fontsource/arimo": "6.0.3",
+    "@fontsource/tinos": "6.0.2",
+    "@napi-rs/canvas": "1.2.1",
+    "discord.js": "14.29.0"
+  }
+}

@@ -9,6 +9,7 @@ Site da DIE, corporação BOPE do Legacy RP (Multi Theft Auto).
 | Registrar QRA, com login | `registrar-qra.html` |
 | Inscrição, sem login | `inscricao.html` |
 | Corregedoria, um site à parte (veja abaixo) | `corregedoria/` |
+| Bot do Discord, que roda na Railway | `bot/` e `Dockerfile` |
 
 O Operacional ficava em `index.html`. Os links de relatório antigos (`/#relatorio=...` e `/#quadro=...`) continuam valendo: a página inicial os encaminha para `operacional.html`. Não remova esse trecho. O visual da página inicial fica em `css/portal.css`.
 
@@ -88,7 +89,7 @@ A pasta `corregedoria/` é outro site, em https://corregedoria-bope.web.app: pá
 - **Advertências:** `advertencias/<conta>`, ou `advertencias/externo` quando o RG não é de nenhuma conta. A tabela fica em `js/infracoes.js`.
 - **Tags:** pedir e aprovar é só no Discord, pelo bot, que grava em `tags/<id>` (`criado`, `nome`, `rg`, `discord`, `situacao`, `por`, `origem`). O site só mostra, e as regras não deixam ninguém gravar por ele.
 - **Imagens:** desenhadas no navegador (`js/atos.js`).
-- **Bot do Discord (ainda não existe):** pode ler e gravar nos mesmos lugares. Cada registro tem `origem`: `site` ou `bot`.
+- **Bot do Discord:** fica em `bot/`, com README próprio. Lê e grava nos mesmos lugares, com a conta `bot`. Cada registro tem `origem`: `site` ou `bot`. Militares sem conta no site ganham uma, sem senha, no primeiro uso do bot.
 
 ## Publicação
 
@@ -96,7 +97,7 @@ Cada mudança na `main` vai sozinha para os dois endereços. O GitHub Pages publ
 
 - Os dados são os mesmos nos dois, mas o que fica no navegador não passa de um para o outro: login, rascunho de registro e protocolo salvo.
 - O endereço do GitHub continua valendo por causa dos links de relatório já enviados. Não desative.
-- O README, as regras e os arquivos que começam com ponto não vão para o Firebase. A pasta `corregedoria/` vai só para o endereço dela.
+- O README, as regras, o bot e os arquivos que começam com ponto não vão para o Firebase. A pasta `corregedoria/` vai só para o endereço dela.
 
 ## Regras do banco
 

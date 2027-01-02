@@ -1,0 +1,47 @@
+/* /configurar: os canais e cargos que o bot usa, escolhidos dentro do Discord. Ficam em corregedoria/bot/config. */
+import { ChannelSelectMenuBuilder, ChannelType, LabelBuilder, RoleSelectMenuBuilder } from 'discord.js';
+import { mudar } from './banco.mjs';
+import { admin, Aviso, estado, formulario, servidor } from './base.mjs';
+
+const CAMPOS = {
+  canais: [
+    ['patrulha', 'Calls de patrulhamento', 'O ponto só funciona nelas', 25, [ChannelType.GuildVoice, ChannelType.GuildStageVoice]],
+    ['aviso', 'Avisos de quem está sem ponto', 'De preferência, um canal fechado', 1, [ChannelType.GuildText]],
+    ['ausencias', 'Ausências', 'Onde os pedidos aparecem e são respondidos', 1, [ChannelType.GuildText]],
+    ['punicoes', 'Blacklist e advertências', 'Onde as imagens são postadas', 1, [ChannelType.GuildText]],
+    ['tags', 'Pedidos de tag', 'De preferência, um canal só do comando', 1, [ChannelType.GuildText]],
+  ],
+  cargos: [
+    ['militar', 'Militar', 'Quem bate ponto, pede ausência e é cobrado', 25],
+    ['recruta', 'Recruta', 'O cargo que o /tag entrega', 1],
+    ['comando', 'Comando', 'Quem aprova pedidos e aplica punições', 25],
+    ['pontos', 'Vê os pontos de todos', 'Administradores sempre veem', 25],
+  ],
+};
+const soAdmin = (m) => { if (!admin(m)) throw new Aviso('Só um administrador pode fazer isso.'); };
+/* marcados=false: sem mostrar o que já está escolhido, caso o Discord recuse */
+export function formConfig(i, parte, marcados = true) {
+  soAdmin(i.member);
+  const g = servidor();
+  return formulario('configurar:' + parte, `Configurar ${parte}`, CAMPOS[parte].map(([id, nome, dica, max, tipos]) => {
+    const l = new LabelBuilder().setLabel(nome).setDescription(dica), onde = tipos ? g.channels.cache : g.roles.cache, ja = marcados ? (estado.config[id] || []).filter((x) => onde.has(x)) : [];
+    if (tipos) return l.setChannelSelectMenuComponent(new ChannelSelectMenuBuilder().setCustomId(id).setChannelTypes(...tipos).setMaxValues(max).setRequired(false).setDefaultChannels(ja));
+    return l.setRoleSelectMenuComponent(new RoleSelectMenuBuilder().setCustomId(id).setMaxValues(max).setRequired(false).setDefaultRoles(ja));
+  }));
+}
+export async function configurar(i, parte) {
+  soAdmin(i.member);
+  const novo = {}, linhas = [], alertas = [], eu = servidor().members.me;
+  for (const [id, nome, , , tipos] of CAMPOS[parte]) {
+    const v = [...((tipos ? i.fields.getSelectedChannels(id) : i.fields.getSelectedRoles(id))?.keys() || [])];
+    if (!tipos && v.includes(servidor().id)) throw new Aviso('Escolha um cargo de verdade, não o @everyone.');
+    novo[id] = v; linhas.push(`**${nome}:** ${v.map((x) => (tipos ? `<#${x}>` : `<@&${x}>`)).join(', ') || 'não escolhido'}`);
+    for (const x of v) {
+      if (tipos) { const p = servidor().channels.cache.get(x)?.permissionsFor(eu); if (!p?.has(id === 'patrulha' ? ['ViewChannel'] : ['ViewChannel', 'SendMessages', 'AttachFiles', ...(id === 'tags' ? ['AddReactions', 'ReadMessageHistory'] : [])])) alertas.push(`⚠️ O bot não tem acesso a <#${x}>. Libere "Ver canal"${id === 'patrulha' ? '' : ', "Enviar mensagens", "Anexar arquivos"' + (id === 'tags' ? ', "Adicionar reações" e "Ver histórico de mensagens"' : '')} para ele.`); }
+      else if (id === 'recruta' && !servidor().roles.cache.get(x)?.editable) alertas.push(`⚠️ Para entregar <@&${x}>, o cargo do bot precisa ficar acima dele em Configurações do servidor > Cargos, com a permissão "Gerenciar cargos".`);
+    }
+  }
+  await mudar(Object.fromEntries(Object.entries(novo).map(([k, v]) => [`bot/config/${k}`, v.length ? v : null])));
+  Object.assign(estado.config, novo);
+  return ['Configuração salva.', ...linhas, ...alertas].join('\n');
+}
