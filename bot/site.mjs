@@ -11,7 +11,7 @@ import { clique, criarCanalPonto, formPainel, gerente, postarPainel } from './po
 import { advertencia, blacklist, confirmarDesligamento, desligamento, formAdvertencia, formBlacklist, formDesligamento } from './punicoes.mjs';
 import { lerApelido, lista } from './regras.mjs';
 import { cancelarReuniao, formReuniao, marcar } from './reunioes.mjs';
-import { desfazerUpamento, podePromover } from './upamento.mjs';
+import { desfazerUpamento, podePromover, podeRebaixar } from './upamento.mjs';
 
 const VALE = 60000;          // uma ordem atrasada não é cumprida: ninguém é expulso minutos depois do clique
 const GUARDA = 86400000;     // e as respondidas somem depois de um dia
@@ -51,13 +51,13 @@ function membroDe(conta) {
   const iguais = ms.filter((m) => !m.user.bot && !estado.discord[m.id] && lerApelido(m.displayName)?.rg === conta.rg);
   return iguais.size === 1 ? iguais.first() : undefined;
 }
-const PODERES = { admin, comando: chefe, horas: gerente, marcar: (m) => admin(m) || temCargo(m, 'marcar'), militar: (m) => temCargo(m, 'militar'), fotos: confere, promover: podePromover };
+const PODERES = { admin, comando: chefe, horas: gerente, marcar: (m) => admin(m) || temCargo(m, 'marcar'), militar: (m) => temCargo(m, 'militar'), fotos: confere, promover: (m) => podePromover(m) || podeRebaixar(m) };
 const SO_CHEFIA = ['admin', 'comando', 'horas'];   // além do cargo no Discord, a conta do site precisa ser de corregedor ou do admin
 const poderes = (m, conta) => ({ nome: m.displayName, ...Object.fromEntries(Object.entries(PODERES).filter(([k, tem]) => tem(m) && (!SO_CHEFIA.includes(k) || conta.id === 'admin' || conta.cargo === 'corregedor')).map(([k]) => [k, true])) });
 
 /* ---------- o que o site mostra para escolher ---------- */
 const VOZ = [ChannelType.GuildVoice, ChannelType.GuildStageVoice];
-const TITULOS = { canais: 'Canais', desligamentos: 'Canal dos desligamentos', cargos: 'Cargos', horas: 'Quem mexe nas horas do ponto', reuniao: 'Reuniões', fotos: 'Fotos dos recrutas', advertencias: 'Advertências', upamento: 'Upamento: canais, boletim e quem promove', 'patentes-1': 'Upamento: patentes de Recruta a 2° Sargento', 'patentes-2': 'Upamento: patentes de 1° Sargento a Capitão', 'patentes-3': 'Upamento: patentes de Major a Coronel', 'extras-1': 'Upamento: cargos a mais de Soldado a 2° Sargento', 'extras-2': 'Upamento: cargos a mais de 1° Sargento a Capitão', 'extras-3': 'Upamento: cargos a mais de Major a Coronel', 'quantidade-leve': 'Cargos por quantidade: leves', 'quantidade-media': 'Cargos por quantidade: médias', 'quantidade-grave': 'Cargos por quantidade: graves', 'quantidade-todas': 'Cargos por quantidade: todas somadas' };
+const TITULOS = { canais: 'Canais', desligamentos: 'Canal dos desligamentos', cargos: 'Cargos', horas: 'Quem mexe nas horas do ponto', reuniao: 'Reuniões', fotos: 'Fotos dos recrutas', advertencias: 'Advertências', upamento: 'Upamento: canais, boletim e quem promove', rebaixamento: 'Rebaixamento: canais e quem rebaixa', 'patentes-1': 'Upamento: patentes de Recruta a 2° Sargento', 'patentes-2': 'Upamento: patentes de 1° Sargento a Capitão', 'patentes-3': 'Upamento: patentes de Major a Coronel', 'extras-1': 'Upamento: cargos a mais de Soldado a 2° Sargento', 'extras-2': 'Upamento: cargos a mais de 1° Sargento a Capitão', 'extras-3': 'Upamento: cargos a mais de Major a Coronel', 'quantidade-leve': 'Cargos por quantidade: leves', 'quantidade-media': 'Cargos por quantidade: médias', 'quantidade-grave': 'Cargos por quantidade: graves', 'quantidade-todas': 'Cargos por quantidade: todas somadas' };
 const FORMULARIOS = Object.entries(CAMPOS).map(([p, cs]) => ({ parte: p, titulo: TITULOS[p] || p, campos: cs.map(([id, nome, dica, max, tipos]) => ({ id, nome, dica, max, tipo: !tipos ? 'cargo' : tipos.some((t) => VOZ.includes(t)) ? 'voz' : 'texto' })) }));
 function retrato(contas) {
   const g = servidor(), canais = [...g.channels.cache.filter((c) => c.viewable && (c.type === ChannelType.GuildText || VOZ.includes(c.type))).values()].sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition);

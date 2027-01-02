@@ -14,3 +14,4 @@
 #dlg .final{max-height:50vh;overflow-y:auto}
 @media (max-width:860px){.lados{grid-template-columns:minmax(0,1fr)}.rol{max-height:46vh}}
 @media (max-width:480px){.busca{grid-template-columns:minmax(0,1fr);gap:0}}
+#lista .aviso{color:#f5c518}

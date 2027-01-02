@@ -45,8 +45,13 @@ export const CAMPOS = {
     ['upamento', 'Canal do /upamento', 'O comando só funciona nele', 1, [ChannelType.GuildText]],
     ['promocoes', 'Boletim de promoção', 'Onde o boletim é postado. Vazio: usa o canal do /upamento', 1, [ChannelType.GuildText]],
     ['promove', 'Pode promover', 'Quem usa o /upamento, só para patentes abaixo da própria. Administradores sempre podem', 25],
-    ['topo', 'Promove sem limite', 'Quem está acima de Coronel, como o comando-geral. Promove até Coronel', 25],
+    ['topo', 'Promove e rebaixa sem limite', 'Quem está acima de Coronel, como o comando-geral. Vale para todas as patentes', 25],
     ['marca', 'Cargo marcado no fim do boletim', 'Como @BOPE. Notifica uma vez por lista. Opcional', 1],
+  ],
+  rebaixamento: [
+    ['rebaixamento', 'Canal do /rebaixamento', 'O comando só funciona nele. Vazio: usa o canal do /upamento', 1, [ChannelType.GuildText]],
+    ['boletimBaixa', 'Comunicado de rebaixamento', 'Onde o comunicado é postado. Vazio: usa o canal do boletim de promoção', 1, [ChannelType.GuildText]],
+    ['rebaixa', 'Pode rebaixar', 'Quem usa o /rebaixamento, só com quem está abaixo da própria patente', 25],
   ],
   ...Object.fromEntries([[0, 5], [5, 10], [10, 13]].flatMap(([a, b], n) => [
     [`patentes-${n + 1}`, PATENTES.slice(a, b).map((p) => ['p_' + p.id, p.nome, `O cargo da patente. No apelido, fica [${p.sigla}]`, 1])],

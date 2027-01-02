@@ -309,18 +309,18 @@
     async promocoes() {
       const ps = lista(await Vivo.ler('promocoes')).sort((a, b) => b.quando - a.quando), vale = (x) => x.sit === 'ok' && !x.desfeito, passo = (x) => `${POSTOS[x.de]} > ${POSTOS[x.para]}`;
       const desfazer = (texto, p, x) => botao(texto, async (b) => {
-        if (await janela({ tit: x ? `Desfazer a promoção de ${x.nome}?` : 'Desfazer a lista inteira?', texto: 'O bot devolve a patente e o apelido de antes, tira os cargos a mais que essa promoção deu e avisa no canal.', ok: 'Desfazer', perigo: true }))
+        if (await janela({ tit: x ? `Desfazer ${p.baixar ? 'o rebaixamento' : 'a promoção'} de ${x.nome}?` : 'Desfazer a lista inteira?', texto: `O bot devolve a patente e o apelido de antes, ${p.baixar ? 'devolve os cargos a mais que saíram' : 'tira os cargos a mais que essa promoção deu'} e avisa no canal.`, ok: 'Desfazer', perigo: true }))
           await mandarJa(b, 'desfazerUpamento', { id: p.id, uid: x?.id || '' }, 'promocoes');
       }, 'danger');
       const item = (p) => {
         const its = lista(p.itens).sort((a, b) => b.para - a.para || a.nome.localeCompare(b.nome, 'pt-BR')), n = its.filter(vale).length, cx = el('section', 'bloco');
-        cx.append(linha(`${diaHora(p.quando)}, por ${p.por}`, [], [pode.promover && n > 1 && desfazer('Desfazer todas', p)]), ...its.map((x) => linha(x.nome, [passo(x),
-          x.sit === 'falhou' ? el('p', 'etq recusada', `Não promovido: ${x.motivo}`) : x.sit === 'fila' ? el('p', 'etq analise', 'Em andamento') : x.desfeito && el('p', 'etq recusada', `Desfeita por ${x.desfeito.por} em ${diaHora(x.desfeito.quando)}`)], [pode.promover && vale(x) && desfazer('Desfazer', p, x)])));
+        cx.append(linha(`${p.baixar ? 'Rebaixamento' : 'Promoção'} em ${diaHora(p.quando)}, por ${p.por}`, [], [pode.promover && n > 1 && desfazer('Desfazer todas', p)]), ...its.map((x) => linha(x.nome, [passo(x), x.porque && `Motivo: ${x.porque}`,
+          x.sit === 'falhou' ? el('p', 'etq recusada', `Não ${p.baixar ? 'rebaixado' : 'promovido'}: ${x.motivo}`) : x.sit === 'fila' ? el('p', 'etq analise', 'Em andamento') : x.desfeito && el('p', 'etq recusada', `Desfeito por ${x.desfeito.por} em ${diaHora(x.desfeito.quando)}`)], [pode.promover && vale(x) && desfazer('Desfazer', p, x)])));
         return cx;
       };
-      return [...titulo('Promoções', 'Para promover, use /upamento no canal escolhido, no Discord. O bot manda um link para montar a lista.'),
-        ...(pode.promover ? [] : [el('p', 'nota', 'Aqui você só consulta. Para desfazer, você precisa do cargo que pode promover no Discord.')]),
-        pesquisa('Histórico', ps.map((p) => [`${p.por} ${lista(p.itens).map((x) => x.nome).join(' ')}`, p]), item, 'Nenhuma promoção ainda.')];
+      return [...titulo('Promoções', 'Para promover, use /upamento no Discord; para rebaixar, /rebaixamento. O bot manda um link para montar a lista.'),
+        ...(pode.promover ? [] : [el('p', 'nota', 'Aqui você só consulta. Para desfazer, você precisa do cargo que pode promover ou rebaixar no Discord.')]),
+        pesquisa('Histórico', ps.map((p) => [`${p.baixar ? 'rebaixamento' : 'promoção'} ${p.por} ${lista(p.itens).map((x) => x.nome).join(' ')}`, p]), item, 'Nenhuma promoção nem rebaixamento ainda.')];
     },
 
     async horas() {

@@ -676,6 +676,16 @@
           "pego": {
             ".write": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot') && !data.exists() && newData.val() === now && data.parent().child('criado').exists()"
           },
+          "para": {
+            "$uid": {
+              ".validate": "$uid.matches(/^[0-9]{5,20}$/) && newData.isString() && newData.val().matches(/^[0-9]{1,2}$/)"
+            }
+          },
+          "motivos": {
+            "$uid": {
+              ".validate": "$uid.matches(/^[0-9]{5,20}$/) && newData.isString() && newData.val().length <= 300"
+            }
+          },
           "$outro": {
             ".validate": false
           }
