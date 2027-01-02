@@ -8,6 +8,7 @@ import { advertencia, blacklist, conferirCargos, confirmarDesligamento, desligam
 import { apagarRespondidas, ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
 import { conferirReunioes, formReuniao, marcar, respondeu } from './reunioes.mjs';
 import { configurar, formConfig } from './config.mjs';
+import { atenderSite, limparOrdens, publicar } from './site.mjs';
 
 for (const v of ['DISCORD_TOKEN', 'BOT_SENHA']) if (!process.env[v]) { console.error(`Falta a variável ${v}.`); process.exit(1); }
 process.on('unhandledRejection', (e) => console.error('erro solto:', e));
@@ -102,6 +103,7 @@ cliente.once(Events.ClientReady, async () => {
   console.log(`Ligado como ${cliente.user.tag}.`);
   await cuidar(chegar)();
   repetir(ronda, 30000); repetir(conferirReunioes, 30000); repetir(conferirAusencias, 60000); repetir(apagarRespondidas, 30000); repetir(conferirTags, 10 * 60000); repetir(conferirCargos, 10 * 60000); repetir(cobrar, 15 * 60000);
+  repetir(publicar, 30000); repetir(limparOrdens, 60 * 60000); atenderSite();
 });
 
 /* No plano grátis, a Railway só religa o bot 10 vezes: melhor esperar e tentar de novo do que fechar */

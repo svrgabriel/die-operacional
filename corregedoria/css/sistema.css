@@ -51,7 +51,7 @@ label.marca input{width:18px;height:18px;margin:0;accent-color:var(--red)}
 .acoes{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .barra{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:6px}.barra h2{margin:0}
 .barra input{width:min(100%,300px);margin:0}
-.vazio{padding:30px 16px;margin:10px 0 0;border:1px dashed #333;text-align:center;color:var(--muted)}
+.vazio{padding:30px 16px;margin-block:10px 0;border:1px dashed #333;text-align:center;color:var(--muted)}
 .etq{font-weight:600}.etq.analise{color:#f5c518}.etq.aprovada{color:#5fd98a}.etq.recusada{color:#ff7a7a}
 .leve{color:#f5c518}.media{color:#ff8a33}.grave{color:#ff5c5c}
 .relogio{font:600 54px/1 "Barlow Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
@@ -61,14 +61,22 @@ details{border-bottom:1px solid var(--line)}
 summary{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr 1fr 1.2fr;gap:12px;padding:13px 4px;cursor:pointer;align-items:center}
 summary span{color:#ccc;font-size:13px}summary:hover{background:#141414}
 details>div{padding:0 0 12px 14px}
+.nota{margin-top:-10px;margin-bottom:20px;padding-left:11px;border-left:3px solid var(--red);color:#ccc}
+.bloco .acoes select{width:auto;max-width:100%;min-height:38px;margin:0;padding:6px 10px;font-size:14px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}.filtros [aria-pressed=true]{background:var(--red-dark);border-color:var(--red)}
+.pagina>div+form.bloco{margin-top:28px}
+details.config{background:var(--panel);border:1px solid var(--line);margin-bottom:8px}details.config summary{display:block;padding:14px 18px;font-weight:600}details.config>div{padding:0 18px 18px}
+fieldset{min-width:0;margin:0 0 18px;padding:0;border:0}legend{padding:0;font-weight:600}fieldset p{margin:2px 0 8px;color:var(--muted);font-size:13px}fieldset select{max-width:420px}
+.marcas{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:0 16px;max-height:230px;overflow-y:auto;padding:10px 12px 0;border:1px solid #333;border-radius:4px;background:#0c0c0c;scrollbar-color:#333 transparent}.marcas .marca{margin-bottom:10px;overflow-wrap:anywhere}
 .avisos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 36px;align-items:start}.avisos section{margin-bottom:30px;min-width:0}
 dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--panel);color:#fff;border:1px solid #333;border-top:3px solid var(--red);padding:22px}
 dialog.largo{width:min(640px,calc(100vw - 32px))}
 dialog::backdrop{background:#000b}
-dialog h3{margin:0 0 8px;font-size:17px}dialog p{margin:0 0 16px;color:#bbb}
+dialog h3{margin:0 0 8px;font-size:17px}dialog p{margin:0 0 16px;color:#bbb;white-space:pre-line;overflow-wrap:anywhere}
 dialog img{display:block;max-width:100%;max-height:62dvh;margin:0 auto 16px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);background:#1a1a1a;border:1px solid #444;border-left:3px solid var(--red);padding:10px 16px;border-radius:4px;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;z-index:20}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-@media (max-width:900px){.top{flex-wrap:wrap;gap:0 12px;padding:8px 12px 0}.tabs{order:1;width:100%;margin:6px 0 0}.tabs button{padding:0 12px}.avisos{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1500px){.top{flex-wrap:wrap;gap:0 14px;padding:8px 18px 0}.tabs{order:1;width:100%;margin:6px 0 0;flex-wrap:wrap}.tabs button{padding:0 11px}}
+@media (max-width:900px){.top{gap:0 12px;padding:8px 12px 0}.tabs{flex-wrap:nowrap}.tabs button{padding:0 12px}.avisos{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.pagina{padding:20px 14px 50px}.campos>div,.campos>.l3{grid-column:1/-1}.linha{grid-template-columns:minmax(0,1fr)}.acoes{justify-content:flex-start}summary{grid-template-columns:1fr 1fr}summary strong{grid-column:1/-1}.who #quem{display:none}.bloco{padding:16px 14px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}

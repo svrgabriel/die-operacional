@@ -47,6 +47,18 @@ export async function marcar(i) {
   return `Reunião marcada em <#${c.id}>. Às ${horaDe(quando + TOLERANCIA)} eu confiro a call e mando a lista de faltas no seu privado. Para cancelar, apague o aviso.${fim}`;
 }
 
+/* Pelo site. No Discord, basta apagar o aviso. */
+export async function cancelarReuniao(i, id) {
+  podeMarcar(i.member);
+  const r = Object.hasOwn(estado.reunioes, id) && estado.reunioes[id];
+  if (!r || r.quando <= Date.now()) throw new Aviso('Esta reunião já começou ou foi cancelada.');
+  if (r.autor !== i.user.id && !admin(i.member)) throw new Aviso('Só quem marcou a reunião ou um administrador pode cancelar.');
+  try { await servidor().channels.cache.get(r.canal)?.messages.delete(r.msg); }
+  catch (e) { if (e.code !== 10008) { console.error('cancelar reunião:', e.message); throw new Aviso(`Não consegui apagar o aviso em <#${r.canal}>. Apague à mão, e a reunião fica cancelada.`); } }   // 10008: já apagado
+  await mudar({ [`bot/reunioes/${id}`]: null }); delete estado.reunioes[id];
+  return `Reunião ${r.nome} cancelada, e o aviso foi apagado.`;
+}
+
 /* Guarda a última resposta de cada um, para quem muda de ideia e deixa as duas reações */
 export async function respondeu({ guild_id, user_id, message_id, emoji }) {
   if (guild_id !== estado.servidor || user_id === cliente.user.id || ![SIM, NAO].includes(emoji.name)) return;

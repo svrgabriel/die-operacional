@@ -553,6 +553,50 @@
       "bot": {
         ".read": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot')",
         ".write": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot')"
+      },
+      "poderes": {
+        ".write": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot')",
+        "$mid": {
+          ".read": "auth != null && ((root.child('corregedoria/uids/' + auth.uid).val() === $mid && $mid !== 'admin') || (auth.token.email === 'admin@die-operacional.example.com' && $mid === 'admin'))"
+        }
+      },
+      "servidor": {
+        ".read": "auth != null && ((auth.token.email === 'admin@die-operacional.example.com' || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/cargo').val() === 'corregedor')) || (root.child('corregedoria/uids/' + auth.uid).exists() && (root.child('corregedoria/poderes/' + root.child('corregedoria/uids/' + auth.uid).val() + '/comando').val() === true || root.child('corregedoria/poderes/' + root.child('corregedoria/uids/' + auth.uid).val() + '/horas').val() === true || root.child('corregedoria/poderes/' + root.child('corregedoria/uids/' + auth.uid).val() + '/marcar').val() === true)))",
+        ".write": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot')"
+      },
+      "servidorAdmin": {
+        ".read": "auth != null && ((auth.token.email === 'admin@die-operacional.example.com' && root.child('corregedoria/poderes/admin/admin').val() === true) || (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/poderes/' + root.child('corregedoria/uids/' + auth.uid).val() + '/admin').val() === true))",
+        ".write": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot')"
+      },
+      "ordens": {
+        ".read": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot')",
+        "$mid": {
+          "$id": {
+            ".read": "auth != null && ((root.child('corregedoria/uids/' + auth.uid).val() === $mid && $mid !== 'admin') || (auth.token.email === 'admin@die-operacional.example.com' && $mid === 'admin'))",
+            ".write": "auth != null && (((root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot') && !newData.exists()) || (((root.child('corregedoria/uids/' + auth.uid).val() === $mid && $mid !== 'admin') || (auth.token.email === 'admin@die-operacional.example.com' && $mid === 'admin')) && ((data.exists() && !newData.exists() && !data.child('pego').exists()) || (!data.exists() && newData.exists() && $id.length <= 40 && newData.child('criado').val() === now && !newData.hasChild('pego') && !newData.hasChild('resposta') && ((newData.child('tipo').val().matches(/^(blacklist|advertencia|licenca|desligamento|desligar)$/) && root.child('corregedoria/poderes/' + $mid + '/comando').val() === true) || (newData.child('tipo').val().matches(/^(ausencia|ponto)$/) && root.child('corregedoria/poderes/' + $mid + '/militar').val() === true) || (newData.child('tipo').val().matches(/^(ajuste|zerar|desfazer)$/) && root.child('corregedoria/poderes/' + $mid + '/horas').val() === true) || (newData.child('tipo').val().matches(/^(reuniao|cancelarReuniao)$/) && root.child('corregedoria/poderes/' + $mid + '/marcar').val() === true) || (newData.child('tipo').val().matches(/^(configurar|painel|make)$/) && root.child('corregedoria/poderes/' + $mid + '/admin').val() === true) || (newData.child('tipo').val() === 'souEu' && $mid === 'admin'))))))",
+            ".validate": "newData.hasChildren(['criado', 'tipo'])",
+            "criado": {
+              ".validate": "newData.val() === now || newData.val() === data.val()"
+            },
+            "tipo": {
+              ".validate": "newData.isString()"
+            },
+            "dados": {
+              "$campo": {
+                ".validate": "newData.isString() && newData.val().length <= 1000 && $campo.length <= 20"
+              }
+            },
+            "pego": {
+              ".write": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot') && !data.exists() && newData.val() === now && data.parent().child('criado').exists()"
+            },
+            "resposta": {
+              ".write": "auth != null && (root.child('corregedoria/uids/' + auth.uid).exists() && root.child('corregedoria/contas/' + root.child('corregedoria/uids/' + auth.uid).val() + '/usuario').val() === 'bot') && data.parent().child('pego').exists() && !data.exists()"
+            },
+            "$outro": {
+              ".validate": false
+            }
+          }
+        }
       }
     }
   }

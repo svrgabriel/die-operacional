@@ -36,3 +36,26 @@ export const ler = (onde) => pedir('GET', onde);
 export const gravar = (onde, corpo) => pedir('PUT', onde, corpo);
 /* Vários lugares de uma vez: ou grava tudo, ou nada */
 export const mudar = (lugares) => pedir('PATCH', '', lugares);
+/* Recebe cada mudança de um lugar na hora em que acontece, por um canal que fica aberto. Se cair, abre de novo. */
+export async function ouvir(onde, fn) {
+  for (let espera = 1000; ; espera = Math.min(espera * 2, 60000)) {
+    const corta = new AbortController(); let vigia;
+    const vivo = () => { clearTimeout(vigia); vigia = setTimeout(() => corta.abort(), 90000); };   // o banco dá sinal a cada 30 segundos
+    try {
+      vivo();
+      const r = await fetch(`${BANCO}/corregedoria/${onde}.json?auth=${await token()}`, { headers: { Accept: 'text/event-stream' }, signal: corta.signal });
+      if (!r.ok) { if (r.status === 401) sessao = null; throw new Error(`o banco respondeu ${r.status}`); }
+      let resto = '';
+      for await (const t of r.body.pipeThrough(new TextDecoderStream())) {
+        vivo(); const blocos = (resto + t).split('\n\n'); resto = blocos.pop();
+        for (const b of blocos) {
+          const tipo = b.match(/^event: (.*)$/m)?.[1], dados = b.match(/^data: (.*)$/m)?.[1];
+          if (tipo === 'auth_revoked' || tipo === 'cancel') { sessao = null; throw new Error(tipo); }
+          if (tipo === 'put') { espera = 500; const { path, data } = JSON.parse(dados); fn(path, data); }
+        }
+      }
+    } catch (e) { if (espera > 4000) console.error(`canal de ${onde}:`, e.message); }
+    clearTimeout(vigia); corta.abort();
+    await new Promise((ok) => setTimeout(ok, espera));
+  }
+}
