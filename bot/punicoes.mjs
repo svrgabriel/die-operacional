@@ -47,6 +47,20 @@ export async function blacklist(i) {
   });
 }
 
+/* ---------- desligamento: só a mensagem no canal, sem registro no site e sem mexer em cargos ---------- */
+export function formDesligamento(i) {
+  soChefe(i.member);
+  return formulario('desligamento', 'Desligamento de efetivo', [texto('nome', 'QRA', { max: 60, exemplo: 'Nome Sobrenome' }), texto('rg', 'RG', { max: 8, exemplo: '00000' }), texto('motivo', 'Motivo', { max: 400, longo: true })]);
+}
+export async function desligamento(i) {
+  soChefe(i.member);
+  const c = await canal('desligamentos'), nome = campo(i, 'nome'), rg = campoRG(i), motivo = campo(i, 'motivo').replace(/\s+/g, ' ');
+  if (!nome || !motivo) throw new Aviso('Preencha todos os campos.');
+  try { await c.send({ content: `📋 **DESLIGAMENTO DE EFETIVO — BOPE**\n\nQRA: ${nome}\nRG: ${rg}\nMotivo: ${motivo}`, allowedMentions: { parse: [] } }); }
+  catch (e) { console.error(e); throw new Aviso(`O bot não consegue escrever em <#${c.id}>. Confira as permissões dele no canal.`); }
+  return `Desligamento postado em <#${c.id}>.`;
+}
+
 /* ---------- advertência ---------- */
 export function formAdvertencia(i, grau) {
   soChefe(i.member);

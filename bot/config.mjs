@@ -12,6 +12,8 @@ const CAMPOS = {
     ['punicoes', 'Blacklist', 'Onde a imagem é postada e sai aviso de problema com cargos', 1, [ChannelType.GuildText]],
     ['tags', 'Pedidos de tag', 'De preferência, um canal só do comando', 1, [ChannelType.GuildText]],
   ],
+  // A sexta do /configurar canais, aberta pelo botão da resposta
+  desligamentos: [['desligamentos', 'Desligamentos', 'Onde a mensagem do /desligamento é postada', 1, [ChannelType.GuildText]]],
   cargos: [
     ['militar', 'Militar', 'Quem bate ponto, pede ausência e é cobrado', 25],
     ['recruta', 'Recruta', 'Os cargos que o /tag entrega, todos de uma vez', 25],
@@ -67,7 +69,9 @@ export async function configurar(i, parte) {
   const porQtd = (g) => [1, 2, 3, 4, 5].some((n) => estado.config[g + n]?.length);
   for (const g of ['leve', 'media', 'grave']) if (['advertencias', 'quantidade-' + g].includes(parte) && estado.config[g]?.length && porQtd(g)) alertas.push(`A advertência ${GRAUS[g]} segue os cargos por quantidade. Para valer o cargo único dela, esvazie \`/configurar quantidade\`.`);
   const content = (extra = []) => ['Configuração salva.', ...linhas, ...extra, ...alertas].join('\n');
+  const botao = (qual, nome) => [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('abrir:config:' + qual).setLabel(nome).setStyle(ButtonStyle.Primary))];
+  if (parte === 'canais') return { content: content([`**Desligamentos:** ${(estado.config.desligamentos || []).map((x) => `<#${x}>`).join(', ') || 'não escolhido'}. Para escolher, use o botão abaixo.`]), components: botao('desligamentos', 'Escolher o canal dos desligamentos') };
   if (parte !== 'cargos') return content();
   return { content: content([`**Mexe nas horas do ponto:** ${(estado.config.horas || []).map((x) => `<@&${x}>`).join(', ') || 'só administradores'}. Para escolher, use o botão abaixo.`]),
-    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('abrir:config:horas').setLabel('Escolher quem mexe nas horas').setStyle(ButtonStyle.Primary))] };
+    components: botao('horas', 'Escolher quem mexe nas horas') };
 }
