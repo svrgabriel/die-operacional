@@ -15,6 +15,7 @@ const CAMPOS = {
   cargos: [
     ['militar', 'Militar', 'Quem bate ponto, pede ausência e é cobrado', 25],
     ['recruta', 'Recruta', 'Os cargos que o /tag entrega, todos de uma vez', 25],
+    ['tirar', 'Sai quando a tag é aprovada', 'O cargo que a pessoa ganha ao entrar no servidor. Opcional', 25],
     ['comando', 'Comando', 'Quem aprova pedidos e aplica punições', 25],
     ['pontos', 'Vê os pontos de todos', 'Administradores sempre veem', 25],
   ],
@@ -31,7 +32,7 @@ const CAMPOS = {
   // /configurar quantidade: leve1 a leve5, e o mesmo para media, grave e todas (a soma das três)
   ...Object.fromEntries(Object.entries(GRAUS).map(([g, nome]) => ['quantidade-' + g, [1, 2, 3, 4, 5].map((n) => [g + n, `${n}ª advertência${nome && ' ' + nome}`, n === 5 ? 'E da 5ª em diante' : 'Troca o cargo do número anterior', 25])])),
 };
-const ENTREGA = /^(recruta|(leve|media|grave|todas)\d?)$/;   // cargos que o bot dá às pessoas
+const ENTREGA = /^(recruta|tirar|(leve|media|grave|todas)\d?)$/;   // cargos que o bot dá às pessoas
 const REAGE = ['tags', 'reuniao'];   // canais em que o bot põe reações
 const soAdmin = (m) => { if (!admin(m)) throw new Aviso('Só um administrador pode fazer isso.'); };
 /* marcados=false: sem mostrar o que já está escolhido, caso o Discord recuse */
@@ -53,9 +54,11 @@ export async function configurar(i, parte) {
     novo[id] = v; linhas.push(`**${nome}:** ${v.map((x) => (tipos ? `<#${x}>` : `<@&${x}>`)).join(', ') || 'não escolhido'}`);
     for (const x of v) {
       if (tipos) { const p = servidor().channels.cache.get(x)?.permissionsFor(eu); if (!p?.has(id === 'patrulha' ? ['ViewChannel'] : ['ViewChannel', 'SendMessages', 'AttachFiles', ...(REAGE.includes(id) ? ['AddReactions', 'ReadMessageHistory'] : [])])) alertas.push(`⚠️ O bot não tem acesso a <#${x}>. Libere "Ver canal"${id === 'patrulha' ? '' : ', "Enviar mensagens", "Anexar arquivos"' + (REAGE.includes(id) ? ', "Adicionar reações" e "Ver histórico de mensagens"' : '')} para ele.`); }
-      else if (ENTREGA.test(id) && !servidor().roles.cache.get(x)?.editable) alertas.push(`⚠️ Para entregar <@&${x}>, o cargo do bot precisa ficar acima dele em Configurações do servidor > Cargos, com a permissão "Gerenciar cargos".`);
+      else if (ENTREGA.test(id) && !servidor().roles.cache.get(x)?.editable) alertas.push(`⚠️ Para ${id === 'tirar' ? 'tirar' : 'entregar'} <@&${x}>, o cargo do bot precisa ficar acima dele em Configurações do servidor > Cargos, com a permissão "Gerenciar cargos".`);
     }
   }
+  const dois = (novo.tirar || []).filter((x) => novo.recruta.includes(x));
+  if (dois.length) throw new Aviso(`O cargo ${dois.map((x) => `<@&${x}>`).join(', ')} está em "Recruta" e em "Sai quando a tag é aprovada". Deixe em um só.`);
   await mudar(Object.fromEntries(Object.entries(novo).map(([k, v]) => [`bot/config/${k}`, v.length ? v : null])));
   Object.assign(estado.config, novo);
   const porQtd = (g) => [1, 2, 3, 4, 5].some((n) => estado.config[g + n]?.length);

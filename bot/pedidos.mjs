@@ -127,14 +127,16 @@ function responderTag(m, quem, sim) {
     const ref = estado.tags[quem]; if (!ref) return;   // outra pessoa respondeu antes
     const p = await ler('tags/' + ref.id), por = quemE(m), recruta = await servidor().members.fetch(quem).catch((e) => { if (e.code === 10007) return null; throw e; });
     const novo = apelido({ posto: 'RCT', ...p }), situacao = sim && recruta ? 'aprovada' : 'recusada';
-    const dono = quem === servidor().ownerId;   // o Discord não deixa nenhum bot mudar o apelido do dono do servidor
+    const presos = [], dono = quem === servidor().ownerId;   // o Discord não deixa nenhum bot mudar o apelido do dono do servidor
     if (situacao === 'aprovada') {
       const onde = 'Em Configurações do servidor > Cargos, o cargo do bot precisa ficar acima de';
       for (const cargo of precisa('recruta')) try { await recruta.roles.add(cargo); } catch (e) { console.error(e); throw new Aviso(`Não consegui dar o cargo <@&${cargo}> para <@${quem}>. ${onde} <@&${cargo}> e ter a permissão "Gerenciar cargos".`); }
       if (!dono) try { await recruta.setNickname(novo); } catch (e) { console.error(e); throw new Aviso(`Dei a tag, mas não consegui mudar o apelido de <@${quem}>. ${onde} <@&${recruta.roles.highest.id}>, que é o maior cargo dessa pessoa, e ter a permissão "Gerenciar apelidos".`); }
+      // O cargo de entrada sai por último. Se não der, a tag vale do mesmo jeito, e a mensagem do pedido conta.
+      for (const id of estado.config.tirar || []) if (recruta.roles.cache.has(id)) try { await recruta.roles.remove(id); } catch (e) { if (e.code !== 10011) { console.error('tirar cargo:', e.message); presos.push(`<@&${id}>`); } }   // 10011: cargo apagado
     }
     await mudar({ [`tags/${ref.id}/situacao`]: situacao, [`tags/${ref.id}/por`]: por, [`bot/tags/${quem}`]: null }); delete estado.tags[quem];
-    await trocar(ref, `**Pedido de tag de recruta** de <@${quem}>\nApelido: \`${novo}\`\n${situacao === 'aprovada' ? '✅ **Aprovado**' : '❌ **Recusado**'} por ${por}${recruta ? '.' : ', porque a pessoa saiu do servidor.'}${dono && situacao === 'aprovada' ? '\n⚠️ O apelido não mudou: é o dono do servidor, e o Discord não deixa bots mudarem o apelido do dono. Só a própria pessoa pode mudar.' : ''}`);
+    await trocar(ref, `**Pedido de tag de recruta** de <@${quem}>\nApelido: \`${novo}\`\n${situacao === 'aprovada' ? '✅ **Aprovado**' : '❌ **Recusado**'} por ${por}${recruta ? '.' : ', porque a pessoa saiu do servidor.'}${dono && situacao === 'aprovada' ? '\n⚠️ O apelido não mudou: é o dono do servidor, e o Discord não deixa bots mudarem o apelido do dono. Só a própria pessoa pode mudar.' : ''}${presos.length ? `\n⚠️ Não consegui tirar ${presos.join(', ')}. Tire à mão. Para as próximas, em Configurações do servidor > Cargos, deixe o cargo do bot acima, com a permissão "Gerenciar cargos".` : ''}`);
     if (recruta) await privado(quem, situacao === 'aprovada' ? `Sua tag de recruta foi aprovada. ${dono ? `Como você é o dono do servidor, o Discord não me deixa mudar seu apelido. Mude você mesmo para` : 'Seu apelido agora é'} ${novo}` : 'Seu pedido de tag de recruta foi recusado. Fale com o comando.');
   });
 }
