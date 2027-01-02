@@ -1,5 +1,5 @@
 /* /configurar: os canais e cargos que o bot usa, escolhidos dentro do Discord. Ficam em corregedoria/bot/config. */
-import { ChannelSelectMenuBuilder, ChannelType, LabelBuilder, RoleSelectMenuBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelSelectMenuBuilder, ChannelType, LabelBuilder, RoleSelectMenuBuilder } from 'discord.js';
 import { mudar } from './banco.mjs';
 import { admin, Aviso, estado, formulario, servidor } from './base.mjs';
 
@@ -19,6 +19,8 @@ const CAMPOS = {
     ['comando', 'Comando', 'Quem aprova pedidos e aplica punições', 25],
     ['pontos', 'Vê os pontos de todos', 'Administradores sempre veem', 25],
   ],
+  // A sexta do /configurar cargos, aberta pelo botão da resposta
+  horas: [['horas', 'Mexe nas horas do ponto', 'Adiciona, remove e zera pelo /pontos. Administradores sempre podem', 25]],
   // À parte porque o Discord só aceita 5 campos por formulário
   reuniao: [
     ['reuniao', 'Avisos de reunião', 'Onde o aviso é postado, com as reações', 1, [ChannelType.GuildText]],
@@ -39,7 +41,7 @@ const soAdmin = (m) => { if (!admin(m)) throw new Aviso('Só um administrador po
 export function formConfig(i, parte, marcados = true) {
   soAdmin(i.member);
   const g = servidor();
-  return formulario('configurar:' + parte, `Configurar ${{ reuniao: 'reunião', advertencias: 'advertências' }[parte] || parte.replace('-', ', ').replace('media', 'média')}`, CAMPOS[parte].map(([id, nome, dica, max, tipos]) => {
+  return formulario('configurar:' + parte, `Configurar ${{ reuniao: 'reunião', horas: 'horas do ponto', advertencias: 'advertências' }[parte] || parte.replace('-', ', ').replace('media', 'média')}`, CAMPOS[parte].map(([id, nome, dica, max, tipos]) => {
     const l = new LabelBuilder().setLabel(nome).setDescription(dica), onde = tipos ? g.channels.cache : g.roles.cache, ja = marcados ? (estado.config[id] || []).filter((x) => onde.has(x)) : [];
     if (tipos) return l.setChannelSelectMenuComponent(new ChannelSelectMenuBuilder().setCustomId(id).setChannelTypes(...tipos).setMaxValues(max).setRequired(false).setDefaultChannels(ja));
     return l.setRoleSelectMenuComponent(new RoleSelectMenuBuilder().setCustomId(id).setMaxValues(max).setRequired(false).setDefaultRoles(ja));
@@ -63,5 +65,8 @@ export async function configurar(i, parte) {
   Object.assign(estado.config, novo);
   const porQtd = (g) => [1, 2, 3, 4, 5].some((n) => estado.config[g + n]?.length);
   for (const g of ['leve', 'media', 'grave']) if (['advertencias', 'quantidade-' + g].includes(parte) && estado.config[g]?.length && porQtd(g)) alertas.push(`A advertência ${GRAUS[g]} segue os cargos por quantidade. Para valer o cargo único dela, esvazie \`/configurar quantidade\`.`);
-  return ['Configuração salva.', ...linhas, ...alertas].join('\n');
+  const content = (extra = []) => ['Configuração salva.', ...linhas, ...extra, ...alertas].join('\n');
+  if (parte !== 'cargos') return content();
+  return { content: content([`**Mexe nas horas do ponto:** ${(estado.config.horas || []).map((x) => `<@&${x}>`).join(', ') || 'só administradores'}. Para escolher, use o botão abaixo.`]),
+    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('abrir:config:horas').setLabel('Escolher quem mexe nas horas').setStyle(ButtonStyle.Primary))] };
 }

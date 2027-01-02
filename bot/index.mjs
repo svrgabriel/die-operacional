@@ -2,7 +2,8 @@
 import { EmbedBuilder, Events, GatewayDispatchEvents, InteractionContextType, MessageFlags, OAuth2Scopes, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { mudar } from './banco.mjs';
 import { Aviso, carregar, cliente, estado, servidor, VERMELHO } from './base.mjs';
-import { clique, cobrar, criarCanalPonto, formPainel, formPontos, mudouCall, postarPainel, ronda, verPontos } from './ponto.mjs';
+import { clique, cobrar, criarCanalPonto, formPainel, mudouCall, postarPainel, ronda, verPontos } from './ponto.mjs';
+import { ajustar, desfazer, formsPontos, menuPontos, ranking, zerar } from './horas.mjs';
 import { advertencia, blacklist, conferirCargos, formAdvertencia, formBlacklist } from './punicoes.mjs';
 import { apagarRespondidas, ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
 import { conferirReunioes, formReuniao, marcar, respondeu } from './reunioes.mjs';
@@ -17,7 +18,7 @@ const soAdmin = (c) => c.setDefaultMemberPermissions(PermissionFlagsBits.Adminis
 const COMANDOS = [
   comando('tag', 'Pedir a tag de recruta'),
   comando('ausencia', 'Pedir ausência de 3 dias ou mais'),
-  comando('pontos', 'Ver os pontos dos militares'),
+  comando('pontos', 'Ver os pontos, o ranking e ajustar horas'),
   comando('licenca', 'Registrar a ausência de um militar, já aprovada'),
   comando('blacklist', 'Incluir alguém na blacklist', (c) => c.addUserOption((o) => o.setName('usuario').setDescription('Se ainda estiver no servidor, preenche o formulário'))),
   comando('advertencia', 'Aplicar uma advertência', (c) => { for (const [n, d] of [['leve', 'Falhas disciplinares'], ['media', 'Condutas indevidas'], ['grave', 'Infrações de alta gravidade']]) c.addSubcommand((s) => s.setName(n).setDescription(d)); }),
@@ -29,22 +30,24 @@ const COMANDOS = [
 ];
 const parteDe = (i) => { const s = i.options.getSubcommand(); return s === 'quantidade' ? 'quantidade-' + i.options.getString('de') : s; };
 const FORMULARIOS = {
-  tag: formTag, ausencia: formAusencia, pontos: formPontos, licenca: formLicenca, blacklist: formBlacklist, painel: formPainel, reuniao: formReuniao,
+  tag: formTag, ausencia: formAusencia, licenca: formLicenca, blacklist: formBlacklist, painel: formPainel, reuniao: formReuniao,
   advertencia: (i) => formAdvertencia(i, i.options.getSubcommand()), configurar: (i) => formConfig(i, parteDe(i)),
 };
 /* /comandos corregedoria. Comando novo entra aqui também. */
 const LISTA = [
   ['Todos', ['`/tag`: pede a tag de recruta. O comando responde com ✅ ou ❌.', '`/comandos corregedoria`: mostra esta lista.']],
   ['Militares', ['`/ausencia`: pede ausência de 3 dias ou mais. Sem resposta em 12 horas, é aprovada sozinha.', 'Botões do bate-ponto: iniciar, pausar, retornar, terminar, 📂 ver os seus pontos e ver informações.']],
-  ['Quem vê os pontos de todos', ['`/pontos`: mostra os pontos de um militar ou o total de todos.']],
+  ['Quem vê os pontos de todos', ['`/pontos`: mostra os pontos de um militar ou de todos, e o ranking semanal e mensal.']],
+  ['Quem mexe nas horas do ponto', ['`/pontos`: também adiciona e remove horas e zera os pontos de todos.']],
   ['Comando', ['`/licenca`: registra a ausência de um militar, já aprovada.', '`/advertencia leve`, `media` ou `grave`: aplica uma advertência, entrega o cargo dela e posta a mensagem.', '`/blacklist`: inclui alguém na blacklist e posta a imagem.', 'Também responde os pedidos de ausência, pelos botões, e de tag, pelas reações.']],
   ['Quem pode marcar reuniões', ['`/reuniao`: marca uma reunião e, 15 minutos depois do horário, recebe no privado a lista de faltas.']],
-  ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando e quem vê os pontos.', '`/configurar reuniao`: escolhe o canal dos avisos, os cargos esperados e quem pode marcar.', '`/configurar advertencias`: escolhe o cargo de cada gravidade e o canal da mensagem.', '`/configurar quantidade`: escolhe o cargo da 1ª, da 2ª, da 3ª advertência e assim por diante.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar todos os outros comandos de cima, menos a `/ausencia`, que é só de militares.']],
+  ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando, quem vê os pontos e quem mexe nas horas.', '`/configurar reuniao`: escolhe o canal dos avisos, os cargos esperados e quem pode marcar.', '`/configurar advertencias`: escolhe o cargo de cada gravidade e o canal da mensagem.', '`/configurar quantidade`: escolhe o cargo da 1ª, da 2ª, da 3ª advertência e assim por diante.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar todos os outros comandos de cima, menos a `/ausencia`, que é só de militares.']],
 ];
 const comandos = () => ({ embeds: [new EmbedBuilder().setColor(VERMELHO).setTitle('Comandos da Corregedoria').addFields(LISTA.map(([name, ls]) => ({ name, value: ls.join('\n') })))] });
-const DIRETOS = { make: criarCanalPonto, comandos };   // os que não precisam de formulário
-const ENVIOS = { tag, ausencia, pontos: verPontos, licenca, blacklist, painel: postarPainel, reuniao: marcar, advertencia, configurar };
-const BOTOES = { ponto: clique, ausencia: responderAusencia };
+const DIRETOS = { make: criarCanalPonto, pontos: menuPontos, comandos };   // os que não precisam de formulário
+const ENVIOS = { tag, ausencia, pontos: verPontos, licenca, blacklist, painel: postarPainel, reuniao: marcar, advertencia, configurar, 'pontos-ajuste': ajustar, 'pontos-zerar': zerar, 'pontos-desfazer': desfazer };
+const BOTOES = { ponto: clique, ausencia: responderAusencia, pontos: (i, _, ...r) => ranking(i, ...r) };
+const ABRIR = { pontos: (i, qual) => formsPontos[qual](i), config: formConfig };   // botões que abrem formulário
 
 cliente.on(Events.InteractionCreate, async (i) => {
   const so = (t) => (typeof t === 'string' ? { content: t } : t);
@@ -57,7 +60,9 @@ cliente.on(Events.InteractionCreate, async (i) => {
       catch (e) { if (e instanceof Aviso || i.commandName !== 'configurar') throw e; console.error(e); await i.showModal(formConfig(i, parteDe(i), false)); }
       return;
     }
-    const [nome, ...resto] = (i.customId || '').split(':'), fn = (i.isModalSubmit() ? ENVIOS : i.isButton() ? BOTOES : {})[nome];
+    const [nome, ...resto] = (i.customId || '').split(':');
+    if (i.isButton() && nome === 'abrir') return void await i.showModal(ABRIR[resto[0]](i, resto[1]));
+    const fn = (i.isModalSubmit() ? ENVIOS : i.isButton() ? BOTOES : {})[nome];
     if (!fn) return;
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     await i.editReply(so(await fn(i, ...resto)));

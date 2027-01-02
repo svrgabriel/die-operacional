@@ -18,13 +18,16 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 | `/advertencia leve`, `media`, `grave` | comando | aplica a advertência, entrega os cargos escolhidos em `/configurar advertencias` e posta a mensagem no canal escolhido lá; a imagem fica só no site |
 | `/blacklist` | comando | inclui na lista e posta a imagem |
 | `/reuniao` | cargo "Pode marcar reuniões" | posta o aviso com ✅ e ❌ e manda a lista de faltas no privado |
-| `/pontos` | cargo "Vê os pontos de todos" | mostra os pontos de um militar ou o total de todos |
+| `/pontos` | cargo "Vê os pontos de todos" | mostra os pontos de um militar ou de todos e o ranking da semana (de segunda a domingo) ou do mês |
+| `/pontos` | cargo "Mexe nas horas do ponto" | adiciona e remove horas, e zera os pontos de todos, com confirmação |
 
 "Comando" é o cargo escolhido em `/configurar cargos`. Administradores também contam.
 
 ## Regras
 
 - **Ponto:** só nas calls de patrulhamento. Quem sai da call com o ponto aberto, mesmo pausado, tem 5 minutos para voltar ou fechar. Depois ele fecha sozinho, com fim na hora da saída. Se o bot estava desligado, vale a última hora em que ele estava ligado. Pontos abertos pelo site não conferem a call.
+- **Horas à mão:** cada ajuste é um registro em `pontos`, com `ajuste` em milissegundos, quem fez e o motivo. Conta no dia em que foi feito.
+- **Zerar:** os pontos vão para `corregedoria/pontosArquivo`, e dá para desfazer o último zeramento. Quem está em serviço continua, contando do zero. A conta dos 3 dias sem ponto não muda.
 - **72 h sem ponto:** o aviso sai com 3 dias e repete a cada dia. Conta do último ponto, da volta da última ausência ou da primeira vez que o bot viu a pessoa com o cargo de militar, o que for mais recente.
 - **Ausência:** mesmas regras do site. Sem resposta em 12 horas, vale como aprovada.
 - **Reunião:** 15 minutos depois do horário, o bot confere quem está na call. Entram na lista os cargos esperados e quem confirmou, menos quem marcou ❌ ou está em ausência aprovada. Apagar o aviso cancela a reunião. Se o bot volta mais de 30 minutos depois da conferência, ele avisa que não conseguiu conferir.
@@ -36,6 +39,7 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 - `index.mjs`: liga o bot e distribui comandos, formulários e botões.
 - `ponto.mjs`, `pedidos.mjs`, `punicoes.mjs`, `reunioes.mjs`, `config.mjs`: cada parte.
 - `regras.mjs`: contas de datas e horas. As de ausência e ponto repetem `corregedoria/js/sistema.js`; mude nos dois.
+- `horas.mjs`: o menu do `/pontos`, o ranking, os ajustes e o zeramento.
 - `atos.mjs` e `imagens.mjs`: as imagens, desenhadas com o código do site (`corregedoria/js/atos.js`) em um processo à parte, para não ocupar memória o tempo todo.
 - `banco.mjs`: login e acesso ao banco. O bot entra com a conta `bot`, criada pelo admin no site com acesso de corregedor. As regras do banco dão a essa conta o que o bot precisa e nada da DIE. A configuração e o que está em andamento ficam em `corregedoria/bot`.
 
