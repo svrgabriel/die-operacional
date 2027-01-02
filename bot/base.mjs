@@ -4,6 +4,7 @@ import { ler, mudar, AGORA } from './banco.mjs';
 import { apelido, hex, lerApelido, lista } from './regras.mjs';
 
 export const VERMELHO = 0xb30f0f;
+export const SIM = '✅', NAO = '❌';   // as reações que o bot entende
 export const cliente = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessageReactions],
   makeCache: Options.cacheWithLimits({ ...Options.DefaultMakeCacheSettings, MessageManager: 0, ReactionManager: 0, GuildEmojiManager: 0, GuildStickerManager: 0, GuildScheduledEventManager: 0, GuildInviteManager: 0 }),
@@ -15,12 +16,13 @@ export const cliente = new Client({
 export class Aviso extends Error {}
 
 /* Guardado em corregedoria/bot e lido uma vez, ao ligar. O Firebase não guarda listas vazias. */
-export const estado = { servidor: null, config: {}, discord: {}, desde: {}, avisos: {}, servico: {}, ausencias: {}, tags: {}, assina: {}, vivo: 0 };
+export const estado = { servidor: null, config: {}, discord: {}, desde: {}, avisos: {}, servico: {}, ausencias: {}, tags: {}, reunioes: {}, assina: {}, vivo: 0 };
 export async function carregar() { Object.assign(estado, await ler('bot')); }
 export const servidor = () => cliente.guilds.cache.get(estado.servidor);
 
 const NOMES = {
   patrulha: ['canais', 'as calls de patrulhamento'], aviso: ['canais', 'o canal dos avisos de ponto'], ausencias: ['canais', 'o canal das ausências'], punicoes: ['canais', 'o canal de blacklist e advertências'], tags: ['canais', 'o canal dos pedidos de tag'],
+  reuniao: ['reuniao', 'o canal dos avisos de reunião'], esperados: ['reuniao', 'os cargos esperados nas reuniões'],
   militar: ['cargos', 'o cargo de militar'], recruta: ['cargos', 'o cargo de recruta'], comando: ['cargos', 'o cargo do comando'],
 };
 export function precisa(chave) {
@@ -72,6 +74,12 @@ export const contaDe = (m) => trava('contas', async () => {
   await mudar({ [`contas/${id}`]: { ...nova, criado: AGORA }, [`bot/discord/${m.id}`]: id });
   estado.discord[m.id] = id; return { ...nova, id };
 });
+
+/* Acha a conta de alguém sem criar nada: a ligada à pessoa ou a do RG do apelido */
+export function contaNoSite(contas) {
+  const porRG = Object.fromEntries(lista(contas).filter((x) => !x.excluida).map((x) => [x.rg, x.id]));
+  return (m) => estado.discord[m.id] || porRG[lerApelido(m.displayName)?.rg];
+}
 
 /* Mensagem no privado. Muita gente deixa o privado fechado, então não conta como erro. */
 export async function privado(id, texto) { try { await (await cliente.users.fetch(id)).send(texto); } catch { /* privado fechado */ } }

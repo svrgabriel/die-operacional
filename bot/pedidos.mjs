@@ -1,7 +1,7 @@
 /* O que alguém pede e o comando responde: /ausencia e /tag. E a /licenca, que o comando registra direto. */
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, UserSelectMenuBuilder } from 'discord.js';
 import { AGORA, gravar, ler, mudar } from './banco.mjs';
-import { Aviso, campo, campoRG, canal, chefe, cliente, contaDe, estado, formulario, precisa, privado, quemE, servidor, soChefe, soMilitar, temCargo, texto, trava } from './base.mjs';
+import { Aviso, campo, campoRG, canal, chefe, cliente, contaDe, estado, formulario, NAO, precisa, privado, quemE, servidor, SIM, soChefe, soMilitar, temCargo, texto, trava } from './base.mjs';
 import { apelido, choque, DIA, diaUTC, hojeUTC, lerData, lista, MIN_AUSENCIA, novoId, PRAZO_AUSENCIA, sitAusencia } from './regras.mjs';
 
 const botoes = (id, ok) => [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${id}:ok`).setLabel(ok).setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(`${id}:nao`).setLabel('Recusar').setStyle(ButtonStyle.Danger))];
@@ -92,7 +92,6 @@ export async function licenca(i) {
 
 /* ---------- tag de recruta ---------- */
 const LIMITE = 32;   // do apelido, no Discord
-const SIM = '✅', NAO = '❌';   // as reações que respondem o pedido
 /* Qualquer pessoa do servidor pode pedir, com ou sem cargo. Quem decide é o comando. */
 export const formTag = () => formulario('tag', 'Pedir a tag de recruta', [texto('nome', 'Nome do personagem', { max: 26, exemplo: 'Nome Sobrenome' }), texto('rg', 'RG', { max: 8, exemplo: '00000' })]);
 export async function tag(i) {

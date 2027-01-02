@@ -31,6 +31,12 @@ export function lerData(texto, agora = Date.now()) {
   return t !== null && t < hoje ? de(ano + 1) : t;
 }
 
+/* "19h", "19h30", "19:30" ou "19". Devolve quanto tempo passou desde a meia-noite, ou null. */
+export function lerHora(texto) {
+  const m = texto.trim().toLowerCase().match(/^(\d{1,2})(?:\s*[h:]\s*(\d{2})?)?$/);
+  return m && +m[1] < 24 && +(m[2] || 0) < 60 ? +m[1] * HORA + +(m[2] || 0) * MINUTO : null;
+}
+
 /* "[POSTO] Nome Sobrenome [00000]" */
 export function lerApelido(apelido) {
   const m = apelido.match(/^\s*\[([^\]]{1,30})\]\s*(.{1,40}?)\s*\[\s*(\d{1,8})\s*\]\s*$/);
