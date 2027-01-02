@@ -10,7 +10,7 @@ Todos abrem um formulário.
 |---|---|---|
 | `/configurar canais`, `/configurar cargos` | administrador | escolhe os canais e cargos que o bot usa |
 | `/painel` | administrador | põe o painel do bate-ponto em um canal |
-| `/tag` | quem ainda não tem a tag | pede a tag de recruta; o comando aprova por botão |
+| `/tag` | quem ainda não tem a tag | pede a tag de recruta; o comando responde com a reação ✅ ou ❌ |
 | `/ausencia` | militar | pede ausência de 3 dias ou mais; o comando responde por botão |
 | `/licenca` | comando | registra a ausência de um militar, já aprovada |
 | `/advertencia leve`, `media`, `grave` | comando | aplica a advertência e posta a imagem |

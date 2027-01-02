@@ -5,7 +5,7 @@ import { apelido, hex, lerApelido, lista } from './regras.mjs';
 
 export const VERMELHO = 0xb30f0f;
 export const cliente = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessageReactions],
   makeCache: Options.cacheWithLimits({ ...Options.DefaultMakeCacheSettings, MessageManager: 0, ReactionManager: 0, GuildEmojiManager: 0, GuildStickerManager: 0, GuildScheduledEventManager: 0, GuildInviteManager: 0 }),
   allowedMentions: { parse: [] },   // só menciona quem cada mensagem disser
   ...(process.env.DISCORD_TESTE && { rest: { api: process.env.DISCORD_TESTE } }),

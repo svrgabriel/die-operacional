@@ -1,7 +1,7 @@
 /* O que alguém pede e o comando responde: /ausencia e /tag. E a /licenca, que o comando registra direto. */
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, UserSelectMenuBuilder } from 'discord.js';
 import { AGORA, gravar, ler, mudar } from './banco.mjs';
-import { Aviso, campo, campoRG, canal, contaDe, estado, formulario, precisa, privado, quemE, servidor, soChefe, soMilitar, temCargo, texto, trava } from './base.mjs';
+import { Aviso, campo, campoRG, canal, chefe, cliente, contaDe, estado, formulario, precisa, privado, quemE, servidor, soChefe, soMilitar, temCargo, texto, trava } from './base.mjs';
 import { apelido, choque, DIA, diaUTC, hojeUTC, lerData, lista, MIN_AUSENCIA, novoId, PRAZO_AUSENCIA, sitAusencia } from './regras.mjs';
 
 const botoes = (id, ok) => [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${id}:ok`).setLabel(ok).setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(`${id}:nao`).setLabel('Recusar').setStyle(ButtonStyle.Danger))];
@@ -92,6 +92,7 @@ export async function licenca(i) {
 
 /* ---------- tag de recruta ---------- */
 const LIMITE = 32;   // do apelido, no Discord
+const SIM = '✅', NAO = '❌';   // as reações que respondem o pedido
 const semTag = (m) => { if (temCargo(m, 'recruta') || temCargo(m, 'militar')) throw new Aviso('Você já tem a tag.'); };
 export const formTag = (i) => { semTag(i.member); return formulario('tag', 'Pedir a tag de recruta', [texto('nome', 'Nome do personagem', { max: 26, exemplo: 'Wiper Ferreira' }), texto('rg', 'RG', { max: 8, exemplo: '20144' })]); };
 export async function tag(i) {
@@ -112,29 +113,48 @@ export async function tag(i) {
     await gravar(onde, { nome, rg, discord: i.user.username, situacao: 'analise', criado: AGORA, origem: 'bot' });
     let msg;
     try {
-      msg = await postar(c, { content: [`**Pedido de tag de recruta** de <@${i.user.id}> (${i.user.username})`, `Apelido: \`${novo}\``, preso && `⛔ **Este RG está na blacklist** (${preso.nome}): ${preso.motivo}`, dono && `⚠️ Este RG já é de ${apelido(dono)}.`, cmd.texto].filter(Boolean).join('\n'),
-        components: botoes(`tag:${i.user.id}:${id}`, 'Aprovar'), allowedMentions: { roles: cmd.roles } });
+      msg = await postar(c, { content: [`**Pedido de tag de recruta** de <@${i.user.id}> (${i.user.username})`, `Apelido: \`${novo}\``, preso && `⛔ **Este RG está na blacklist** (${preso.nome}): ${preso.motivo}`, dono && `⚠️ Este RG já é de ${apelido(dono)}.`, `Reaja com ${SIM} para aprovar ou ${NAO} para recusar. ${cmd.texto}`].filter(Boolean).join('\n'),
+        allowedMentions: { roles: cmd.roles } });
     } catch (e) { await mudar({ [`${onde}/situacao`]: 'recusada', [`${onde}/por`]: 'bot, falha no envio' }); throw e; }
     const ref = { id, canal: c.id, msg: msg.id };
     estado.tags[i.user.id] = ref; await mudar({ [`bot/tags/${i.user.id}`]: ref });
+    try { await msg.react(SIM); await msg.react(NAO); } catch (e) { console.error('reações do pedido:', e.message); }   // sem elas, o comando ainda pode reagir por conta própria
     return 'Pedido enviado. Você recebe a tag quando o comando aprovar.';
   });
 }
-export function responderTag(i, quem, id, resposta) {
-  soChefe(i.member);
+/* m: quem do comando reagiu; quem: o recruta */
+function responderTag(m, quem, sim) {
   return trava('tag:' + quem, async () => {
-    const p = await ler('tags/' + id), ref = { canal: i.channelId, msg: i.message.id }, por = quemE(i.member);
-    if (!p || p.situacao !== 'analise') throw new Aviso('Este pedido já foi respondido.');
-    const novo = apelido({ posto: 'RCT', ...p }), m = await servidor().members.fetch(quem).catch(() => null);
-    const situacao = resposta === 'ok' && m ? 'aprovada' : 'recusada';
+    const ref = estado.tags[quem]; if (!ref) return;   // outra pessoa respondeu antes
+    const p = await ler('tags/' + ref.id), por = quemE(m), recruta = await servidor().members.fetch(quem).catch((e) => { if (e.code === 10007) return null; throw e; });
+    const novo = apelido({ posto: 'RCT', ...p }), situacao = sim && recruta ? 'aprovada' : 'recusada';
     if (situacao === 'aprovada') {
       const cargo = precisa('recruta')[0];
-      try { await m.roles.add(cargo); if (m.id !== servidor().ownerId) await m.setNickname(novo); }
+      try { await recruta.roles.add(cargo); if (quem !== servidor().ownerId) await recruta.setNickname(novo); }
       catch (e) { console.error(e); throw new Aviso(`Não consegui dar a tag para <@${quem}>. Em Configurações do servidor > Cargos, o cargo do bot precisa ficar acima de <@&${cargo}> e dos cargos dessa pessoa, com as permissões "Gerenciar cargos" e "Gerenciar apelidos".`); }
     }
-    await mudar({ [`tags/${id}/situacao`]: situacao, [`tags/${id}/por`]: por, [`bot/tags/${quem}`]: null }); delete estado.tags[quem];
-    await trocar(ref, `**Pedido de tag de recruta** de <@${quem}>\nApelido: \`${novo}\`\n${situacao === 'aprovada' ? '✅ **Aprovado**' : '❌ **Recusado**'} por ${por}${m ? '.' : ', porque a pessoa saiu do servidor.'}`);
-    if (m) await privado(quem, situacao === 'aprovada' ? `Sua tag de recruta foi aprovada. Seu apelido agora é ${novo}.` : 'Seu pedido de tag de recruta foi recusado. Fale com o comando.');
-    return situacao === 'aprovada' ? `Tag aprovada para <@${quem}>.` : m ? 'Pedido recusado.' : 'A pessoa saiu do servidor, então o pedido foi recusado.';
+    await mudar({ [`tags/${ref.id}/situacao`]: situacao, [`tags/${ref.id}/por`]: por, [`bot/tags/${quem}`]: null }); delete estado.tags[quem];
+    await trocar(ref, `**Pedido de tag de recruta** de <@${quem}>\nApelido: \`${novo}\`\n${situacao === 'aprovada' ? '✅ **Aprovado**' : '❌ **Recusado**'} por ${por}${recruta ? '.' : ', porque a pessoa saiu do servidor.'}`);
+    if (recruta) await privado(quem, situacao === 'aprovada' ? `Sua tag de recruta foi aprovada. Seu apelido agora é ${novo}.` : 'Seu pedido de tag de recruta foi recusado. Fale com o comando.');
   });
+}
+/* Recebe a reação direto do Discord, porque o bot não guarda as mensagens. Só conta a de quem é do comando. */
+export async function reagiu({ guild_id, user_id, channel_id, message_id, emoji }) {
+  if (guild_id !== estado.servidor || user_id === cliente.user.id || ![SIM, NAO].includes(emoji.name)) return;
+  const quem = Object.keys(estado.tags).find((d) => estado.tags[d].msg === message_id); if (!quem) return;
+  const m = await servidor().members.fetch(user_id).catch(() => null);
+  if (!m || m.user.bot || !chefe(m)) return;
+  try { await responderTag(m, quem, emoji.name === SIM); }
+  catch (e) {
+    console.error('tag', e);
+    const t = e instanceof Aviso ? e.message : 'Algo deu errado ao responder o pedido.';
+    await servidor().channels.cache.get(channel_id)?.send({ content: `<@${user_id}> ${t} Depois, tire a sua reação e coloque de novo.`, allowedMentions: { users: [user_id] } }).catch((x) => console.error('aviso da tag:', x.message));
+  }
+}
+/* As reações feitas com o bot desligado */
+export async function conferirTags() {
+  for (const { canal: c, msg } of Object.values(estado.tags)) for (const nome of [SIM, NAO]) {
+    const us = await cliente.rest.get(`/channels/${c}/messages/${msg}/reactions/${encodeURIComponent(nome)}`).catch((e) => { if (e.code !== 10008) console.error('reações:', e.message); return []; });   // 10008: mensagem apagada
+    for (const u of us) await reagiu({ guild_id: estado.servidor, user_id: u.id, channel_id: c, message_id: msg, emoji: { name: nome } });
+  }
 }

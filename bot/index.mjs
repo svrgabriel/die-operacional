@@ -1,10 +1,10 @@
 /* Bot do Discord do BOPE. Variáveis: DISCORD_TOKEN e BOT_SENHA. O passo a passo está no README desta pasta. */
-import { Events, InteractionContextType, MessageFlags, OAuth2Scopes, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { Events, GatewayDispatchEvents, InteractionContextType, MessageFlags, OAuth2Scopes, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { mudar } from './banco.mjs';
 import { Aviso, carregar, cliente, estado, servidor } from './base.mjs';
 import { clique, cobrar, formPainel, formPontos, mudouCall, postarPainel, ronda, verPontos } from './ponto.mjs';
 import { advertencia, blacklist, formAdvertencia, formBlacklist } from './punicoes.mjs';
-import { ausencia, conferirAusencias, formAusencia, formLicenca, formTag, licenca, responderAusencia, responderTag, tag } from './pedidos.mjs';
+import { ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
 import { configurar, formConfig } from './config.mjs';
 
 for (const v of ['DISCORD_TOKEN', 'BOT_SENHA']) if (!process.env[v]) { console.error(`Falta a variável ${v}.`); process.exit(1); }
@@ -28,7 +28,7 @@ const FORMULARIOS = {
   advertencia: (i) => formAdvertencia(i, i.options.getSubcommand()), configurar: (i) => formConfig(i, i.options.getSubcommand()),
 };
 const ENVIOS = { tag, ausencia, pontos: verPontos, licenca, blacklist, painel: postarPainel, advertencia, configurar };
-const BOTOES = { ponto: clique, ausencia: responderAusencia, tag: responderTag };
+const BOTOES = { ponto: clique, ausencia: responderAusencia };
 
 cliente.on(Events.InteractionCreate, async (i) => {
   const so = (t) => (typeof t === 'string' ? { content: t } : t);
@@ -50,9 +50,10 @@ cliente.on(Events.InteractionCreate, async (i) => {
   }
 });
 cliente.on(Events.VoiceStateUpdate, mudouCall);
+cliente.ws.on(GatewayDispatchEvents.MessageReactionAdd, (d) => reagiu(d).catch((e) => console.error('reação', e)));
 
 // MentionEveryone é o que deixa chamar o cargo do comando. O bot nunca menciona @everyone: veja allowedMentions, em base.mjs.
-const PERMISSOES = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'ManageRoles', 'ManageNicknames', 'MentionEveryone'];
+const PERMISSOES = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'ManageRoles', 'ManageNicknames', 'MentionEveryone'];
 /* O bot atende um servidor só: o primeiro em que entrar. Ao ser removido dele, fica livre para outro, com a configuração zerada.
    Assim, quem convidar o bot para outro servidor não chega aos dados. */
 async function adotar() {
@@ -75,7 +76,7 @@ cliente.on(Events.GuildCreate, cuidar(chegar));
 cliente.once(Events.ClientReady, async () => {
   console.log(`Ligado como ${cliente.user.tag}.`);
   await cuidar(chegar)();
-  repetir(ronda, 30000); repetir(conferirAusencias, 60000); repetir(cobrar, 15 * 60000);
+  repetir(ronda, 30000); repetir(conferirAusencias, 60000); repetir(conferirTags, 10 * 60000); repetir(cobrar, 15 * 60000);
 });
 
 /* No plano grátis, a Railway só religa o bot 10 vezes: melhor esperar e tentar de novo do que fechar */
