@@ -35,6 +35,7 @@ const CAMPOS = {
   ...Object.fromEntries(Object.entries(GRAUS).map(([g, nome]) => ['quantidade-' + g, [1, 2, 3, 4, 5].map((n) => [g + n, `${n}ª advertência${nome && ' ' + nome}`, n === 5 ? 'E da 5ª em diante' : 'Troca o cargo do número anterior', 25])])),
 };
 const ENTREGA = /^(recruta|tirar|(leve|media|grave|todas)\d?)$/;   // cargos que o bot dá às pessoas
+const CARTAO = ['punicoes', 'reuniao'];   // e em que posta cartões
 const REAGE = ['tags', 'reuniao'];   // canais em que o bot põe reações
 const soAdmin = (m) => { if (!admin(m)) throw new Aviso('Só um administrador pode fazer isso.'); };
 /* marcados=false: sem mostrar o que já está escolhido, caso o Discord recuse */
@@ -55,7 +56,7 @@ export async function configurar(i, parte) {
     if (!tipos && v.includes(servidor().id)) throw new Aviso('Escolha um cargo de verdade, não o @everyone.');
     novo[id] = v; linhas.push(`**${nome}:** ${v.map((x) => (tipos ? `<#${x}>` : `<@&${x}>`)).join(', ') || 'não escolhido'}`);
     for (const x of v) {
-      if (tipos) { const p = servidor().channels.cache.get(x)?.permissionsFor(eu); if (!p?.has(id === 'patrulha' ? ['ViewChannel'] : ['ViewChannel', 'SendMessages', 'AttachFiles', ...(REAGE.includes(id) ? ['AddReactions', 'ReadMessageHistory'] : [])])) alertas.push(`⚠️ O bot não tem acesso a <#${x}>. Libere "Ver canal"${id === 'patrulha' ? '' : ', "Enviar mensagens", "Anexar arquivos"' + (REAGE.includes(id) ? ', "Adicionar reações" e "Ver histórico de mensagens"' : '')} para ele.`); }
+      if (tipos) { const p = servidor().channels.cache.get(x)?.permissionsFor(eu); if (!p?.has(id === 'patrulha' ? ['ViewChannel'] : ['ViewChannel', 'SendMessages', 'AttachFiles', ...(CARTAO.includes(id) ? ['EmbedLinks'] : []), ...(REAGE.includes(id) ? ['AddReactions', 'ReadMessageHistory'] : [])])) alertas.push(`⚠️ O bot não tem acesso a <#${x}>. Libere "Ver canal"${id === 'patrulha' ? '' : ', "Enviar mensagens", "Anexar arquivos"' + (CARTAO.includes(id) ? ', "Inserir links"' : '') + (REAGE.includes(id) ? ', "Adicionar reações" e "Ver histórico de mensagens"' : '')} para ele.`); }
       else if (ENTREGA.test(id) && !servidor().roles.cache.get(x)?.editable) alertas.push(`⚠️ Para ${id === 'tirar' ? 'tirar' : 'entregar'} <@&${x}>, o cargo do bot precisa ficar acima dele em Configurações do servidor > Cargos, com a permissão "Gerenciar cargos".`);
     }
   }
