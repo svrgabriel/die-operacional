@@ -4,13 +4,15 @@ Node.js com discord.js. Roda na Railway, pelo `Dockerfile` da raiz do repositór
 
 ## Comandos
 
-Todos abrem um formulário.
+Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que perguntar. Ao criar ou mudar um comando, atualize também `LISTA`, em `index.mjs`.
 
 | Comando | Quem usa | O que faz |
 |---|---|---|
 | `/configurar canais`, `/configurar cargos` | administrador | escolhe os canais e cargos que o bot usa |
-| `/painel` | administrador | põe o painel do bate-ponto em um canal |
-| `/tag` | quem ainda não tem a tag | pede a tag de recruta; o comando responde com a reação ✅ ou ❌ |
+| `/make bate-ponto` | administrador | cria o canal `bate-ponto`, ou usa o que já existe, com os botões do ponto |
+| `/painel` | administrador | põe o mesmo painel em outro canal |
+| `/comandos corregedoria` | qualquer pessoa do servidor | lista os comandos e quem usa cada um, só para quem pediu |
+| `/tag` | qualquer pessoa do servidor | pede a tag de recruta; o comando responde com a reação ✅ ou ❌ |
 | `/ausencia` | militar | pede ausência de 3 dias ou mais; o comando responde por botão |
 | `/licenca` | comando | registra a ausência de um militar, já aprovada |
 | `/advertencia leve`, `media`, `grave` | comando | aplica a advertência e posta a imagem |
@@ -25,7 +27,7 @@ Todos abrem um formulário.
 - **72 h sem ponto:** o aviso sai com 3 dias e repete a cada dia. Conta do último ponto, da volta da última ausência ou da primeira vez que o bot viu a pessoa com o cargo de militar, o que for mais recente.
 - **Ausência:** mesmas regras do site. Sem resposta em 12 horas, vale como aprovada.
 - **Conta:** o nome, o posto e o RG vêm do apelido, `[POSTO] Nome [RG]`. Se já existe conta no site com o RG, o bot usa essa; se não, cria uma sem senha. Para essa pessoa entrar no site, o admin usa "Trocar senha" em Contas.
-- **Um servidor só:** o bot atende o primeiro servidor em que entrar. Ao ser removido, a configuração é apagada e ele fica livre para outro.
+- **Um servidor só:** o bot atende o primeiro servidor em que entrar. Ao ser removido, a configuração é apagada e ele passa para o outro, se já tiver sido convidado.
 
 ## Arquivos
 

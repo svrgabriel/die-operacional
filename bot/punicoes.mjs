@@ -5,14 +5,14 @@ import { desenhar, INFRACOES } from './atos.mjs';
 import { Aviso, campo, campoRG, canal, contaDe, estado, formulario, quemE, servidor, soChefe, temCargo, texto, trava } from './base.mjs';
 import { lerApelido, lista, novoId } from './regras.mjs';
 
-/* ---------- assinatura: "DJ, Comandante-Geral". Fica guardada para a próxima vez. ---------- */
+/* ---------- assinatura: "Nome, Posto". Fica guardada para a próxima vez. ---------- */
 function campoAssina(m) {
   const a = lerApelido(m.displayName);
-  return texto('assina', 'Quem assina', { max: 80, valor: estado.assina[m.id] || (a ? `${a.nome}, ${a.posto}` : ''), dica: 'Nome e posto, separados por vírgula', exemplo: 'DJ, Comandante-Geral' });
+  return texto('assina', 'Quem assina', { max: 80, valor: estado.assina[m.id] || (a ? `${a.nome}, ${a.posto}` : ''), dica: 'Nome e posto, separados por vírgula', exemplo: 'Nome, Posto' });
 }
 async function lerAssina(i) {
   const t = campo(i, 'assina'), m = t.match(/^(.{1,40}?)\s*,\s*(.{1,40})$/);
-  if (!m) throw new Aviso('Em "Quem assina", escreva o nome e o posto separados por vírgula. Exemplo: `DJ, Comandante-Geral`.');
+  if (!m) throw new Aviso('Em "Quem assina", escreva o nome e o posto separados por vírgula. Exemplo: `Nome, Posto`.');
   if (estado.assina[i.user.id] !== t) { await mudar({ [`bot/assina/${i.user.id}`]: t }); estado.assina[i.user.id] = t; }
   return { assina: m[1], assinaPosto: m[2] };
 }

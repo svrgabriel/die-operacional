@@ -1,5 +1,5 @@
 /* Bate-ponto: painel com botões, fechamento sozinho de quem sai da call, histórico e aviso de quem está sem ponto */
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, LabelBuilder, UserSelectMenuBuilder, ChannelSelectMenuBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, LabelBuilder, PermissionFlagsBits, UserSelectMenuBuilder, ChannelSelectMenuBuilder } from 'discord.js';
 import { AGORA, ler, mudar } from './banco.mjs';
 import { admin, Aviso, canal, cliente, contaDe, estado, formulario, precisa, privado, servidor, soMilitar, temCargo, trava, VERMELHO } from './base.mjs';
 import { apelido, ausente, dia, diaHora, diasSemPonto, duracao, fimSozinho, lerApelido, lista, novoId, pausa, SEM_PONTO, soma, tempo, TOLERANCIA } from './regras.mjs';
@@ -17,8 +17,26 @@ export const formPainel = (i) => formulario('painel', 'Painel do bate-ponto', [n
 export async function postarPainel(i) {
   if (!admin(i.member)) throw new Aviso('Só um administrador pode fazer isso.');
   const c = servidor().channels.cache.get(i.fields.getSelectedChannels('canal', true).firstKey());
-  try { await c.send(painel()); } catch (e) { console.error(e); throw new Aviso(`O bot não consegue escrever em <#${c?.id}>. Confira as permissões dele no canal.`); }
-  return `Painel criado em <#${c.id}>.`;
+  await porPainel(c);
+  return `Painel pronto em <#${c.id}>.`;
+}
+/* Se o painel já está no canal, atualiza o mesmo em vez de repetir */
+async function porPainel(c) {
+  try {
+    const meu = (await c.messages.fetch({ limit: 50 })).find((m) => m.author.id === cliente.user.id && m.components[0]?.components?.[0]?.customId === 'ponto:iniciar');
+    await (meu ? c.messages.edit(meu.id, painel()) : c.send(painel()));
+  } catch (e) { console.error(e); throw new Aviso(`O bot não consegue escrever em <#${c?.id}>. Nas permissões do canal, libere para ele "Ver canal", "Enviar mensagens", "Inserir links" e "Ver histórico de mensagens".`); }
+}
+/* /make bate-ponto: usa o canal de texto "bate-ponto", com ou sem emoji no nome, ou cria um em que só o bot escreve */
+export async function criarCanalPonto(i) {
+  if (!admin(i.member)) throw new Aviso('Só um administrador pode fazer isso.');
+  const g = servidor(), F = PermissionFlagsBits, letras = (t) => t.toLowerCase().replace(/[^a-z]/g, '');
+  const ja = g.channels.cache.find((c) => c.type === ChannelType.GuildText && letras(c.name) === 'bateponto');
+  if (!ja && !g.members.me.permissions.has(F.ManageChannels)) throw new Aviso('O bot não tem permissão para criar canais. Em Configurações do servidor > Cargos, abra o cargo do bot, ligue "Gerenciar canais" e use o comando de novo. Ou crie você mesmo um canal de texto chamado `bate-ponto`, que o bot usa ele.');
+  const c = ja || await g.channels.create({ name: 'bate-ponto', type: ChannelType.GuildText, topic: 'Inicie, pause, retome e feche seu ponto pelos botões.', permissionOverwrites: [
+    { id: g.id, deny: [F.SendMessages] }, { id: cliente.user.id, allow: [F.ViewChannel, F.SendMessages, F.EmbedLinks, F.ReadMessageHistory] }] });
+  await porPainel(c);
+  return `${ja ? 'Canal já existente reaproveitado' : 'Canal criado'}: <#${c.id}>. Os botões do ponto estão lá.${estado.config.patrulha?.length && estado.config.militar?.length ? '' : '\n⚠️ Para o ponto funcionar, escolha as calls em `/configurar canais` e o cargo de militar em `/configurar cargos`.'}`;
 }
 
 /* ---------- botões ---------- */

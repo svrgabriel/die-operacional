@@ -1,8 +1,8 @@
 /* Bot do Discord do BOPE. Variáveis: DISCORD_TOKEN e BOT_SENHA. O passo a passo está no README desta pasta. */
-import { Events, GatewayDispatchEvents, InteractionContextType, MessageFlags, OAuth2Scopes, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { EmbedBuilder, Events, GatewayDispatchEvents, InteractionContextType, MessageFlags, OAuth2Scopes, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 import { mudar } from './banco.mjs';
-import { Aviso, carregar, cliente, estado, servidor } from './base.mjs';
-import { clique, cobrar, formPainel, formPontos, mudouCall, postarPainel, ronda, verPontos } from './ponto.mjs';
+import { Aviso, carregar, cliente, estado, servidor, VERMELHO } from './base.mjs';
+import { clique, cobrar, criarCanalPonto, formPainel, formPontos, mudouCall, postarPainel, ronda, verPontos } from './ponto.mjs';
 import { advertencia, blacklist, formAdvertencia, formBlacklist } from './punicoes.mjs';
 import { ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
 import { configurar, formConfig } from './config.mjs';
@@ -21,12 +21,24 @@ const COMANDOS = [
   comando('blacklist', 'Incluir alguém na blacklist', (c) => c.addUserOption((o) => o.setName('usuario').setDescription('Se ainda estiver no servidor, preenche o formulário'))),
   comando('advertencia', 'Aplicar uma advertência', (c) => { for (const [n, d] of [['leve', 'Falhas disciplinares'], ['media', 'Condutas indevidas'], ['grave', 'Infrações de alta gravidade']]) c.addSubcommand((s) => s.setName(n).setDescription(d)); }),
   comando('painel', 'Colocar o painel do bate-ponto em um canal', soAdmin),
+  comando('comandos', 'Ver os comandos do bot', (c) => c.addSubcommand((s) => s.setName('corregedoria').setDescription('Lista os comandos, o que cada um faz e quem pode usar'))),
+  comando('make', 'Criar o que o bot precisa no servidor', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('bate-ponto').setDescription('Cria ou reaproveita o canal do bate-ponto, com os botões')); }),
   comando('configurar', 'Escolher os canais e cargos que o bot usa', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('canais').setDescription('Calls de patrulhamento, avisos, ausências, punições e tags')); c.addSubcommand((s) => s.setName('cargos').setDescription('Militar, recruta, comando e quem vê os pontos')); }),
 ];
 const FORMULARIOS = {
   tag: formTag, ausencia: formAusencia, pontos: formPontos, licenca: formLicenca, blacklist: formBlacklist, painel: formPainel,
   advertencia: (i) => formAdvertencia(i, i.options.getSubcommand()), configurar: (i) => formConfig(i, i.options.getSubcommand()),
 };
+/* /comandos corregedoria. Comando novo entra aqui também. */
+const LISTA = [
+  ['Todos', ['`/tag`: pede a tag de recruta. O comando responde com ✅ ou ❌.', '`/comandos corregedoria`: mostra esta lista.']],
+  ['Militares', ['`/ausencia`: pede ausência de 3 dias ou mais. Sem resposta em 12 horas, é aprovada sozinha.', 'Botões do bate-ponto: iniciar, pausar, retornar, terminar, 📂 ver os seus pontos e ver informações.']],
+  ['Quem vê os pontos de todos', ['`/pontos`: mostra os pontos de um militar ou o total de todos.']],
+  ['Comando', ['`/licenca`: registra a ausência de um militar, já aprovada.', '`/advertencia leve`, `media` ou `grave`: aplica uma advertência e posta a imagem.', '`/blacklist`: inclui alguém na blacklist e posta a imagem.', 'Também responde os pedidos de ausência, pelos botões, e de tag, pelas reações.']],
+  ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando e quem vê os pontos.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar os comandos de quem vê os pontos e do comando.']],
+];
+const comandos = () => ({ embeds: [new EmbedBuilder().setColor(VERMELHO).setTitle('Comandos da Corregedoria').addFields(LISTA.map(([name, ls]) => ({ name, value: ls.join('\n') })))] });
+const DIRETOS = { make: criarCanalPonto, comandos };   // os que não precisam de formulário
 const ENVIOS = { tag, ausencia, pontos: verPontos, licenca, blacklist, painel: postarPainel, advertencia, configurar };
 const BOTOES = { ponto: clique, ausencia: responderAusencia };
 
@@ -35,6 +47,8 @@ cliente.on(Events.InteractionCreate, async (i) => {
   try {
     if (!i.inCachedGuild() || i.guildId !== estado.servidor) { if (i.isRepliable()) await i.reply({ content: 'O bot está ligando ou pertence a outro servidor. Tente de novo em um minuto.', flags: MessageFlags.Ephemeral }); return; }
     if (i.isChatInputCommand()) {
+      const direto = DIRETOS[i.commandName];
+      if (direto) { await i.deferReply({ flags: MessageFlags.Ephemeral }); await i.editReply(so(await direto(i))); return; }
       try { await i.showModal(FORMULARIOS[i.commandName](i)); }
       catch (e) { if (e instanceof Aviso || i.commandName !== 'configurar') throw e; console.error(e); await i.showModal(formConfig(i, i.options.getSubcommand(), false)); }
       return;
@@ -53,7 +67,7 @@ cliente.on(Events.VoiceStateUpdate, mudouCall);
 cliente.ws.on(GatewayDispatchEvents.MessageReactionAdd, (d) => reagiu(d).catch((e) => console.error('reação', e)));
 
 // MentionEveryone é o que deixa chamar o cargo do comando. O bot nunca menciona @everyone: veja allowedMentions, em base.mjs.
-const PERMISSOES = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'ManageRoles', 'ManageNicknames', 'MentionEveryone'];
+const PERMISSOES = ['ViewChannel', 'SendMessages', 'EmbedLinks', 'AttachFiles', 'ReadMessageHistory', 'AddReactions', 'ManageChannels', 'ManageRoles', 'ManageNicknames', 'MentionEveryone'];
 /* O bot atende um servidor só: o primeiro em que entrar. Ao ser removido dele, fica livre para outro, com a configuração zerada.
    Assim, quem convidar o bot para outro servidor não chega aos dados. */
 async function adotar() {
@@ -73,6 +87,7 @@ const cuidar = (fn) => async () => { try { await fn(); } catch (e) { console.err
 function repetir(fn, ms) { const f = cuidar(fn); (async function volta() { await f(); setTimeout(volta, ms); })(); }
 
 cliente.on(Events.GuildCreate, cuidar(chegar));
+cliente.on(Events.GuildDelete, cuidar(chegar));   // removido de um: passa a atender o outro, se houver
 cliente.once(Events.ClientReady, async () => {
   console.log(`Ligado como ${cliente.user.tag}.`);
   await cuidar(chegar)();
