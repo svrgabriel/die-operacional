@@ -2,15 +2,16 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, UserSelectMenuBuilder } from 'discord.js';
 import { AGORA, gravar, ler, mudar } from './banco.mjs';
 import { Aviso, campo, campoRG, canal, chefe, cliente, contaDe, estado, formulario, NAO, precisa, privado, quemE, servidor, SIM, soChefe, soMilitar, temCargo, texto, trava } from './base.mjs';
+import { fotoDoRecruta } from './fotos.mjs';
 import { apelido, choque, DIA, diaUTC, hojeUTC, lerData, lista, MIN_AUSENCIA, novoId, PRAZO_AUSENCIA, sitAusencia } from './regras.mjs';
 
 const botoes = (id, ok) => [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`${id}:ok`).setLabel(ok).setStyle(ButtonStyle.Success), new ButtonBuilder().setCustomId(`${id}:nao`).setLabel('Recusar').setStyle(ButtonStyle.Danger))];
 const chamarComando = () => { const ids = estado.config.comando || []; return { texto: ids.map((c) => `<@&${c}>`).join(' '), roles: ids }; };
-async function postar(c, corpo) {
+export async function postar(c, corpo) {
   try { return await c.send(corpo); } catch (e) { console.error(e); throw new Aviso(`O bot não consegue escrever em <#${c.id}>. Avise um administrador para conferir as permissões dele no canal.`); }
 }
 /* Troca o texto da mensagem do pedido. Se alguém a apagou, segue em frente. */
-async function trocar(ref, content) {
+export async function trocar(ref, content) {
   try { await servidor().channels.cache.get(ref.canal).messages.edit(ref.msg, { content, components: [], allowedMentions: { parse: [] } }); } catch (e) { console.error('mensagem do pedido:', e.message); }
 }
 
@@ -92,7 +93,7 @@ export async function licenca(i) {
 
 /* ---------- tag de recruta ---------- */
 const LIMITE = 32;   // do apelido, no Discord
-const APAGA_TAG = 5 * 60000;
+export const APAGA_TAG = 5 * 60000;
 /* Qualquer pessoa do servidor pode pedir, com ou sem cargo. Quem decide é o comando. */
 export const formTag = () => formulario('tag', 'Pedir a tag de recruta', [texto('nome', 'Nome do personagem', { max: 26, exemplo: 'Nome Sobrenome' }), texto('rg', 'RG', { max: 8, exemplo: '00000' })]);
 export async function tag(i) {
@@ -142,6 +143,7 @@ function responderTag(m, quem, sim) {
     if (some) estado.apagar[ref.msg] = some;
     await trocar(ref, `**Pedido de tag de recruta** de <@${quem}>\nApelido: \`${novo}\`\n${situacao === 'aprovada' ? '✅ **Aprovado**' : '❌ **Recusado**'} por ${por}${recruta ? '.' : ', porque a pessoa saiu do servidor.'}${dono && situacao === 'aprovada' ? '\n⚠️ O apelido não mudou: é o dono do servidor, e o Discord não deixa bots mudarem o apelido do dono. Só a própria pessoa pode mudar.' : ''}${presos.length ? `\n⚠️ Não consegui tirar ${presos.join(', ')}. Tire à mão. Para as próximas, em Configurações do servidor > Cargos, deixe o cargo do bot acima, com a permissão "Gerenciar cargos".` : ''}`);
     if (recruta) await privado(quem, situacao === 'aprovada' ? `Sua tag de recruta foi aprovada. ${dono ? `Como você é o dono do servidor, o Discord não me deixa mudar seu apelido. Mude você mesmo para` : 'Seu apelido agora é'} ${novo}` : 'Seu pedido de tag de recruta foi recusado. Fale com o comando.');
+    if (situacao === 'aprovada') await fotoDoRecruta(recruta, p);
   });
 }
 /* Recebe a reação direto do Discord, porque o bot não guarda as mensagens. Só conta a de quem é do comando. */

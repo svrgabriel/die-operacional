@@ -4,15 +4,16 @@ Node.js com discord.js. Roda na Railway, pelo `Dockerfile` da raiz do repositór
 
 ## Comandos
 
-Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que perguntar. Ao criar ou mudar um comando, atualize também `LISTA`, em `index.mjs`.
+Todos abrem um formulário, menos `/make`, `/comandos` e `/foto`, que não têm o que perguntar. Ao criar ou mudar um comando, atualize também `LISTA`, em `index.mjs`.
 
 | Comando | Quem usa | O que faz |
 |---|---|---|
-| `/configurar canais`, `cargos`, `reuniao`, `advertencias`, `quantidade` | administrador | escolhe os canais e cargos que o bot usa |
+| `/configurar canais`, `cargos`, `reuniao`, `fotos`, `advertencias`, `quantidade` | administrador | escolhe os canais e cargos que o bot usa |
 | `/make bate-ponto` | administrador | cria o canal `bate-ponto`, ou usa o que já existe, com os botões do ponto |
 | `/painel` | administrador | põe o mesmo painel em outro canal |
 | `/comandos corregedoria` | qualquer pessoa do servidor | lista os comandos e quem usa cada um, só para quem pediu |
 | `/tag` | qualquer pessoa do servidor | pede a tag de recruta; o comando responde com a reação ✅ ou ❌, e a pessoa recebe todos os cargos escolhidos em Recruta e perde os de "Sai quando a tag é aprovada". O pedido respondido some do canal em 5 minutos |
+| `/foto` | quem tem cargo na corporação | mostra o link da pessoa para enviar a foto pelo site. Com `usuario`, o comando pede a foto de alguém |
 | `/ausencia` | militar | pede ausência de 3 dias ou mais; o comando responde por botão |
 | `/licenca` | comando | registra a ausência de um militar, já aprovada |
 | `/advertencia leve`, `media`, `grave` | comando | aplica a advertência, entrega os cargos escolhidos em `/configurar advertencias` e posta a mensagem no canal escolhido lá; a imagem fica só no site |
@@ -32,6 +33,7 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 - **72 h sem ponto:** o aviso sai com 3 dias e repete a cada dia. Conta do último ponto, da volta da última ausência ou da primeira vez que o bot viu a pessoa com o cargo de militar, o que for mais recente.
 - **Ausência:** mesmas regras do site. Sem resposta em 12 horas, vale como aprovada.
 - **Reunião:** 15 minutos depois do horário, o bot confere quem está na call. Entram na lista os cargos esperados e quem confirmou, menos quem marcou ❌ ou está em ausência aprovada. Apagar o aviso cancela a reunião. Se o bot volta mais de 30 minutos depois da conferência, ele avisa que não conseguiu conferir.
+- **Foto do recruta:** ao aprovar a tag, o bot manda o link no privado. Com o privado fechado, marca a pessoa no canal das fotos, com um botão que mostra o link só para ela. O responsável escolhido ou o comando confere, no Discord ou no site; aprovada, a foto sai no canal das fotos com nome, RG e responsável. Um lembrete depois de 24 horas. Numa troca, a foto e a mensagem antigas só somem quando a nova é aprovada. Sem o canal das fotos escolhido, nada disso acontece.
 - **Conta:** o nome, o posto e o RG vêm do apelido, `[POSTO] Nome [RG]`. Se já existe conta no site com o RG, o bot usa essa; se não, cria uma sem senha. Para essa pessoa entrar no site, o admin usa "Trocar senha" em Contas.
 - **Um servidor só:** o bot atende o primeiro servidor em que entrar. Ao ser removido, a configuração é apagada e ele passa para o outro, se já tiver sido convidado.
 
@@ -51,6 +53,7 @@ O site da Corregedoria manda o bot fazer no servidor o mesmo que os comandos, me
 - `site.mjs`: as ordens do site.
 - `index.mjs`: liga o bot e distribui comandos, formulários e botões.
 - `ponto.mjs`, `pedidos.mjs`, `punicoes.mjs`, `reunioes.mjs`, `config.mjs`: cada parte.
+- `fotos.mjs`: as fotos dos recrutas, do link à postagem.
 - `regras.mjs`: contas de datas e horas. As de ausência e ponto repetem `corregedoria/js/sistema.js`; mude nos dois.
 - `horas.mjs`: o menu do `/pontos`, o ranking, os ajustes e o zeramento.
 - `atos.mjs` e `imagens.mjs`: as imagens, desenhadas com o código do site (`corregedoria/js/atos.js`) em um processo à parte, para não ocupar memória o tempo todo.

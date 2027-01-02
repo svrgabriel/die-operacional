@@ -55,6 +55,16 @@
       botao('Baixar imagem', () => { const l = el('a'); l.href = url; l.download = arquivo.normalize('NFD').replace(/[^\w.-]+/g, '-').toLowerCase(); l.click(); }, 'red'));
     $('dlgForm').onsubmit = null; $('dlgForm').replaceChildren(el('h3', '', tit), img, a); d.onclose = () => URL.revokeObjectURL(url); d.showModal();
   }
+  /* A foto só é baixada aqui, ao abrir */
+  async function verFoto(f) {
+    const d = $('dlg'), img = el('img'), a = el('div', 'acoes'), t = el('p', '', 'Carregando...'); img.alt = `Foto de ${f.nome}`; d.className = 'largo';
+    a.append(botao('Fechar', () => d.close())); $('dlgForm').onsubmit = null; d.onclose = null; $('dlgForm').replaceChildren(el('h3', '', `${f.nome}, RG ${f.rg}`), t, a); d.showModal();
+    try {
+      const v = await pedir('GET', `${f.situacao === 'analise' ? 'fotosNova' : 'fotosImg'}/${f.id}`);
+      if (!v?.startsWith('data:image/jpeg;base64,')) throw new Error('imagem');
+      img.src = v; t.replaceWith(img); const l = el('a', 'btn', 'Baixar'); l.href = v; l.download = `foto-${f.rg}.jpg`; a.append(l);
+    } catch (e) { console.error(e); t.textContent = 'Não foi possível abrir a foto. Atualize a página e tente de novo.'; }
+  }
   /* ---------- ordens para o bot ----------
      O site grava a ordem, e o bot cumpre no Discord em nome de quem mandou, com os cargos da pessoa lá. Quem confere são as regras do banco e o bot. */
   async function saberBot() {
@@ -271,6 +281,29 @@
         linha(apelidoCompleto('RCT', p.nome, p.rg), [`Discord: ${p.discord}`, el('p', 'etq ' + p.situacao, SIT[p.situacao]), miudo(`Pedido em ${diaHora(p.criado)}` + (p.por ? `, respondido por ${p.por}` : ''))]), 'Nenhum pedido ainda. Eles aparecem aqui quando o bot do Discord estiver funcionando.')];
     },
 
+    /* As fichas, sem as imagens. Quem recebe, confere e posta é o bot; aqui ele é mandado por ordens. */
+    async fotos() {
+      const fs = lista(await Vivo.ler('fotos')).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), de = (...s) => fs.filter((f) => s.includes(f.situacao));
+      const item = (f) => {
+        const conferir = f.situacao === 'analise' && pode.fotos, l = linha(`${f.nome}, RG ${f.rg}`, [
+          `Discord: ${f.discord}` + (f.responsavelNome ? `. Responsável: ${f.responsavelNome}` : ''), f.situacao === 'refazer' && `Pediram outra foto: ${f.recado}`,
+          miudo(f.situacao === 'pendente' ? `Link criado em ${diaHora(f.criado)}` : `Enviada em ${diaHora(f.enviado)}` + (f.por ? `, conferida por ${f.por}` : ''))], [
+          (f.situacao === 'analise' || f.temFoto) && botao('Ver foto', () => verFoto(f)),
+          conferir && botao('Aprovar e postar', (b) => mandarJa(b, 'foto', { uid: f.id, resposta: 'ok' }, 'fotos'), 'verde'),
+          conferir && botao('Pedir outra', async (b) => { const r = await janela({ tit: `Pedir outra foto para ${f.nome}`, ok: 'Pedir outra', campos: [{ id: 'recado', nome: 'O que precisa mudar', tipo: 'texto', max: 200 }] }); if (r) await mandarJa(b, 'foto', { uid: f.id, resposta: 'nao', recado: r.recado }, 'fotos'); }, 'danger'),
+          ['pendente', 'refazer'].includes(f.situacao) && botao('Copiar link', () => copiar(`${location.origin}/foto.html#${f.codigo}`, 'Link copiado. Passe só para essa pessoa.')),
+          pode.comando && botao('Apagar', async (b) => { if (await janela({ tit: `Apagar a ficha de ${f.nome}?`, texto: 'A foto e o link somem do site e não dá para desfazer. A mensagem já postada no Discord continua lá.', ok: 'Apagar', perigo: true })) await mandarJa(b, 'apagarFoto', { uid: f.id }, 'fotos'); }, 'danger')]);
+        l.dataset.k = f.id + f.situacao; return l;
+      };
+      const sec = (t, ls, v) => { const d = junto([el('h2', '', `${t} (${ls.length})`), ...(ls.length ? ls.map(item) : [vazio(v)])]); d.className = 'secao'; return d; }, saida = [];
+      if (pode.comando) saida.push(formulario('Pedir a foto de alguém', [campoMembro('quem', 'Pessoa no Discord')], 'Mandar o link', async () => { const r = await mandar('pedirFoto', { uid: lerMembro('quem') }); await abrir('fotos', true); await contarResposta(r); }));
+      return [...titulo('Fotos', 'Quem tem a tag aprovada recebe do bot um link para enviar a foto. Depois de conferida, ela sai no canal das fotos, no Discord.'),
+        ...(pode.fotos ? [] : [el('p', 'nota', 'Aqui você só consulta. Para conferir, você precisa ser responsável ou do comando no Discord.')]),
+        ...(cfg && !Object.values(cfg.config?.fotos || {}).length ? [el('p', 'nota', 'Falta escolher o canal das fotos, em Configurações, "Fotos dos recrutas". Até lá, o bot não pede fotos.')] : []),
+        ...saida, sec('Para conferir', de('analise'), 'Nenhuma foto esperando conferência.'), sec('Ainda não enviaram', de('pendente', 'refazer'), 'Ninguém com foto pendente.'),
+        pesquisa('Fichas com foto', de('aprovada').map((f) => [`${f.nome} ${f.rg} ${f.discord} ${f.responsavelNome || ''}`, f]), item, 'Nenhuma foto aprovada ainda.')];
+    },
+
     async horas() {
       const [pontos, servico] = await Promise.all([Vivo.ler('pontos'), Vivo.ler('emServico')]), [tipo, atras] = rank.split(':'), { de, ate } = periodo(tipo, +atras), saida = [];
       const ls = contas.map((c) => ({ c, t: lista(pontos?.[c.id]).filter((p) => p.inicio >= de && p.inicio < ate).reduce((s, p) => s + tempo(p), 0) })).filter((x) => x.t >= 1000).sort((a, b) => b.t - a.t);
@@ -443,16 +476,16 @@
   }
 
   /* ---------- navegação ---------- */
-  const ABAS = { painel: 'Painel', blacklist: 'Blacklist', advertencias: 'Advertências', ausencias: 'Ausências', ponto: 'Bate-ponto', horas: 'Ranking e horas', reunioes: 'Reuniões', desligamento: 'Desligamento', tags: 'Registro de tags', contas: 'Contas', config: 'Configurações' };
-  const MANDA = { reunioes: () => pode.marcar, desligamento: () => pode.comando, config: () => pode.admin || eu.cargo === 'admin', contas: () => eu.cargo === 'admin' };   // as que dependem do cargo no Discord ou de ser o admin
-  const minhasAbas = () => (chefia() ? Object.keys(ABAS) : ['ponto', 'ausencias', 'advertencias', 'reunioes']).filter((a) => !MANDA[a] || MANDA[a]());
+  const ABAS = { painel: 'Painel', blacklist: 'Blacklist', advertencias: 'Advertências', ausencias: 'Ausências', ponto: 'Bate-ponto', horas: 'Ranking e horas', reunioes: 'Reuniões', desligamento: 'Desligamento', fotos: 'Fotos', tags: 'Registro de tags', contas: 'Contas', config: 'Configurações' };
+  const MANDA = { fotos: () => chefia() || pode.fotos, reunioes: () => pode.marcar, desligamento: () => pode.comando, config: () => pode.admin || eu.cargo === 'admin', contas: () => eu.cargo === 'admin' };   // as que dependem do cargo no Discord ou de ser o admin
+  const minhasAbas = () => (chefia() ? Object.keys(ABAS) : ['ponto', 'ausencias', 'advertencias', 'reunioes', 'fotos']).filter((a) => !MANDA[a] || MANDA[a]());
   function desenharAbas() {
     if ([...$('abas').children].map((b) => b.dataset.area).join() === minhasAbas().join()) return;
     $('abas').replaceChildren(...minhasAbas().map((a) => { const b = el('button', '', ABAS[a]); b.type = 'button'; b.dataset.area = a; if (a === area) b.setAttribute('aria-current', 'page'); b.onclick = () => abrir(a); return b; }));
     if (chefia()) contar();
   }
-  const FONTES = { painel: ['emServico'], blacklist: ['blacklist'], advertencias: ['advertencias'], ponto: ['pontos'], horas: ['pontos', 'emServico'], tags: ['tags'] };
-  const fontes = (a) => (chefia() ? ['contas', 'ausencias', ...(FONTES[a] || [])] : a === 'reunioes' ? [] : [`${{ ponto: 'pontos' }[a] || a}/${eu.id}`]);
+  const FONTES = { painel: ['emServico'], blacklist: ['blacklist'], advertencias: ['advertencias'], ponto: ['pontos'], horas: ['pontos', 'emServico'], tags: ['tags'], fotos: ['fotos'] };
+  const fontes = (a) => (chefia() ? ['contas', 'ausencias', ...(FONTES[a] || [])] : a === 'reunioes' ? [] : a === 'fotos' ? ['fotos'] : [`${{ ponto: 'pontos' }[a] || a}/${eu.id}`]);
   async function montar() {
     if (chefia()) { contas = lista(await Vivo.ler('contas')); await Vivo.ler('ausencias'); contar(); }
     return PAGINAS[area]();

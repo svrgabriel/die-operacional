@@ -16,13 +16,14 @@ export const cliente = new Client({
 export class Aviso extends Error {}
 
 /* Guardado em corregedoria/bot e lido uma vez, ao ligar. O Firebase não guarda listas vazias. */
-export const estado = { servidor: null, config: {}, discord: {}, desde: {}, avisos: {}, servico: {}, ausencias: {}, tags: {}, reunioes: {}, punidos: {}, apagar: {}, zerado: null, assina: {}, adminSite: null, vivo: 0 };
+export const estado = { servidor: null, config: {}, discord: {}, desde: {}, avisos: {}, servico: {}, ausencias: {}, tags: {}, reunioes: {}, punidos: {}, apagar: {}, fotos: {}, chaveFotos: null, zerado: null, assina: {}, adminSite: null, vivo: 0 };
 export async function carregar() { Object.assign(estado, await ler('bot')); }
 export const servidor = () => cliente.guilds.cache.get(estado.servidor);
 
 const NOMES = {
   patrulha: ['canais', 'as calls de patrulhamento'], aviso: ['canais', 'o canal dos avisos de ponto'], ausencias: ['canais', 'o canal das ausências'], punicoes: ['canais', 'o canal da blacklist'], tags: ['canais', 'o canal dos pedidos de tag'], desligamentos: ['canais', 'o canal dos desligamentos'],
   reuniao: ['reuniao', 'o canal dos avisos de reunião'], esperados: ['reuniao', 'os cargos esperados nas reuniões'],
+  fotos: ['fotos', 'o canal das fotos'], conferir: ['fotos', 'o canal da conferência das fotos'],
   militar: ['cargos', 'o cargo de militar'], recruta: ['cargos', 'o cargo de recruta'], comando: ['cargos', 'o cargo do comando'],
 };
 export function precisa(chave) {
@@ -81,8 +82,8 @@ export function contaNoSite(contas) {
   return (m) => estado.discord[m.id] || porRG[lerApelido(m.displayName)?.rg];
 }
 
-/* Mensagem no privado. Muita gente deixa o privado fechado, então não conta como erro. */
-export async function privado(id, texto) { try { await (await cliente.users.fetch(id)).send(texto); } catch { /* privado fechado */ } }
+/* Mensagem no privado. Muita gente deixa o privado fechado, então não conta como erro: devolve se chegou. */
+export async function privado(id, texto) { try { await (await cliente.users.fetch(id)).send(texto); return true; } catch { return false; } }
 
 /* ---------- formulários ---------- */
 export const texto = (id, nome, { max = 100, valor, dica, longo, opcional, exemplo } = {}) => {
