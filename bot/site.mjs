@@ -3,6 +3,7 @@
 import { ChannelType, Collection, ComponentType } from 'discord.js';
 import { AGORA, gravar, ler, mudar, ouvir } from './banco.mjs';
 import { admin, Aviso, chefe, estado, servidor, temCargo, trava } from './base.mjs';
+import { apagarFoto, confere, pedirFoto, responderFoto } from './fotos.mjs';
 import { CAMPOS, configurar, formConfig } from './config.mjs';
 import { ajustar, desfazer, formsPontos, zerar } from './horas.mjs';
 import { ausencia, formAusencia, formLicenca, licenca } from './pedidos.mjs';
@@ -30,6 +31,9 @@ const ORDENS = {
   desfazer: ['horas', desfazer, formsPontos.desfazer],
   reuniao: ['marcar', marcar, formReuniao],
   cancelarReuniao: ['marcar', (i, d) => cancelarReuniao(i, d.id)],
+  foto: ['fotos', (i, d) => responderFoto(i, d.uid, um(d.resposta, ['ok', 'nao']), (d.recado || '').trim().slice(0, 200))],
+  pedirFoto: ['comando', (i, d) => pedirFoto(i, d.uid)],
+  apagarFoto: ['comando', (i, d) => apagarFoto(i, d.uid || '')],
   configurar: ['admin', (i, d) => configurar(i, parte(d)), (i, d) => formConfig(i, parte(d))],
   painel: ['admin', postarPainel, formPainel],
   make: ['admin', criarCanalPonto],
@@ -45,13 +49,13 @@ function membroDe(conta) {
   const iguais = ms.filter((m) => !m.user.bot && !estado.discord[m.id] && lerApelido(m.displayName)?.rg === conta.rg);
   return iguais.size === 1 ? iguais.first() : undefined;
 }
-const PODERES = { admin, comando: chefe, horas: gerente, marcar: (m) => admin(m) || temCargo(m, 'marcar'), militar: (m) => temCargo(m, 'militar') };
+const PODERES = { admin, comando: chefe, horas: gerente, marcar: (m) => admin(m) || temCargo(m, 'marcar'), militar: (m) => temCargo(m, 'militar'), fotos: confere };
 const SO_CHEFIA = ['admin', 'comando', 'horas'];   // além do cargo no Discord, a conta do site precisa ser de corregedor ou do admin
 const poderes = (m, conta) => ({ nome: m.displayName, ...Object.fromEntries(Object.entries(PODERES).filter(([k, tem]) => tem(m) && (!SO_CHEFIA.includes(k) || conta.id === 'admin' || conta.cargo === 'corregedor')).map(([k]) => [k, true])) });
 
 /* ---------- o que o site mostra para escolher ---------- */
 const VOZ = [ChannelType.GuildVoice, ChannelType.GuildStageVoice];
-const TITULOS = { canais: 'Canais', desligamentos: 'Canal dos desligamentos', cargos: 'Cargos', horas: 'Quem mexe nas horas do ponto', reuniao: 'Reuniões', advertencias: 'Advertências', 'quantidade-leve': 'Cargos por quantidade: leves', 'quantidade-media': 'Cargos por quantidade: médias', 'quantidade-grave': 'Cargos por quantidade: graves', 'quantidade-todas': 'Cargos por quantidade: todas somadas' };
+const TITULOS = { canais: 'Canais', desligamentos: 'Canal dos desligamentos', cargos: 'Cargos', horas: 'Quem mexe nas horas do ponto', reuniao: 'Reuniões', fotos: 'Fotos dos recrutas', advertencias: 'Advertências', 'quantidade-leve': 'Cargos por quantidade: leves', 'quantidade-media': 'Cargos por quantidade: médias', 'quantidade-grave': 'Cargos por quantidade: graves', 'quantidade-todas': 'Cargos por quantidade: todas somadas' };
 const FORMULARIOS = Object.entries(CAMPOS).map(([p, cs]) => ({ parte: p, titulo: TITULOS[p] || p, campos: cs.map(([id, nome, dica, max, tipos]) => ({ id, nome, dica, max, tipo: !tipos ? 'cargo' : tipos.some((t) => VOZ.includes(t)) ? 'voz' : 'texto' })) }));
 function retrato(contas) {
   const g = servidor(), canais = [...g.channels.cache.filter((c) => c.viewable && (c.type === ChannelType.GuildText || VOZ.includes(c.type))).values()].sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition);

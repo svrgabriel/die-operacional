@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corregedoria - Foto do recruta</title>
+<meta name="description" content="Corregedoria do BOPE, corporação do Legacy RP (Multi Theft Auto).">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" type="image/png" sizes="48x48" href="img/icone-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icone-192.png">
+<link rel="apple-touch-icon" href="img/icone-192.png">
+<link rel="stylesheet" href="css/sistema.css?v=5">
+<link rel="stylesheet" href="css/foto.css?v=1">
+</head>
+<body>
+<header class="top">
+  <img src="img/emblema.webp" alt="">
+  <div class="brand"><strong>BOPE</strong><span>Corregedoria</span></div>
+</header>
+<main class="foto">
+  <section id="aviso" class="bloco" role="status"><p>Carregando...</p></section>
+  <form id="form" class="bloco" hidden>
+    <h1>Foto do recruta</h1>
+    <p id="quem" class="quem"></p>
+    <p id="recado" class="refazer" hidden></p>
+    <label for="resp">Seu responsável</label>
+    <select id="resp" required></select>
+    <div class="duas">
+      <div>
+        <h2>Sua foto</h2>
+        <label id="solta" class="solta" for="arq"><img id="previa" alt="A foto que você escolheu" hidden><span id="dica"><strong>Cole o print com Ctrl+V</strong>ou clique para escolher um arquivo</span></label>
+        <input id="arq" type="file" accept="image/*">
+      </div>
+      <div>
+        <h2>Como precisa ficar</h2>
+        <img class="exemplo" src="img/exemplo-foto.webp" width="415" height="336" alt="Exemplo: personagem fardado, de frente, com boina e colete, da cintura para cima, em fundo liso">
+      </div>
+    </div>
+    <ul>
+      <li>De frente, da cintura para cima, com a farda, a boina e o colete.</li>
+      <li>Em um lugar claro, com o fundo liso e sem outras pessoas.</li>
+      <li>Só o personagem: recorte o chat e o mapa. No Windows, Win+Shift+S já copia só o pedaço que você marcar.</li>
+    </ul>
+    <p id="erro" class="error" role="alert"></p>
+    <button id="enviar" class="btn red" type="submit">Enviar foto</button>
+  </form>
+</main>
+<script src="js/base.js?v=3"></script>
+<script src="js/foto.js?v=1"></script>
+</body>
+</html>

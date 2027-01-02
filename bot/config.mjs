@@ -29,6 +29,11 @@ export const CAMPOS = {
     ['esperados', 'Esperados nas reuniões', 'Quem entra na lista de faltas se não aparecer', 25],
     ['marcar', 'Pode marcar reuniões', 'Quem usa o /reuniao. Administradores sempre podem', 25],
   ],
+  fotos: [
+    ['fotos', 'Canal das fotos', 'Onde a foto aprovada é postada. Sem ele, o bot não pede fotos', 1, [ChannelType.GuildText]],
+    ['conferir', 'Canal da conferência', 'Onde o responsável aprova. Vazio: usa o canal dos pedidos de tag', 1, [ChannelType.GuildText]],
+    ['responsavel', 'Pode ser responsável', 'Quem aparece para o recruta escolher. Vazio: o comando', 25],
+  ],
   advertencias: [
     ['mensagem', 'Mensagem da advertência', 'Onde o texto com QRA, patente e motivo é postado', 1, [ChannelType.GuildText]],
     ...['leve', 'media', 'grave'].map((g) => [g, `Advertência ${GRAUS[g]}`, 'Os cargos que a pessoa recebe, seja qual for a quantidade', 25]),
@@ -44,7 +49,7 @@ const soAdmin = (m) => { if (!admin(m)) throw new Aviso('Só um administrador po
 export function formConfig(i, parte, marcados = true) {
   soAdmin(i.member);
   const g = servidor();
-  return formulario('configurar:' + parte, `Configurar ${{ reuniao: 'reunião', horas: 'horas do ponto', advertencias: 'advertências' }[parte] || parte.replace('-', ', ').replace('media', 'média')}`, CAMPOS[parte].map(([id, nome, dica, max, tipos]) => {
+  return formulario('configurar:' + parte, `Configurar ${{ reuniao: 'reunião', horas: 'horas do ponto', fotos: 'fotos dos recrutas', advertencias: 'advertências' }[parte] || parte.replace('-', ', ').replace('media', 'média')}`, CAMPOS[parte].map(([id, nome, dica, max, tipos]) => {
     const l = new LabelBuilder().setLabel(nome).setDescription(dica), onde = tipos ? g.channels.cache : g.roles.cache, ja = marcados ? (estado.config[id] || []).filter((x) => onde.has(x)) : [];
     if (tipos) return l.setChannelSelectMenuComponent(new ChannelSelectMenuBuilder().setCustomId(id).setChannelTypes(...tipos).setMaxValues(max).setRequired(false).setDefaultChannels(ja));
     return l.setRoleSelectMenuComponent(new RoleSelectMenuBuilder().setCustomId(id).setMaxValues(max).setRequired(false).setDefaultRoles(ja));
