@@ -1,7 +1,7 @@
 /* O que alguém pede e o comando responde: /ausencia e /tag. E a /licenca, que o comando registra direto. */
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, UserSelectMenuBuilder } from 'discord.js';
 import { AGORA, gravar, ler, mudar } from './banco.mjs';
-import { Aviso, campo, campoRG, canal, chefe, cliente, contaDe, estado, formulario, NAO, precisa, privado, quemE, servidor, SIM, soChefe, soMilitar, temCargo, texto, trava } from './base.mjs';
+import { Aviso, campo, campoRG, canal, chefe, cliente, contaDe, estado, ficha, formulario, NAO, precisa, privado, quemE, servidor, SIM, soChefe, soMilitar, temCargo, texto, trava } from './base.mjs';
 import { fotoDoRecruta } from './fotos.mjs';
 import { apelido, choque, DIA, diaUTC, hojeUTC, lerData, lista, MIN_AUSENCIA, novoId, PRAZO_AUSENCIA, sitAusencia } from './regras.mjs';
 
@@ -16,7 +16,7 @@ export async function trocar(ref, content) {
 }
 
 /* ---------- ausência ---------- */
-const textoAusencia = (quem, a, fim) => `QRA: <@${quem}>\nData de início: ${diaUTC(a.ida)}\nData de retorno: ${diaUTC(a.retorno)}\nMotivo: ${a.motivo}\n\n${fim}`;
+const textoAusencia = (quem, a, fim, titulo = 'PEDIDO DE AUSÊNCIA') => `## 🗓️ ${titulo} — BOPE\n${ficha(['QRA', `<@${quem}>`], ['Data de início', diaUTC(a.ida)], ['Data de retorno', diaUTC(a.retorno)], ['Motivo', a.motivo])}\n\n### ${fim}`;
 const datas = () => [texto('ida', 'Data de ida', { max: 10, exemplo: '28/12/2026' }), texto('retorno', 'Data de retorno', { max: 10, exemplo: '05/01/2027', dica: `A ausência mínima é de ${MIN_AUSENCIA} dias` }), texto('motivo', 'Motivo', { max: 300, longo: true })];
 function lerDatas(i, passado) {
   const ida = lerData(campo(i, 'ida')), retorno = lerData(campo(i, 'retorno')), motivo = campo(i, 'motivo');
@@ -40,7 +40,7 @@ export async function ausencia(i) {
     const id = novoId(), cmd = chamarComando(), onde = `ausencias/${mid}/${id}`, ate = Math.floor((Date.now() + PRAZO_AUSENCIA) / 1000);
     await gravar(onde, { ...a, situacao: 'analise', criado: AGORA, origem: 'bot' });
     let msg;
-    try { msg = await postar(c, { content: textoAusencia(i.user.id, a, `🕒 **Em análise.** Sem resposta até <t:${ate}:f>, é aprovada sozinha. ${cmd.texto}`), components: botoes(`ausencia:${mid}:${id}`, 'Aprovar'), allowedMentions: { roles: cmd.roles } }); }
+    try { msg = await postar(c, { content: textoAusencia(i.user.id, a, `🕒 EM ANÁLISE\nSem resposta até <t:${ate}:f>, é aprovada sozinha. ${cmd.texto}`), components: botoes(`ausencia:${mid}:${id}`, 'Aprovar'), allowedMentions: { roles: cmd.roles } }); }
     catch (e) { await gravar(onde, null); throw e; }
     const ref = { mid, discord: i.user.id, canal: c.id, msg: msg.id };
     estado.ausencias[id] = ref; await mudar({ [`bot/ausencias/${id}`]: ref });
@@ -52,9 +52,9 @@ async function encerrar(id, a) {
   const ref = estado.ausencias[id]; if (!ref) return;
   const s = a && sitAusencia(a), sozinha = s === 'aprovada' && a.situacao === 'analise';
   if (a) {
-    await trocar(ref, textoAusencia(ref.discord, a, s === 'aprovada' ? `✅ **Aprovada** ${sozinha ? 'sozinha, sem resposta em 12 horas.' : `por ${a.por}.`}` : `❌ **Recusada** por ${a.por}.`));
-    await privado(ref.discord, `Sua ausência de ${diaUTC(a.ida)} a ${diaUTC(a.retorno)} foi **${s}**.`);
-  } else await trocar(ref, `~~Pedido de ausência de <@${ref.discord}>~~\nCancelado pelo site.`);
+    await trocar(ref, textoAusencia(ref.discord, a, s === 'aprovada' ? `✅ APROVADA\n${sozinha ? 'Sozinha, sem resposta em 12 horas.' : `Por **${a.por}**.`}` : `❌ RECUSADA\nPor **${a.por}**.`));
+    await privado(ref.discord, `### ${s === 'aprovada' ? '✅ AUSÊNCIA APROVADA' : '❌ AUSÊNCIA RECUSADA'}\nSua ausência de **${diaUTC(a.ida)}** a **${diaUTC(a.retorno)}** foi ${s}.`);
+  } else await trocar(ref, `### 🚫 AUSÊNCIA CANCELADA\n~~Pedido de ausência de <@${ref.discord}>~~\nCancelado pelo site.`);
   await mudar({ [`bot/ausencias/${id}`]: null }); delete estado.ausencias[id];
 }
 export function responderAusencia(i, mid, id, resposta) {
@@ -86,12 +86,13 @@ export async function licenca(i) {
   return trava(mid, async () => {
     await semChoque(mid, a);
     await gravar(`ausencias/${mid}/${novoId()}`, { ...a, situacao: 'aprovada', por, criado: AGORA, origem: 'bot' });
-    await postar(c, { content: textoAusencia(u.id, a, `✅ **Licença registrada** por ${por}.`), allowedMentions: { users: [u.id] } });
+    await postar(c, { content: textoAusencia(u.id, a, `✅ REGISTRADA\nPor **${por}**.`, 'LICENÇA'), allowedMentions: { users: [u.id] } });
     return `Licença de <@${u.id}> registrada.`;
   });
 }
 
 /* ---------- tag de recruta ---------- */
+const textoTag = (quem, novo) => `## 🪖 PEDIDO DE TAG DE RECRUTA\n${ficha(['Pessoa', quem], ['Apelido', `\`${novo}\``])}`;
 const LIMITE = 32;   // do apelido, no Discord
 export const APAGA_TAG = 5 * 60000;
 /* Qualquer pessoa do servidor pode pedir, com ou sem cargo. Quem decide é o comando. */
@@ -114,7 +115,7 @@ export async function tag(i) {
     await gravar(onde, { nome, rg, discord: i.user.username, situacao: 'analise', criado: AGORA, origem: 'bot' });
     let msg;
     try {
-      msg = await postar(c, { content: [`**Pedido de tag de recruta** de <@${i.user.id}> (${i.user.username})`, `Apelido: \`${novo}\``, preso && `⛔ **Este RG está na blacklist** (${preso.nome}): ${preso.motivo}`, dono && `⚠️ Este RG já é de ${apelido(dono)}.`, (temCargo(i.member, 'recruta') || temCargo(i.member, 'militar')) && `⚠️ Esta pessoa já tem cargo na corporação. O apelido atual é \`${i.member.displayName}\`.`, `Reaja com ${SIM} para aprovar ou ${NAO} para recusar. ${cmd.texto}`].filter(Boolean).join('\n'),
+      msg = await postar(c, { content: [textoTag(`<@${i.user.id}> (${i.user.username})`, novo), preso && `### ⛔ ESTE RG ESTÁ NA BLACKLIST\n${ficha(['Nome', preso.nome], ['Motivo', preso.motivo])}`, dono && `⚠️ **Este RG já é de** ${apelido(dono)}.`, (temCargo(i.member, 'recruta') || temCargo(i.member, 'militar')) && `⚠️ **Esta pessoa já tem cargo na corporação.** O apelido atual é \`${i.member.displayName}\`.`, `\nReaja com ${SIM} para aprovar ou ${NAO} para recusar. ${cmd.texto}`].filter(Boolean).join('\n'),
         allowedMentions: { roles: cmd.roles } });
     } catch (e) { await mudar({ [`${onde}/situacao`]: 'recusada', [`${onde}/por`]: 'bot, falha no envio' }); throw e; }
     const ref = { id, canal: c.id, msg: msg.id };
@@ -141,8 +142,8 @@ function responderTag(m, quem, sim) {
     const some = !presos.length && !(dono && situacao === 'aprovada') && { canal: ref.canal, em: Date.now() + APAGA_TAG };
     await mudar({ [`tags/${ref.id}/situacao`]: situacao, [`tags/${ref.id}/por`]: por, [`bot/tags/${quem}`]: null, ...(some && { [`bot/apagar/${ref.msg}`]: some }) }); delete estado.tags[quem];
     if (some) estado.apagar[ref.msg] = some;
-    await trocar(ref, `**Pedido de tag de recruta** de <@${quem}>\nApelido: \`${novo}\`\n${situacao === 'aprovada' ? '✅ **Aprovado**' : '❌ **Recusado**'} por ${por}${recruta ? '.' : ', porque a pessoa saiu do servidor.'}${dono && situacao === 'aprovada' ? '\n⚠️ O apelido não mudou: é o dono do servidor, e o Discord não deixa bots mudarem o apelido do dono. Só a própria pessoa pode mudar.' : ''}${presos.length ? `\n⚠️ Não consegui tirar ${presos.join(', ')}. Tire à mão. Para as próximas, em Configurações do servidor > Cargos, deixe o cargo do bot acima, com a permissão "Gerenciar cargos".` : ''}`);
-    if (recruta) await privado(quem, situacao === 'aprovada' ? `Sua tag de recruta foi aprovada. ${dono ? `Como você é o dono do servidor, o Discord não me deixa mudar seu apelido. Mude você mesmo para` : 'Seu apelido agora é'} ${novo}` : 'Seu pedido de tag de recruta foi recusado. Fale com o comando.');
+    await trocar(ref, `${textoTag(`<@${quem}>`, novo)}\n\n### ${situacao === 'aprovada' ? '✅ APROVADO' : '❌ RECUSADO'}\nPor **${por}**${recruta ? '.' : ', porque a pessoa saiu do servidor.'}${dono && situacao === 'aprovada' ? '\n⚠️ O apelido não mudou: é o dono do servidor, e o Discord não deixa bots mudarem o apelido do dono. Só a própria pessoa pode mudar.' : ''}${presos.length ? `\n⚠️ Não consegui tirar ${presos.join(', ')}. Tire à mão. Para as próximas, em Configurações do servidor > Cargos, deixe o cargo do bot acima, com a permissão "Gerenciar cargos".` : ''}`);
+    if (recruta) await privado(quem, situacao === 'aprovada' ? `### ✅ TAG DE RECRUTA APROVADA\n${dono ? `Como você é o dono do servidor, o Discord não me deixa mudar seu apelido. Mude você mesmo para` : 'Seu apelido agora é'} **${novo}**` : '### ❌ TAG DE RECRUTA RECUSADA\nSeu pedido foi recusado. Fale com o comando.');
     if (situacao === 'aprovada') await fotoDoRecruta(recruta, p);
   });
 }

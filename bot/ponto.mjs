@@ -1,7 +1,7 @@
 /* Bate-ponto: painel com botões, fechamento sozinho de quem sai da call, histórico e aviso de quem está sem ponto */
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, LabelBuilder, PermissionFlagsBits, UserSelectMenuBuilder, ChannelSelectMenuBuilder } from 'discord.js';
 import { AGORA, ler, mudar } from './banco.mjs';
-import { admin, Aviso, canal, cliente, contaDe, contaNoSite, estado, formulario, precisa, privado, servidor, soMilitar, temCargo, trava, VERMELHO } from './base.mjs';
+import { admin, Aviso, canal, cliente, contaDe, contaNoSite, estado, ficha, formulario, precisa, privado, servidor, soMilitar, temCargo, trava, VERMELHO } from './base.mjs';
 import { apelido, ausente, dia, diaHora, diasSemPonto, duracao, fimSozinho, lerApelido, lista, novoId, pausa, SEM_PONTO, soma, tempo, TOLERANCIA } from './regras.mjs';
 
 /* ---------- painel ---------- */
@@ -124,7 +124,7 @@ async function saiu(mid, quando) {
   const s = { ...estado.servico[mid], saiu: quando, ate: Date.now() + TOLERANCIA };
   estado.servico[mid] = s;
   await mudar({ [`bot/servico/${mid}`]: s });
-  await privado(s.discord, 'Você saiu da call de patrulhamento com o ponto aberto. Volte ou feche o ponto em 5 minutos. Depois disso ele fecha sozinho e conta só até a hora em que você saiu.');
+  await privado(s.discord, '### ⚠️ SEU PONTO ESTÁ ABERTO\nVocê saiu da call de patrulhamento com o ponto aberto. **Volte ou feche o ponto em 5 minutos.** Depois disso ele fecha sozinho e conta só até a hora em que você saiu.');
 }
 async function conferir(mid, quando) {
   const s = estado.servico[mid]; if (!s) return;
@@ -136,7 +136,7 @@ async function conferir(mid, quando) {
   if (p?.id === s.id) {
     const fim = fimSozinho(p, s.saiu);
     await mudar({ [`pontos/${mid}/${s.id}/fim`]: fim, [`pontos/${mid}/${s.id}/fechadoPor`]: 'bot, saiu da call', [`emServico/${mid}`]: null, [`bot/servico/${mid}`]: null });
-    privado(s.discord, `Seu ponto foi fechado sozinho, porque você saiu da call. Tempo de serviço: **${duracao(tempo(p, fim))}**.`);
+    privado(s.discord, `### 🔒 PONTO FECHADO SOZINHO\nVocê saiu da call de patrulhamento e não voltou em 5 minutos.\n${ficha(['Tempo de serviço', duracao(tempo(p, fim))])}`);
   } else await mudar({ [`bot/servico/${mid}`]: null });
   delete estado.servico[mid];
 }
@@ -176,7 +176,7 @@ export async function cobrar() {
     const dias = mid && (serv?.[mid] || ausente(aus?.[mid])) ? 0 : diasSemPonto({ ultimo: ultimo?.[mid], desde: estado.desde[id], ausencias: aus?.[mid] });
     const n = dias >= SEM_PONTO ? dias : null;
     if ((estado.avisos[id] ?? null) === n) continue;
-    if (n) await c.send({ content: `<@${id}> está há ${n} dias sem registrar ponto!`, allowedMentions: { users: [id] } });
+    if (n) await c.send({ content: `### ⏰ AVISO DE PONTO\n<@${id}> está há **${n} dias** sem registrar ponto!\n> Bata o ponto em uma call de patrulhamento. Se precisar se afastar, peça com \`/ausencia\`.`, allowedMentions: { users: [id] } });
     await mudar({ [`bot/avisos/${id}`]: n }); if (n) estado.avisos[id] = n; else delete estado.avisos[id];
   }
 }

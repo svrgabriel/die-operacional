@@ -84,6 +84,10 @@ export function contaNoSite(contas) {
   return (m) => estado.discord[m.id] || porRG[lerApelido(m.displayName)?.rg];
 }
 
+/* O visual das mensagens do bot: os dados em citação, com o nome de cada um em negrito. O texto com várias linhas continua dentro da citação. */
+export const citado = (t) => '> ' + String(t).replace(/\s*\n\s*/g, '\n> ');
+export const ficha = (...ls) => ls.map(([nome, v]) => citado(`**${nome}:** ${v}`)).join('\n');
+
 /* Mensagem no privado. Muita gente deixa o privado fechado, então não conta como erro: devolve se chegou. */
 export async function privado(id, texto) { try { await (await cliente.users.fetch(id)).send(texto); return true; } catch { return false; } }
 
