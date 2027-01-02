@@ -88,6 +88,7 @@ A pasta `corregedoria/` é outro site, em https://corregedoria-bope.web.app: pá
 - **Ponto:** `pontos/<conta>/<id>` tem início, fim e pausas, sempre com a hora do Firebase. `emServico/<conta>` aponta o ponto aberto e `ultimo/<conta>` guarda a hora do último, para a lista de quem está há 72 h sem ponto.
 - **Advertências:** `advertencias/<conta>`, ou `advertencias/externo` quando o RG não é de nenhuma conta. A tabela fica em `js/infracoes.js`.
 - **Tags:** pedir e aprovar é só no Discord, pelo bot, que grava em `tags/<id>` (`criado`, `nome`, `rg`, `discord`, `situacao`, `por`, `origem`). O site só mostra, e as regras não deixam ninguém gravar por ele.
+- **Ao vivo:** as listas do Sistema se atualizam sozinhas (`Vivo`, em `js/base.js`), sem apagar o que está sendo digitado. Cada tela abre até 3 canais com o banco, e o plano grátis aceita 100 ao mesmo tempo, somando com a DIE.
 - **Imagens:** desenhadas no navegador (`js/atos.js`).
 - **Bot do Discord:** fica em `bot/`, com README próprio. Lê e grava nos mesmos lugares, com a conta `bot`. Cada registro tem `origem`: `site` ou `bot`. Militares sem conta no site ganham uma, sem senha, no primeiro uso do bot.
 
