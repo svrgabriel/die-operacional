@@ -1,0 +1,16 @@
+/* Página em que se monta a lista de promoção. O resto do visual vem de sistema.css. */
+.upa{max-width:1180px;margin:0 auto;padding:26px 16px 60px}
+.upa h1{margin:0 0 4px;font-size:22px}.upa .sub{margin:0 0 18px;color:var(--muted);overflow-wrap:anywhere}
+.lados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.busca{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:10px}
+.rol{max-height:62vh;overflow-y:auto;scrollbar-color:#333 transparent}
+.pessoa{display:flex;align-items:center;gap:12px;padding:10px 4px;border-top:1px solid var(--line)}
+.pessoa>div{flex:1;min-width:0}.pessoa strong,.pessoa p{display:block;margin:0;overflow-wrap:anywhere}.pessoa p{color:#bbb;font-size:13px}
+.pessoa .passo{color:#fff;font-weight:600}.pessoa .nao{color:#ff9c9c}.pessoa .btn{flex:none}
+#lista .pessoa{align-items:flex-start;padding:14px 4px}#lista label{margin:8px 0 4px}#lista input{margin-bottom:4px}
+#lista .error{margin:0}
+#conferir{min-height:44px;margin-top:14px;padding:0 24px;font-size:15px}
+#aviso h1+*{margin-top:8px}#aviso p{margin:0;color:#ccc;white-space:pre-line}
+#dlg .final{max-height:50vh;overflow-y:auto}
+@media (max-width:860px){.lados{grid-template-columns:minmax(0,1fr)}.rol{max-height:46vh}}
+@media (max-width:480px){.busca{grid-template-columns:minmax(0,1fr);gap:0}}

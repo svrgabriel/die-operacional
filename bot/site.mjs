@@ -4,13 +4,14 @@ import { ChannelType, Collection, ComponentType } from 'discord.js';
 import { AGORA, gravar, ler, mudar, ouvir } from './banco.mjs';
 import { admin, Aviso, chefe, estado, servidor, temCargo, trava } from './base.mjs';
 import { apagarFoto, confere, pedirFoto, responderFoto } from './fotos.mjs';
-import { CAMPOS, configurar, formConfig } from './config.mjs';
+import { CAMPOS, configurar, formConfig, sugestoes } from './config.mjs';
 import { ajustar, desfazer, formsPontos, zerar } from './horas.mjs';
 import { ausencia, formAusencia, formLicenca, licenca } from './pedidos.mjs';
 import { clique, criarCanalPonto, formPainel, gerente, postarPainel } from './ponto.mjs';
 import { advertencia, blacklist, confirmarDesligamento, desligamento, formAdvertencia, formBlacklist, formDesligamento } from './punicoes.mjs';
 import { lerApelido, lista } from './regras.mjs';
 import { cancelarReuniao, formReuniao, marcar } from './reunioes.mjs';
+import { desfazerUpamento, podePromover } from './upamento.mjs';
 
 const VALE = 60000;          // uma ordem atrasada não é cumprida: ninguém é expulso minutos depois do clique
 const GUARDA = 86400000;     // e as respondidas somem depois de um dia
@@ -34,6 +35,7 @@ const ORDENS = {
   foto: ['fotos', (i, d) => responderFoto(i, d.uid, um(d.resposta, ['ok', 'nao']), (d.recado || '').trim().slice(0, 200))],
   pedirFoto: ['comando', (i, d) => pedirFoto(i, d.uid)],
   apagarFoto: ['comando', (i, d) => apagarFoto(i, d.uid || '')],
+  desfazerUpamento: ['promover', (i, d) => desfazerUpamento(i, d.id || '', d.uid || '')],
   configurar: ['admin', (i, d) => configurar(i, parte(d)), (i, d) => formConfig(i, parte(d))],
   painel: ['admin', postarPainel, formPainel],
   make: ['admin', criarCanalPonto],
@@ -49,13 +51,13 @@ function membroDe(conta) {
   const iguais = ms.filter((m) => !m.user.bot && !estado.discord[m.id] && lerApelido(m.displayName)?.rg === conta.rg);
   return iguais.size === 1 ? iguais.first() : undefined;
 }
-const PODERES = { admin, comando: chefe, horas: gerente, marcar: (m) => admin(m) || temCargo(m, 'marcar'), militar: (m) => temCargo(m, 'militar'), fotos: confere };
+const PODERES = { admin, comando: chefe, horas: gerente, marcar: (m) => admin(m) || temCargo(m, 'marcar'), militar: (m) => temCargo(m, 'militar'), fotos: confere, promover: podePromover };
 const SO_CHEFIA = ['admin', 'comando', 'horas'];   // além do cargo no Discord, a conta do site precisa ser de corregedor ou do admin
 const poderes = (m, conta) => ({ nome: m.displayName, ...Object.fromEntries(Object.entries(PODERES).filter(([k, tem]) => tem(m) && (!SO_CHEFIA.includes(k) || conta.id === 'admin' || conta.cargo === 'corregedor')).map(([k]) => [k, true])) });
 
 /* ---------- o que o site mostra para escolher ---------- */
 const VOZ = [ChannelType.GuildVoice, ChannelType.GuildStageVoice];
-const TITULOS = { canais: 'Canais', desligamentos: 'Canal dos desligamentos', cargos: 'Cargos', horas: 'Quem mexe nas horas do ponto', reuniao: 'Reuniões', fotos: 'Fotos dos recrutas', advertencias: 'Advertências', 'quantidade-leve': 'Cargos por quantidade: leves', 'quantidade-media': 'Cargos por quantidade: médias', 'quantidade-grave': 'Cargos por quantidade: graves', 'quantidade-todas': 'Cargos por quantidade: todas somadas' };
+const TITULOS = { canais: 'Canais', desligamentos: 'Canal dos desligamentos', cargos: 'Cargos', horas: 'Quem mexe nas horas do ponto', reuniao: 'Reuniões', fotos: 'Fotos dos recrutas', advertencias: 'Advertências', upamento: 'Upamento: canais, boletim e quem promove', 'patentes-1': 'Upamento: patentes de Recruta a 2° Sargento', 'patentes-2': 'Upamento: patentes de 1° Sargento a Capitão', 'patentes-3': 'Upamento: patentes de Major a Coronel', 'extras-1': 'Upamento: cargos a mais de Soldado a 2° Sargento', 'extras-2': 'Upamento: cargos a mais de 1° Sargento a Capitão', 'extras-3': 'Upamento: cargos a mais de Major a Coronel', 'quantidade-leve': 'Cargos por quantidade: leves', 'quantidade-media': 'Cargos por quantidade: médias', 'quantidade-grave': 'Cargos por quantidade: graves', 'quantidade-todas': 'Cargos por quantidade: todas somadas' };
 const FORMULARIOS = Object.entries(CAMPOS).map(([p, cs]) => ({ parte: p, titulo: TITULOS[p] || p, campos: cs.map(([id, nome, dica, max, tipos]) => ({ id, nome, dica, max, tipo: !tipos ? 'cargo' : tipos.some((t) => VOZ.includes(t)) ? 'voz' : 'texto' })) }));
 function retrato(contas) {
   const g = servidor(), canais = [...g.channels.cache.filter((c) => c.viewable && (c.type === ChannelType.GuildText || VOZ.includes(c.type))).values()].sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition);
@@ -67,7 +69,7 @@ function retrato(contas) {
     'servidor/calls': canais.filter(voz).map((c) => ({ id: c.id, nome: nomeCanal(c) })),
     'servidor/reunioes': Object.fromEntries(Object.entries(estado.reunioes).filter(([, r]) => r.quando > Date.now()).map(([id, r]) => [id, { nome: r.nome, quando: r.quando, call: g.channels.cache.get(r.call)?.name || 'call apagada', autor: g.members.cache.get(r.autor)?.displayName || 'quem saiu do servidor' }])),
     'servidor/zerado': estado.zerado ? { quando: estado.zerado.quando, por: estado.zerado.por } : null,
-    servidorAdmin: { config: estado.config, formularios: FORMULARIOS, canais: canais.map((c) => ({ id: c.id, nome: nomeCanal(c), voz: voz(c) })), cargos: [...g.roles.cache.filter((r) => r.id !== g.id && !r.managed).values()].sort((a, b) => b.position - a.position).map((r) => ({ id: r.id, nome: r.name })) },
+    servidorAdmin: { config: estado.config, sugestoes: Object.assign({}, ...Object.keys(CAMPOS).map(sugestoes)), formularios: FORMULARIOS, canais: canais.map((c) => ({ id: c.id, nome: nomeCanal(c), voz: voz(c) })), cargos: [...g.roles.cache.filter((r) => r.id !== g.id && !r.managed).values()].sort((a, b) => b.position - a.position).map((r) => ({ id: r.id, nome: r.name })) },
   };
 }
 /* De 30 em 30 segundos e depois de cada ordem. Só grava o que mudou, e relê as contas de 5 em 5 minutos. */
@@ -133,7 +135,7 @@ async function receber(mid, id, o) {
   try { await gravar(onde + '/pego', AGORA); } catch { return; }
   let r;
   try {
-    const x = await cumprir(mid, o), t = typeof x === 'string' ? x : x.content;
+    const x = await cumprir(mid, o), t = typeof x === 'string' ? x : x.resumo || x.content;
     const botoes = (x.components || []).flatMap((f) => f.toJSON().components).map((b) => b.custom_id.split(':')).filter(([q]) => q === 'desligar');
     r = { ok: true, texto: limpo(o.tipo === 'configurar' ? t.split('\n').filter((l) => !l.startsWith('**')).join('\n') : t), ...(botoes.length && { confirma: botoes[0][1], expulsa: botoes.some(([, , q]) => q === 'sim') }) };
   } catch (e) {

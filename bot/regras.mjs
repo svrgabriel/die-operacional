@@ -62,6 +62,14 @@ export const sitAusencia = (a, agora = Date.now()) => (a.situacao === 'analise' 
 const aprovadas = (as, agora) => lista(as).filter((a) => sitAusencia(a, agora) === 'aprovada');
 export const ausente = (as, agora = Date.now()) => aprovadas(as, agora).some((a) => a.ida <= hojeUTC(agora) && hojeUTC(agora) < a.retorno);
 export const choque = (as, ida, retorno) => lista(as).find((a) => sitAusencia(a) !== 'recusada' && a.ida < retorno && ida < a.retorno);
+/* Da menor para a maior: a promoção vai sempre para a seguinte. A ordem e os ids ficam gravados nas configurações e no histórico; "nomes" serve para achar o cargo no servidor. */
+export const PATENTES = [
+  ['rct', 'Recruta', 'RCT', 'recruta'], ['sd', 'Soldado', 'SD', 'soldado'], ['cb', 'Cabo', 'CB', 'cabo'],
+  ['sgt3', '3° Sargento', '3°SGT', 'terceiro sargento|3o? sargento'], ['sgt2', '2° Sargento', '2°SGT', 'segundo sargento|2o? sargento'], ['sgt1', '1° Sargento', '1°SGT', 'primeiro sargento|1o? sargento'],
+  ['st', 'Subtenente', 'ST', 'sub ?tenente'], ['ten2', '2° Tenente', '2°TEN', 'segundo tenente|2o? tenente'], ['ten1', '1° Tenente', '1°TEN', 'primeiro tenente|1o? tenente'],
+  ['cap', 'Capitão', 'CAP', 'capitao'], ['maj', 'Major', 'MAJ', 'major'], ['tc', 'Tenente-coronel', 'TC', 'tenente coronel'], ['cel', 'Coronel', 'CEL', '(?<!tenente )coronel'],
+].map(([id, nome, sigla, nomes]) => ({ id, nome, sigla, nomes: new RegExp(`(^| )(${nomes})( |$)`) }));
+
 /* Dias completos sem ponto, desde o último ponto, a chegada do cargo ou a volta da última ausência */
 export function diasSemPonto({ ultimo = 0, desde = 0, ausencias }, agora = Date.now()) {
   const voltas = aprovadas(ausencias, agora).filter((a) => a.retorno <= hojeUTC(agora)).map((a) => a.retorno + 3 * HORA);

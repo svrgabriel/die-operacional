@@ -8,6 +8,7 @@ import { advertencia, blacklist, conferirCargos, confirmarDesligamento, desligam
 import { apagarRespondidas, ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
 import { conferirReunioes, formReuniao, marcar, respondeu } from './reunioes.mjs';
 import { atenderFotos, conferirFotos, formOutraFoto, foto, outraFoto, publicarResponsaveis, responderFoto, zerarFotos } from './fotos.mjs';
+import { atenderUpamentos, conferirUpamentos, menuUpamento, upamento } from './upamento.mjs';
 import { configurar, formConfig } from './config.mjs';
 import { atenderSite, limparOrdens, publicar } from './site.mjs';
 
@@ -27,10 +28,11 @@ const COMANDOS = [
   comando('advertencia', 'Aplicar uma advertência', (c) => { for (const [n, d] of [['leve', 'Falhas disciplinares'], ['media', 'Condutas indevidas'], ['grave', 'Infrações de alta gravidade']]) c.addSubcommand((s) => s.setName(n).setDescription(d)); }),
   comando('foto', 'Enviar a sua foto, ou pedir a de alguém', (c) => c.addUserOption((o) => o.setName('usuario').setDescription('Só para o comando: de quem é a foto'))),
   comando('reuniao', 'Marcar uma reunião, com confirmação de presença'),
+  comando('upamento', 'Receber o link para promover militares pelo site'),
   comando('painel', 'Colocar o painel do bate-ponto em um canal', soAdmin),
   comando('comandos', 'Ver os comandos do bot', (c) => c.addSubcommand((s) => s.setName('corregedoria').setDescription('Lista os comandos, o que cada um faz e quem pode usar'))),
   comando('make', 'Criar o que o bot precisa no servidor', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('bate-ponto').setDescription('Cria ou reaproveita o canal do bate-ponto, com os botões')); }),
-  comando('configurar', 'Escolher os canais e cargos que o bot usa', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('canais').setDescription('Calls de patrulhamento, avisos, ausências, punições e tags')); c.addSubcommand((s) => s.setName('cargos').setDescription('Militar, recruta, comando e quem vê os pontos')); c.addSubcommand((s) => s.setName('reuniao').setDescription('Canal dos avisos, cargos esperados e quem pode marcar')); c.addSubcommand((s) => s.setName('fotos').setDescription('Canal das fotos, conferência e quem pode ser responsável')); c.addSubcommand((s) => s.setName('advertencias').setDescription('Cargo de cada gravidade e canal da mensagem')); c.addSubcommand((s) => s.setName('quantidade').setDescription('Cargo da 1ª, 2ª, 3ª advertência…').addStringOption((o) => o.setName('de').setDescription('Quais advertências contar').setRequired(true).addChoices({ name: 'Leves', value: 'leve' }, { name: 'Médias', value: 'media' }, { name: 'Graves', value: 'grave' }, { name: 'Todas somadas', value: 'todas' }))); }),
+  comando('configurar', 'Escolher os canais e cargos que o bot usa', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('canais').setDescription('Calls de patrulhamento, avisos, ausências, punições e tags')); c.addSubcommand((s) => s.setName('cargos').setDescription('Militar, recruta, comando e quem vê os pontos')); c.addSubcommand((s) => s.setName('reuniao').setDescription('Canal dos avisos, cargos esperados e quem pode marcar')); c.addSubcommand((s) => s.setName('fotos').setDescription('Canal das fotos, conferência e quem pode ser responsável')); c.addSubcommand((s) => s.setName('advertencias').setDescription('Cargo de cada gravidade e canal da mensagem')); c.addSubcommand((s) => s.setName('upamento').setDescription('Patentes, cargos a mais, canais e quem pode promover')); c.addSubcommand((s) => s.setName('quantidade').setDescription('Cargo da 1ª, 2ª, 3ª advertência…').addStringOption((o) => o.setName('de').setDescription('Quais advertências contar').setRequired(true).addChoices({ name: 'Leves', value: 'leve' }, { name: 'Médias', value: 'media' }, { name: 'Graves', value: 'grave' }, { name: 'Todas somadas', value: 'todas' }))); }),
 ];
 const parteDe = (i) => { const s = i.options.getSubcommand(); return s === 'quantidade' ? 'quantidade-' + i.options.getString('de') : s; };
 const FORMULARIOS = {
@@ -45,20 +47,21 @@ const LISTA = [
   ['Quem mexe nas horas do ponto', ['`/pontos`: também adiciona e remove horas e zera os pontos de todos.']],
   ['Comando', ['`/licenca`: registra a ausência de um militar, já aprovada.', '`/advertencia leve`, `media` ou `grave`: aplica uma advertência, entrega o cargo dela e posta a mensagem.', '`/blacklist`: inclui alguém na blacklist e posta os dados com a imagem.', '`/desligamento`: posta a mensagem de desligamento e, depois de você confirmar a pessoa, expulsa do servidor.', '`/foto` com `usuario`: pede a foto de alguém.', 'Também confere as fotos e responde os pedidos de ausência, pelos botões, e de tag, pelas reações.']],
   ['Quem pode marcar reuniões', ['`/reuniao`: marca uma reunião e, 15 minutos depois do horário, recebe no privado a lista de faltas.']],
-  ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando, quem vê os pontos e quem mexe nas horas.', '`/configurar reuniao`: escolhe o canal dos avisos, os cargos esperados e quem pode marcar.', '`/configurar fotos`: escolhe o canal das fotos, o da conferência e quem pode ser responsável.', '`/configurar advertencias`: escolhe o cargo de cada gravidade e o canal da mensagem.', '`/configurar quantidade`: escolhe o cargo da 1ª, da 2ª, da 3ª advertência e assim por diante.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar todos os outros comandos de cima, menos a `/ausencia`, que é só de militares.']],
+  ['Quem pode promover', ['`/upamento`: dá um link de 30 minutos para montar a lista de promoção no site. O bot troca a patente e o apelido e posta o boletim.']],
+  ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando, quem vê os pontos e quem mexe nas horas.', '`/configurar reuniao`: escolhe o canal dos avisos, os cargos esperados e quem pode marcar.', '`/configurar fotos`: escolhe o canal das fotos, o da conferência e quem pode ser responsável.', '`/configurar advertencias`: escolhe o cargo de cada gravidade e o canal da mensagem.', '`/configurar quantidade`: escolhe o cargo da 1ª, da 2ª, da 3ª advertência e assim por diante.', '`/configurar upamento`: escolhe as patentes, os cargos a mais e quem promove.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar todos os outros comandos de cima, menos a `/ausencia`, que é só de militares.']],
 ];
 const comandos = () => ({ embeds: [new EmbedBuilder().setColor(VERMELHO).setTitle('Comandos da Corregedoria').addFields(LISTA.map(([name, ls]) => ({ name, value: ls.join('\n') })))] });
-const DIRETOS = { make: criarCanalPonto, pontos: menuPontos, comandos, foto };   // os que não precisam de formulário
+const DIRETOS = { make: criarCanalPonto, pontos: menuPontos, comandos, foto, upamento };   // os que não precisam de formulário
 const ENVIOS = { tag, ausencia, pontos: verPontos, licenca, blacklist, desligamento, painel: postarPainel, reuniao: marcar, advertencia, configurar, 'pontos-ajuste': ajustar, 'pontos-zerar': zerar, 'pontos-desfazer': desfazer, 'foto-outra': outraFoto };
 const BOTOES = { foto: (i, qual, uid) => (qual === 'link' ? foto(i) : responderFoto(i, uid, 'ok')), ponto: clique, ausencia: responderAusencia, desligar: confirmarDesligamento, pontos: (i, _, ...r) => ranking(i, ...r) };
 const ABRIR = { pontos: (i, qual) => formsPontos[qual](i), config: formConfig, foto: formOutraFoto };   // botões que abrem formulário
 
 cliente.on(Events.InteractionCreate, async (i) => {
-  const so = (t) => (typeof t === 'string' ? { content: t } : t);
+  const so = (t) => { if (typeof t === 'string') return { content: t }; const { resumo, ...r } = t; return r; };   // resumo: a versão curta, para o site
   try {
     if (!i.inCachedGuild() || i.guildId !== estado.servidor) { if (i.isRepliable()) await i.reply({ content: 'O bot está ligando ou pertence a outro servidor. Tente de novo em um minuto.', flags: MessageFlags.Ephemeral }); return; }
     if (i.isChatInputCommand()) {
-      const direto = DIRETOS[i.commandName];
+      const direto = i.commandName === 'configurar' && parteDe(i) === 'upamento' ? (x) => menuUpamento(x) : DIRETOS[i.commandName];
       if (direto) { await i.deferReply({ flags: MessageFlags.Ephemeral }); await i.editReply(so(await direto(i))); return; }
       try { await i.showModal(FORMULARIOS[i.commandName](i)); }
       catch (e) { if (e instanceof Aviso || i.commandName !== 'configurar') throw e; console.error(e); await i.showModal(formConfig(i, parteDe(i), false)); }
@@ -88,7 +91,7 @@ async function adotar() {
   const g = cliente.guilds.cache.first();
   if (!g) return console.log(`O bot ainda não está em nenhum servidor. Abra este link para convidar: ${cliente.generateInvite({ scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands], permissions: PERMISSOES })}`);
   if (cliente.guilds.cache.size > 1) return console.error('O bot está em mais de um servidor. Remova-o dos outros.');
-  await mudar(Object.fromEntries(['config', 'desde', 'avisos', 'ausencias', 'tags', 'reunioes', 'punidos', 'apagar'].map((k) => [`bot/${k}`, null]).concat([['bot/servidor', g.id]])));
+  await mudar(Object.fromEntries(['config', 'desde', 'avisos', 'ausencias', 'tags', 'reunioes', 'punidos', 'apagar', 'upamentos'].map((k) => [`bot/${k}`, null]).concat([['bot/servidor', g.id], ['upamento', null], ['upamentoEnvio', null]])));
   await zerarFotos();
   Object.assign(estado, { servidor: g.id, config: {}, desde: {}, avisos: {}, ausencias: {}, tags: {}, reunioes: {}, punidos: {}, apagar: {} });
 }
@@ -107,6 +110,7 @@ cliente.once(Events.ClientReady, async () => {
   await cuidar(chegar)();
   repetir(ronda, 30000); repetir(conferirReunioes, 30000); repetir(conferirAusencias, 60000); repetir(apagarRespondidas, 30000); repetir(conferirTags, 10 * 60000); repetir(conferirCargos, 10 * 60000); repetir(cobrar, 15 * 60000);
   repetir(publicarResponsaveis, 30000); repetir(conferirFotos, 10 * 60000); atenderFotos();
+  repetir(conferirUpamentos, 10 * 60000); atenderUpamentos();
   repetir(publicar, 30000); repetir(limparOrdens, 60 * 60000); atenderSite();
 });
 
