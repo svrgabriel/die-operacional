@@ -21,7 +21,7 @@ export async function carregar() { Object.assign(estado, await ler('bot')); }
 export const servidor = () => cliente.guilds.cache.get(estado.servidor);
 
 const NOMES = {
-  patrulha: ['canais', 'as calls de patrulhamento'], aviso: ['canais', 'o canal dos avisos de ponto'], ausencias: ['canais', 'o canal das ausências'], punicoes: ['canais', 'o canal de blacklist e advertências'], tags: ['canais', 'o canal dos pedidos de tag'],
+  patrulha: ['canais', 'as calls de patrulhamento'], aviso: ['canais', 'o canal dos avisos de ponto'], ausencias: ['canais', 'o canal das ausências'], punicoes: ['canais', 'o canal da blacklist'], tags: ['canais', 'o canal dos pedidos de tag'],
   reuniao: ['reuniao', 'o canal dos avisos de reunião'], esperados: ['reuniao', 'os cargos esperados nas reuniões'],
   militar: ['cargos', 'o cargo de militar'], recruta: ['cargos', 'o cargo de recruta'], comando: ['cargos', 'o cargo do comando'],
 };

@@ -15,7 +15,7 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 | `/tag` | qualquer pessoa do servidor | pede a tag de recruta; o comando responde com a reação ✅ ou ❌, e a pessoa recebe todos os cargos escolhidos em Recruta |
 | `/ausencia` | militar | pede ausência de 3 dias ou mais; o comando responde por botão |
 | `/licenca` | comando | registra a ausência de um militar, já aprovada |
-| `/advertencia leve`, `media`, `grave` | comando | aplica a advertência, entrega os cargos escolhidos em `/configurar advertencias` e posta a imagem e, no canal escolhido lá, a mensagem |
+| `/advertencia leve`, `media`, `grave` | comando | aplica a advertência, entrega os cargos escolhidos em `/configurar advertencias` e posta a mensagem no canal escolhido lá; a imagem fica só no site |
 | `/blacklist` | comando | inclui na lista e posta a imagem |
 | `/reuniao` | cargo "Pode marcar reuniões" | posta o aviso com ✅ e ❌ e manda a lista de faltas no privado |
 | `/pontos` | cargo "Vê os pontos de todos" | mostra os pontos de um militar ou o total de todos |
