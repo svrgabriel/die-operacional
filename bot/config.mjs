@@ -3,6 +3,7 @@ import { ChannelSelectMenuBuilder, ChannelType, LabelBuilder, RoleSelectMenuBuil
 import { mudar } from './banco.mjs';
 import { admin, Aviso, estado, formulario, servidor } from './base.mjs';
 
+const GRAUS = { leve: 'leve', media: 'média', grave: 'grave', todas: '' };
 const CAMPOS = {
   canais: [
     ['patrulha', 'Calls de patrulhamento', 'O ponto só funciona nelas', 25, [ChannelType.GuildVoice, ChannelType.GuildStageVoice]],
@@ -24,19 +25,20 @@ const CAMPOS = {
     ['marcar', 'Pode marcar reuniões', 'Quem usa o /reuniao. Administradores sempre podem', 25],
   ],
   advertencias: [
-    ['leve', 'Advertência leve', 'Os cargos que a pessoa recebe', 25],
-    ['media', 'Advertência média', 'Os cargos que a pessoa recebe', 25],
-    ['grave', 'Advertência grave', 'Os cargos que a pessoa recebe', 25],
+    ['mensagem', 'Mensagem da advertência', 'Onde o texto com QRA, patente e motivo é postado', 1, [ChannelType.GuildText]],
+    ...['leve', 'media', 'grave'].map((g) => [g, `Advertência ${GRAUS[g]}`, 'Os cargos que a pessoa recebe, seja qual for a quantidade', 25]),
   ],
+  // /configurar quantidade: leve1 a leve5, e o mesmo para media, grave e todas (a soma das três)
+  ...Object.fromEntries(Object.entries(GRAUS).map(([g, nome]) => ['quantidade-' + g, [1, 2, 3, 4, 5].map((n) => [g + n, `${n}ª advertência${nome && ' ' + nome}`, n === 5 ? 'E da 5ª em diante' : 'Troca o cargo do número anterior', 25])])),
 };
-const ENTREGA = ['recruta', 'leve', 'media', 'grave'];   // cargos que o bot dá às pessoas
+const ENTREGA = /^(recruta|(leve|media|grave|todas)\d?)$/;   // cargos que o bot dá às pessoas
 const REAGE = ['tags', 'reuniao'];   // canais em que o bot põe reações
 const soAdmin = (m) => { if (!admin(m)) throw new Aviso('Só um administrador pode fazer isso.'); };
 /* marcados=false: sem mostrar o que já está escolhido, caso o Discord recuse */
 export function formConfig(i, parte, marcados = true) {
   soAdmin(i.member);
   const g = servidor();
-  return formulario('configurar:' + parte, `Configurar ${{ reuniao: 'reunião', advertencias: 'advertências' }[parte] || parte}`, CAMPOS[parte].map(([id, nome, dica, max, tipos]) => {
+  return formulario('configurar:' + parte, `Configurar ${{ reuniao: 'reunião', advertencias: 'advertências' }[parte] || parte.replace('-', ', ').replace('media', 'média')}`, CAMPOS[parte].map(([id, nome, dica, max, tipos]) => {
     const l = new LabelBuilder().setLabel(nome).setDescription(dica), onde = tipos ? g.channels.cache : g.roles.cache, ja = marcados ? (estado.config[id] || []).filter((x) => onde.has(x)) : [];
     if (tipos) return l.setChannelSelectMenuComponent(new ChannelSelectMenuBuilder().setCustomId(id).setChannelTypes(...tipos).setMaxValues(max).setRequired(false).setDefaultChannels(ja));
     return l.setRoleSelectMenuComponent(new RoleSelectMenuBuilder().setCustomId(id).setMaxValues(max).setRequired(false).setDefaultRoles(ja));
@@ -51,10 +53,12 @@ export async function configurar(i, parte) {
     novo[id] = v; linhas.push(`**${nome}:** ${v.map((x) => (tipos ? `<#${x}>` : `<@&${x}>`)).join(', ') || 'não escolhido'}`);
     for (const x of v) {
       if (tipos) { const p = servidor().channels.cache.get(x)?.permissionsFor(eu); if (!p?.has(id === 'patrulha' ? ['ViewChannel'] : ['ViewChannel', 'SendMessages', 'AttachFiles', ...(REAGE.includes(id) ? ['AddReactions', 'ReadMessageHistory'] : [])])) alertas.push(`⚠️ O bot não tem acesso a <#${x}>. Libere "Ver canal"${id === 'patrulha' ? '' : ', "Enviar mensagens", "Anexar arquivos"' + (REAGE.includes(id) ? ', "Adicionar reações" e "Ver histórico de mensagens"' : '')} para ele.`); }
-      else if (ENTREGA.includes(id) && !servidor().roles.cache.get(x)?.editable) alertas.push(`⚠️ Para entregar <@&${x}>, o cargo do bot precisa ficar acima dele em Configurações do servidor > Cargos, com a permissão "Gerenciar cargos".`);
+      else if (ENTREGA.test(id) && !servidor().roles.cache.get(x)?.editable) alertas.push(`⚠️ Para entregar <@&${x}>, o cargo do bot precisa ficar acima dele em Configurações do servidor > Cargos, com a permissão "Gerenciar cargos".`);
     }
   }
   await mudar(Object.fromEntries(Object.entries(novo).map(([k, v]) => [`bot/config/${k}`, v.length ? v : null])));
   Object.assign(estado.config, novo);
+  const porQtd = (g) => [1, 2, 3, 4, 5].some((n) => estado.config[g + n]?.length);
+  for (const g of ['leve', 'media', 'grave']) if (['advertencias', 'quantidade-' + g].includes(parte) && estado.config[g]?.length && porQtd(g)) alertas.push(`A advertência ${GRAUS[g]} segue os cargos por quantidade. Para valer o cargo único dela, esvazie \`/configurar quantidade\`.`);
   return ['Configuração salva.', ...linhas, ...alertas].join('\n');
 }
