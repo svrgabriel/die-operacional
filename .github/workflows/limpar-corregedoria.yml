@@ -1,0 +1,31 @@
+name: Limpar registros da Corregedoria
+
+# Uso único, só à mão. Veja .github/limpar-corregedoria.mjs.
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: O que fazer
+        type: choice
+        options: [ver, apagar, restaurar]
+        default: ver
+
+permissions:
+  contents: read
+
+concurrency:
+  group: limpar-corregedoria
+
+jobs:
+  limpar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: node .github/limpar-corregedoria.mjs
+        env:
+          ACAO: ${{ inputs.acao }}
+          FIREBASE_CHAVE: ${{ secrets.FIREBASE_CHAVE }}
