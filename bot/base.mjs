@@ -16,7 +16,7 @@ export const cliente = new Client({
 export class Aviso extends Error {}
 
 /* Guardado em corregedoria/bot e lido uma vez, ao ligar. O Firebase não guarda listas vazias. */
-export const estado = { servidor: null, config: {}, discord: {}, desde: {}, avisos: {}, servico: {}, ausencias: {}, tags: {}, reunioes: {}, punidos: {}, assina: {}, vivo: 0 };
+export const estado = { servidor: null, config: {}, discord: {}, desde: {}, avisos: {}, servico: {}, ausencias: {}, tags: {}, reunioes: {}, punidos: {}, apagar: {}, assina: {}, vivo: 0 };
 export async function carregar() { Object.assign(estado, await ler('bot')); }
 export const servidor = () => cliente.guilds.cache.get(estado.servidor);
 

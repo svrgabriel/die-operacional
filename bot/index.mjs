@@ -4,7 +4,7 @@ import { mudar } from './banco.mjs';
 import { Aviso, carregar, cliente, estado, servidor, VERMELHO } from './base.mjs';
 import { clique, cobrar, criarCanalPonto, formPainel, formPontos, mudouCall, postarPainel, ronda, verPontos } from './ponto.mjs';
 import { advertencia, blacklist, conferirCargos, formAdvertencia, formBlacklist } from './punicoes.mjs';
-import { ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
+import { apagarRespondidas, ausencia, conferirAusencias, formAusencia, formLicenca, formTag, conferirTags, licenca, reagiu, responderAusencia, tag } from './pedidos.mjs';
 import { conferirReunioes, formReuniao, marcar, respondeu } from './reunioes.mjs';
 import { configurar, formConfig } from './config.mjs';
 
@@ -79,8 +79,8 @@ async function adotar() {
   const g = cliente.guilds.cache.first();
   if (!g) return console.log(`O bot ainda não está em nenhum servidor. Abra este link para convidar: ${cliente.generateInvite({ scopes: [OAuth2Scopes.Bot, OAuth2Scopes.ApplicationsCommands], permissions: PERMISSOES })}`);
   if (cliente.guilds.cache.size > 1) return console.error('O bot está em mais de um servidor. Remova-o dos outros.');
-  await mudar(Object.fromEntries(['config', 'desde', 'avisos', 'ausencias', 'tags', 'reunioes', 'punidos'].map((k) => [`bot/${k}`, null]).concat([['bot/servidor', g.id]])));
-  Object.assign(estado, { servidor: g.id, config: {}, desde: {}, avisos: {}, ausencias: {}, tags: {}, reunioes: {}, punidos: {} });
+  await mudar(Object.fromEntries(['config', 'desde', 'avisos', 'ausencias', 'tags', 'reunioes', 'punidos', 'apagar'].map((k) => [`bot/${k}`, null]).concat([['bot/servidor', g.id]])));
+  Object.assign(estado, { servidor: g.id, config: {}, desde: {}, avisos: {}, ausencias: {}, tags: {}, reunioes: {}, punidos: {}, apagar: {} });
 }
 async function chegar() {
   await adotar();
@@ -95,7 +95,7 @@ cliente.on(Events.GuildDelete, cuidar(chegar));   // removido de um: passa a ate
 cliente.once(Events.ClientReady, async () => {
   console.log(`Ligado como ${cliente.user.tag}.`);
   await cuidar(chegar)();
-  repetir(ronda, 30000); repetir(conferirReunioes, 30000); repetir(conferirAusencias, 60000); repetir(conferirTags, 10 * 60000); repetir(conferirCargos, 10 * 60000); repetir(cobrar, 15 * 60000);
+  repetir(ronda, 30000); repetir(conferirReunioes, 30000); repetir(conferirAusencias, 60000); repetir(apagarRespondidas, 30000); repetir(conferirTags, 10 * 60000); repetir(conferirCargos, 10 * 60000); repetir(cobrar, 15 * 60000);
 });
 
 /* No plano grátis, a Railway só religa o bot 10 vezes: melhor esperar e tentar de novo do que fechar */
