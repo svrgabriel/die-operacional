@@ -187,7 +187,7 @@ async function mandarTexto(m, d, ativas) {
   const id = estado.config.mensagem?.[0]; if (!id) return '\n⚠️ Nada foi postado no Discord, porque falta escolher o canal da mensagem em `/configurar advertencias`.';
   const n = contar(ativas, d.grau), dele = cargosDe(d.grau, n), classe = citar(dele.length ? dele : cargosDe('todas', ativas.length)) || `${n}ª advertência ${INFRACOES[d.grau].nome.toLowerCase()}`;
   try {
-    await servidor().channels.cache.get(id).send({ content: `⚠️ **ADVERTÊNCIA — BOPE** ⚠️\nQRA: <@${m.id}>\nPassaporte: ${d.rg}\nPatente: ${patente(m, d.posto)}\nClassificação: ${classe}${d.exoneracao ? ' (exoneração imediata)' : ''}\n\n**Motivo**\n${d.infracao}\n\n**Descrição**\n${d.observacao || 'Sem descrição.'}`, allowedMentions: { users: [m.id] } });
+    await servidor().channels.cache.get(id).send({ content: `## ⚠️ ADVERTÊNCIA — BOPE ⚠️\n> **QRA:** <@${m.id}>\n> **Passaporte:** ${d.rg}\n> **Patente:** ${patente(m, d.posto)}\n> **Classificação:** ${classe}${d.exoneracao ? ' (**exoneração imediata**)' : ''}\n\n### ⚖️ MOTIVO\n> ${d.infracao}\n\n### 📝 DESCRIÇÃO\n> ${d.observacao || 'Sem descrição.'}`, allowedMentions: { users: [m.id] } });
     return `\nA mensagem está em <#${id}>.`;
   } catch (e) { console.error('texto da advertência:', e.message); return `\n⚠️ Não consegui escrever a mensagem em <#${id}>. Confira se o canal existe e se o bot pode ver e enviar mensagens nele.`; }
 }

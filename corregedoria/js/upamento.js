@@ -2,16 +2,17 @@
    O bot monta os dados, confere tudo de novo e faz a promoção (bot/upamento.mjs). */
 (() => {
   const codigo = location.hash.slice(1), onde = 'upamento/' + codigo, envio = 'upamentoEnvio/' + codigo, LETRAS = 32;
-  let dados, enviando = false; const escolhidos = new Map();   // id -> { apelido, para, motivo }, os dois últimos só no rebaixamento
+  let dados, enviando = false; const escolhidos = new Map();   // id -> { apelido, para, motivo }, o último só no rebaixamento
   addEventListener('hashchange', () => location.reload());
   const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const limpa = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const baixa = (sim, nao) => (dados?.baixar ? sim : nao), comando = () => baixa('/rebaixamento', '/upamento');
   const P = (n) => dados.patentes[n], passo = (m, para = m.para) => `${P(m.de).nome} > ${P(para).nome}`;
-  /* Os cargos a mais que vêm com a promoção, ou os que saem das patentes perdidas (igual a "perdidos", no bot) */
+  /* Os cargos a mais que vêm com a promoção, ou os que saem das patentes perdidas (igual a "ganhos" e "perdidos", no bot) */
   function extras(m, para) {
-    if (!dados.baixar) return m.extra ? `Recebe também: ${m.extra}` : '';
-    const de = (a, b) => dados.patentes.slice(a, b).flatMap((p) => Object.values(p.extras || {})), ficam = de(0, para + 1), saem = [...new Set(de(para + 1, m.de + 1))].filter((x) => Object.values(m.tem || {}).includes(x) && !ficam.includes(x));
+    const de = (a, b) => dados.patentes.slice(a, b).flatMap((p) => Object.values(p.extras || {}));
+    if (!dados.baixar) { const vem = [...new Set(de(m.de + 1, para + 1))].filter((x) => !Object.values(m.tem || {}).includes(x)); return vem.length ? `Recebe também: ${vem.join(', ')}` : ''; }
+    const ficam = de(0, para + 1), saem = [...new Set(de(para + 1, m.de + 1))].filter((x) => Object.values(m.tem || {}).includes(x) && !ficam.includes(x));
     return saem.length ? `Perde também: ${saem.join(', ')}` : '';
   }
   const botao = (t, fn, cls = '') => { const b = el('button', 'btn ' + cls, t); b.type = 'button'; b.onclick = fn; return b; };
@@ -37,9 +38,9 @@
     $('lista').replaceChildren(...(escolhidos.size ? [...escolhidos].map(([id, x]) => {
       const m = dados.membros[id], nos = [el('p', 'passo', passo(m, x.para)), el('p', dados.baixar ? 'aviso' : '', extras(m, x.para))];
       const rotulo = (texto, campo, qual) => { const l = el('label', '', texto); l.htmlFor = campo.id = qual + id; nos.push(l, campo); };
-      if (dados.baixar) {
-        const s = el('select');
-        s.append(...dados.patentes.map((p, n) => [p, n]).filter(([p, n]) => n < m.de && !p.falta).reverse().map(([p, n]) => new Option(p.nome, n))); s.value = x.para;
+      {
+        const s = el('select'), ops = dados.patentes.map((p, n) => [p, n]).filter(([p, n]) => (dados.baixar ? n < m.de : n > m.de && n < dados.teto) && !p.falta);   // a mais perto primeiro
+        s.append(...(dados.baixar ? ops.reverse() : ops).map(([p, n]) => new Option(p.nome, n))); s.value = x.para;
         s.onchange = () => { x.para = +s.value; x.apelido = x.apelido.replace(/^\[[^\]]*\]/, `[${P(x.para).sigla}]`); mostrarLista(); conferirBotao(); $('p_' + id).focus(); };
         rotulo('Nova patente', s, 'p_');
       }
@@ -66,7 +67,7 @@
     if (enviando) return; enviando = true; $('conferir').disabled = true; $('conferir').textContent = 'Enviando...'; $('erro').textContent = '';
     const campo = (k) => Object.fromEntries([...escolhidos].map(([id, x]) => [id, String(x[k])]));
     try {
-      await pedir('PUT', envio, { criado: AGORA, lista: campo('apelido'), ...(dados.baixar && { para: campo('para'), motivos: campo('motivo') }) }, true);
+      await pedir('PUT', envio, { criado: AGORA, lista: campo('apelido'), para: campo('para'), ...(dados.baixar && { motivos: campo('motivo') }) }, true);
       if (await acompanhar()) return;
       $('erro').textContent = 'O bot não respondeu, e ninguém mudou de patente. Ele pode estar reiniciando: tente de novo em um minuto.';
     } catch (x) { $('erro').textContent = x.message === 'negado' ? 'Este link venceu ou já foi usado. Use o comando de novo no Discord.' : mensagem(x); }
