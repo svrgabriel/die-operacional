@@ -1,7 +1,7 @@
 /* /pontos: o menu, o ranking, o ajuste de horas à mão e o zeramento. Ver os pontos de alguém fica em ponto.mjs. */
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, LabelBuilder, UserSelectMenuBuilder } from 'discord.js';
 import { AGORA, ler, mudar } from './banco.mjs';
-import { Aviso, campo, contaDe, contaNoSite, estado, formulario, privado, quemE, servidor, temCargo, texto, trava, VERMELHO } from './base.mjs';
+import { Aviso, campo, contaDe, contaNoSite, estado, ficha, formulario, privado, quemE, servidor, temCargo, texto, trava, VERMELHO } from './base.mjs';
 import { aberto, formPontos, gerente, podeVer } from './ponto.mjs';
 import { apelido, diaUTC, diaHora, duracao, HORA, lerDuracao, lista, novoId, pausa, periodo, tempo } from './regras.mjs';
 
@@ -47,7 +47,7 @@ export async function ajustar(i, sinal) {
     const total = lista(await ler('pontos/' + mid)).reduce((s, p) => s + tempo(p), 0);
     if (!mais && ms > total) throw new Aviso(`<@${u.id}> só tem ${duracao(total)} registradas. Não dá para remover ${duracao(ms)}.`);
     await mudar({ [`pontos/${mid}/${novoId()}`]: { inicio: AGORA, fim: AGORA, origem: 'ajuste', ajuste: mais ? ms : -ms, motivo, fechadoPor: por } });
-    privado(u.id, `${por} ${mais ? 'adicionou' : 'removeu'} **${duracao(ms)}** ${mais ? 'ao' : 'do'} seu ponto. Motivo: ${motivo}`);
+    privado(u.id, `### ⏱️ HORAS ${mais ? 'ADICIONADAS' : 'REMOVIDAS'}\n${ficha(['Tempo', `${mais ? '+' : '-'}${duracao(ms)}`], ['Por', por], ['Motivo', motivo])}`);
     return `${duracao(ms)} ${mais ? 'adicionadas a' : 'removidas de'} <@${u.id}>. Total registrado: **${duracao(total + (mais ? ms : -ms))}**.`;
   });
 }

@@ -4,7 +4,7 @@
    fotosEnvio/<código> é o que ela manda; fotosResponsaveis/<chave>, a lista para escolher. Em bot/fotos/<discord> fica o andamento. */
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 import { AGORA, ler, mudar, ouvir } from './banco.mjs';
-import { admin, Aviso, campo, canal, chefe, cliente, estado, formulario, privado, quemE, servidor, soChefe, temCargo, texto, trava } from './base.mjs';
+import { admin, Aviso, campo, canal, chefe, citado, cliente, estado, ficha, formulario, privado, quemE, servidor, soChefe, temCargo, texto, trava } from './base.mjs';
 import { APAGA_TAG, postar, trocar } from './pedidos.mjs';
 import { DIA, hex, lerApelido } from './regras.mjs';
 
@@ -54,10 +54,10 @@ async function abrir(m, { nome, rg }) {
 /* No privado. Com o privado fechado, marca a pessoa no canal das fotos, com um botão que mostra o link só para ela. */
 async function entregar(uid, t) {
   const ref = estado.fotos[uid];
-  if (await privado(uid, `${t}\n${link(ref)}\nO link é só seu, não passe para ninguém.`)) return true;
+  if (await privado(uid, `### 📷 SUA FOTO\n${t}\n${link(ref)}\n\n*O link é só seu, não passe para ninguém.*`)) return true;
   try {
     const c = await canal('fotos'), velho = ref.aviso;
-    const msg = await postar(c, { content: `<@${uid}> ${t} Seu privado está fechado, então pegue o link pelo botão.`, components: linhaDe(botao('foto:link', 'Enviar minha foto', ButtonStyle.Primary)), allowedMentions: { users: [uid] } });
+    const msg = await postar(c, { content: `### 📷 FOTO PENDENTE\n<@${uid}> ${t}\nSeu privado está fechado, então pegue o link pelo botão.`, components: linhaDe(botao('foto:link', 'Enviar minha foto', ButtonStyle.Primary)), allowedMentions: { users: [uid] } });
     await guardar(uid, { ...ref, aviso: { canal: c.id, msg: msg.id } }); await apagarMsg(velho);
   } catch (e) { console.error('link da foto:', e.message); }
   return false;
@@ -95,10 +95,10 @@ function lerImagem(t) {
   return b && b.length > 500 && b.readUInt16BE(0) === 0xffd8 ? b : null;
 }
 const anexo = (b) => [{ attachment: b, name: 'foto.jpg' }];
-const dados = (f) => `Nome: ${f.nome}\nRG: ${f.rg}\nResponsável: <@${f.responsavel}>`;
+const dados = (f) => ficha(['Nome', f.nome], ['RG', f.rg], ['Responsável', `<@${f.responsavel}>`]);
 async function postarConferencia(uid, f, imagem) {
   const c = await canal(estado.config.conferir?.length ? 'conferir' : 'tags');
-  const msg = await postar(c, { content: `📷 **Foto para conferir** de <@${uid}>\n${dados(f)}\n\nA foto só vai para <#${estado.config.fotos?.[0]}> depois de aprovada pelo responsável ou pelo comando.`, files: anexo(imagem),
+  const msg = await postar(c, { content: `## 📷 FOTO PARA CONFERIR\n${ficha(['Enviada por', `<@${uid}>`])}\n${dados(f)}\n\nA foto só vai para <#${estado.config.fotos?.[0]}> depois de aprovada pelo responsável ou pelo comando.`, files: anexo(imagem),
     components: linhaDe(botao(`foto:ok:${uid}`, 'Aprovar e postar', ButtonStyle.Success), botao(`abrir:foto:${uid}`, 'Pedir outra foto', ButtonStyle.Danger)), allowedMentions: { users: [f.responsavel] } });
   await guardar(uid, { ...estado.fotos[uid], conferir: { canal: c.id, msg: msg.id } });
 }
@@ -145,20 +145,20 @@ export function responderFoto(i, uid, resposta, recado) {
     if (resposta === 'ok') {
       const img = await ler('fotosNova/' + uid), imagem = lerImagem(img), c = await canal('fotos');
       if (!imagem) throw new Aviso('Não achei a imagem. Peça outra foto.');
-      const msg = await postar(c, { content: `${dados(f)}\nFoto:`, files: anexo(imagem), allowedMentions: { parse: [] } });
+      const msg = await postar(c, { content: `## 📷 REGISTRO DE FOTO — BOPE\n${dados(f)}`, files: anexo(imagem), allowedMentions: { parse: [] } });
       await guardar(uid, { codigo: ref.codigo, sit: 'aprovada', post: { canal: c.id, msg: msg.id } }, { ...limpa, [`fotosNova/${uid}`]: null, [`fotosImg/${uid}`]: img, [`fotosLink/${ref.codigo}/situacao`]: 'aprovada',
         [`fotos/${uid}/situacao`]: 'aprovada', [`fotos/${uid}/por`]: por, [`fotos/${uid}/temFoto`]: true, [`fotos/${uid}/msg`]: `https://discord.com/channels/${estado.servidor}/${c.id}/${msg.id}` });
       await apagarMsg(ref.post);   // a foto antiga, quando é uma troca
-      await privado(uid, 'Sua foto foi aprovada. Obrigado!');
+      await privado(uid, '### ✅ FOTO APROVADA\nSua foto foi aprovada. Obrigado!');
       fim = `Foto aprovada e postada em <#${c.id}>.`;
     } else {
       if (!recado) throw new Aviso('Escreva o que precisa mudar na foto.');
       await guardar(uid, { ...resto, sit: 'refazer', lembrar: Date.now() + DIA }, { ...limpa, [`fotosNova/${uid}`]: null, [`fotosLink/${ref.codigo}/situacao`]: 'refazer', [`fotosLink/${ref.codigo}/recado`]: recado,
         [`fotos/${uid}/situacao`]: 'refazer', [`fotos/${uid}/recado`]: recado, [`fotos/${uid}/por`]: por });
-      await entregar(uid, `Sua foto precisa ser refeita: ${recado}\nEnvie outra por este link:`);
+      await entregar(uid, `**Sua foto precisa ser refeita:**\n${citado(recado)}\nEnvie outra por este link:`);
       fim = `Pedi outra foto para <@${uid}>.`;
     }
-    if (some) { estado.apagar[conferir.msg] = some; await trocar(conferir, `📷 Foto de <@${uid}>\n${dados(f)}\n\n${resposta === 'ok' ? `✅ **Aprovada** por ${por}.` : `❌ **${por} pediu outra foto:** ${recado}`}`); }
+    if (some) { estado.apagar[conferir.msg] = some; await trocar(conferir, `## 📷 FOTO PARA CONFERIR\n${ficha(['Enviada por', `<@${uid}>`])}\n${dados(f)}\n\n### ${resposta === 'ok' ? `✅ APROVADA\nPor **${por}**.` : `🔁 OUTRA FOTO PEDIDA\nPor **${por}**.\n${citado(recado)}`}`); }
     return fim;
   });
 }

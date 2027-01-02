@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, CheckboxBuilder, EmbedBuilder, LabelBuilder, PermissionFlagsBits, StringSelectMenuBuilder, UserSelectMenuBuilder } from 'discord.js';
 import { AGORA, gravar, ler, mudar } from './banco.mjs';
 import { INFRACOES } from './atos.mjs';
-import { Aviso, campo, campoRG, canal, contaDe, estado, formulario, quemE, servidor, soChefe, temCargo, texto, trava, VERMELHO } from './base.mjs';
+import { Aviso, campo, campoRG, canal, citado, contaDe, estado, ficha, formulario, quemE, servidor, soChefe, temCargo, texto, trava, VERMELHO } from './base.mjs';
 import { lerApelido, lista, novoId } from './regras.mjs';
 
 /* ---------- assinatura: "Nome, Posto". Fica guardada para a próxima vez. ---------- */
@@ -69,7 +69,7 @@ function impede(quem, m) {
 }
 async function postarDesligamento({ nome, rg, motivo }) {
   const c = await canal('desligamentos');
-  try { await c.send({ content: `📋 **DESLIGAMENTO DE EFETIVO — BOPE**\n\nQRA: ${nome}\nRG: ${rg}\nMotivo: ${motivo}`, allowedMentions: { parse: [] } }); }
+  try { await c.send({ content: `## 📋 DESLIGAMENTO DE EFETIVO — BOPE\n${ficha(['QRA', nome], ['RG', rg])}\n\n### ⚖️ MOTIVO\n${citado(motivo)}`, allowedMentions: { parse: [] } }); }
   catch (e) { console.error(e); throw new Aviso(`O bot não consegue escrever em <#${c.id}>. Confira as permissões dele no canal.`); }
   return `Desligamento postado em <#${c.id}>.`;
 }
@@ -90,7 +90,7 @@ export async function desligamento(i, uid) {
   if (!m) return `${await postarDesligamento(d)} ${uid ? 'A pessoa já tinha saído do servidor.' : `Não achei ninguém com o RG ${d.rg} no apelido, então não expulsei ninguém. Se a pessoa ainda estiver no servidor, expulse à mão.`}`;
   const id = novoId(), nao = impede(i.member, m);
   esperando.set(id, { ...d, uid: m.id, autor: i.user.id }); setTimeout(() => esperando.delete(id), 15 * 60000).unref();
-  return { content: nao ? `<@${m.id}> (${m.displayName}) ${nao}. Quer só postar a mensagem?` : `Confira antes: **<@${m.id}>** (${m.displayName}) vai ser expulso do servidor.\nQRA: ${d.nome}\nRG: ${d.rg}\nMotivo: ${d.motivo}`, components: botoesDesligar(id, !nao), allowedMentions: { parse: [] } };
+  return { content: nao ? `<@${m.id}> (${m.displayName}) ${nao}. Quer só postar a mensagem?` : `Confira antes: **<@${m.id}>** (${m.displayName}) vai ser expulso do servidor.\n${ficha(['QRA', d.nome], ['RG', d.rg], ['Motivo', d.motivo])}`, components: botoesDesligar(id, !nao), allowedMentions: { parse: [] } };
 }
 export const confirmarDesligamento = (i, id, resposta) => trava('desligar:' + id, async () => {
   soChefe(i.member);
