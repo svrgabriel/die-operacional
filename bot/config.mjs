@@ -13,7 +13,7 @@ const CAMPOS = {
   ],
   cargos: [
     ['militar', 'Militar', 'Quem bate ponto, pede ausência e é cobrado', 25],
-    ['recruta', 'Recruta', 'O cargo que o /tag entrega', 1],
+    ['recruta', 'Recruta', 'Os cargos que o /tag entrega, todos de uma vez', 25],
     ['comando', 'Comando', 'Quem aprova pedidos e aplica punições', 25],
     ['pontos', 'Vê os pontos de todos', 'Administradores sempre veem', 25],
   ],
