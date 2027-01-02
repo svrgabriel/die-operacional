@@ -4,7 +4,7 @@ import { mudar } from './banco.mjs';
 import { admin, Aviso, estado, formulario, servidor } from './base.mjs';
 
 const GRAUS = { leve: 'leve', media: 'média', grave: 'grave', todas: '' };
-const CAMPOS = {
+export const CAMPOS = {
   canais: [
     ['patrulha', 'Calls de patrulhamento', 'O ponto só funciona nelas', 25, [ChannelType.GuildVoice, ChannelType.GuildStageVoice]],
     ['aviso', 'Avisos de quem está sem ponto', 'De preferência, um canal fechado', 1, [ChannelType.GuildText]],

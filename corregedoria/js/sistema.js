@@ -2,6 +2,7 @@
    o militar bate o próprio ponto, pede ausência e vê as próprias advertências. Quem garante isso são as regras do banco. */
 (() => {
   let eu = null, contas = [], area = '', vez = 0, tick = null;
+  let pode = {}, serv = {}, cfg = null, rank = 'semana:0';   // pode: o que o bot deixa esta conta mandar. serv: membros, calls e reuniões do Discord. cfg: a configuração do bot
   const CARGO = { admin: 'Admin', corregedor: 'Corregedor', militar: 'Militar' };
   const chefia = () => eu.cargo !== 'militar';
   const nomeDe = (c) => apelidoCompleto(c.posto, c.nome, c.rg);
@@ -20,7 +21,7 @@
   const titulo = (t, s) => [el('h1', '', t), el('p', 'sub', s)];
   async function fazer(b, fn, aviso) {
     b.disabled = true;
-    try { await fn(); toast(aviso); await Vivo.mudou(); await atualizar(); b.disabled = false; return true; } catch (e) { console.error(e); if (e.message === 'sessao') return sair(); toast(mensagem(e)); b.disabled = false; return false; }
+    try { const t = await fn(); toast(typeof t === 'string' ? t : aviso); await Vivo.mudou(); await atualizar(); b.disabled = false; return true; } catch (e) { console.error(e); if (e.message === 'sessao') return sair(); toast(e.aviso || mensagem(e)); b.disabled = false; return false; }
   }
   function campo(c) {
     const d = el('div', c.larg || ''), id = 'c_' + c.id;
@@ -29,23 +30,24 @@
     const i = el(c.opcoes ? 'select' : c.tipo === 'texto' ? 'textarea' : 'input'); i.id = id;
     if (c.opcoes) i.append(...c.opcoes.map(([v, t]) => new Option(t, v))); else if (c.tipo !== 'texto') i.type = c.tipo || 'text';
     if (c.max) i.maxLength = c.max; if (c.min) i.min = c.min; if (c.rg) { i.inputMode = 'numeric'; i.maxLength = 8; i.pattern = '[0-9]{1,8}'; i.title = 'Só números, até 8'; }
-    if (c.sugere) i.setAttribute('list', c.sugere); i.required = !c.opcional; i.autocomplete = c.tipo === 'password' ? 'new-password' : 'off'; if (c.valor != null) i.value = c.valor;
+    if (c.sugere) i.setAttribute('list', c.sugere); if (c.dica) i.placeholder = c.dica; i.required = !c.opcional; i.autocomplete = c.tipo === 'password' ? 'new-password' : 'off'; if (c.valor != null) i.value = c.valor;
     d.append(l, i); return d;
   }
   const valor = (id) => { const e = $('c_' + id); return e.type === 'checkbox' ? e.checked : e.value.trim().replace(/[ \t]+/g, ' '); };
   /* Formulário da página. fn devolve um texto de erro ou nada. */
   function formulario(tit, campos, ok, fn) {
     const f = el('form', 'bloco'), g = el('div', 'campos'), e = el('p', 'error'), b = el('button', 'btn red', ok); e.setAttribute('role', 'alert');
-    g.append(...campos.map(campo)); f.append(el('h2', '', tit), g, e, b);
-    f.onsubmit = async (ev) => { ev.preventDefault(); if (b.disabled) return; e.textContent = ''; b.disabled = true; try { e.textContent = await fn() || ''; } catch (x) { console.error(x); if (x.message === 'sessao') return sair(); e.textContent = mensagem(x); } b.disabled = false; };
+    g.append(...campos.map(campo)); f.append(el('h2', '', tit), g, e, b); if (campos.some((c) => c.sugere === 'membros')) f.append(listaMembros());
+    f.onsubmit = async (ev) => { ev.preventDefault(); if (b.disabled) return; e.textContent = ''; b.disabled = true; try { e.textContent = await fn() || ''; } catch (x) { console.error(x); if (x.message === 'sessao') return sair(); e.textContent = x.aviso || mensagem(x); } b.disabled = false; };
     return f;
   }
   /* Janela: devolve os valores, ou null se cancelada */
-  function janela({ tit, texto, campos = [], ok = 'Confirmar', perigo }) {
+  function janela({ tit, texto, campos = [], ok = 'Confirmar', perigo, so }) {
     const f = $('dlgForm'), d = $('dlg'), a = el('div', 'acoes'), b = el('button', 'btn red' + (perigo ? ' danger' : ''), ok); d.className = '';
-    a.append(botao('Cancelar', () => d.close('')), b); f.replaceChildren(el('h3', '', tit), ...(texto ? [el('p', '', texto)] : []), ...campos.map(campo), a);
+    if (!so) a.append(botao('Cancelar', () => d.close(''))); a.append(b); f.replaceChildren(el('h3', '', tit), ...(texto ? [el('p', '', texto)] : []), ...campos.map(campo), a);
     return new Promise((res) => { let r = null; f.onsubmit = () => { r = Object.fromEntries(campos.map((c) => [c.id, valor(c.id)])); }; d.onclose = () => res(r); d.returnValue = ''; d.showModal(); });
   }
+  const recado = (tit, texto) => janela({ tit, texto, so: true, ok: 'Entendi' });
   async function mostrarImagem(tit, desenhar, arquivo) {
     const c = await desenhar(), blob = await new Promise((ok) => c.toBlob(ok, 'image/png')), url = URL.createObjectURL(blob), d = $('dlg'), img = el('img'), a = el('div', 'acoes');
     img.src = url; img.alt = tit; d.className = 'largo';
@@ -53,6 +55,57 @@
       botao('Baixar imagem', () => { const l = el('a'); l.href = url; l.download = arquivo.normalize('NFD').replace(/[^\w.-]+/g, '-').toLowerCase(); l.click(); }, 'red'));
     $('dlgForm').onsubmit = null; $('dlgForm').replaceChildren(el('h3', '', tit), img, a); d.onclose = () => URL.revokeObjectURL(url); d.showModal();
   }
+  /* ---------- ordens para o bot ----------
+     O site grava a ordem, e o bot cumpre no Discord em nome de quem mandou, com os cargos da pessoa lá. Quem confere são as regras do banco e o bot. */
+  async function saberBot() {
+    pode = await pedir('GET', 'poderes/' + eu.id).catch((e) => { if (e.message === 'sessao') throw e; return null; }) || {};
+    const gere = pode.comando || pode.horas || pode.marcar || eu.cargo === 'admin';
+    [serv, cfg] = await Promise.all([gere && pedir('GET', 'servidor').catch(() => null), pode.admin && pedir('GET', 'servidorAdmin').catch(() => null)]); serv ||= {};
+  }
+  const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  /* Devolve { ok, texto } ou null, se o bot estiver desligado. Nesse caso a ordem é retirada, e ele não a cumpre depois. */
+  async function ordem(tipo, dados) {
+    const onde = `ordens/${eu.id}/${novoId()}`, t0 = Date.now(); let pego = false;
+    await pedir('PUT', onde, { criado: AGORA, tipo, dados });
+    while (Date.now() - t0 < 90000) {
+      await espera(500);
+      const o = await pedir('GET', onde).catch((e) => { if (e.message === 'sessao') throw e; return null; });
+      if (o?.resposta) return o.resposta;
+      pego ||= !!o?.pego;
+      if (!pego && Date.now() - t0 > 8000) try { await pedir('DELETE', onde); return null; } catch (e) { if (e.message === 'negado') pego = true; else if (e.message === 'sessao') throw e; }   // negado: o bot acabou de pegar
+    }
+    return { ok: false, texto: 'O bot ainda não respondeu. Confira no Discord o que foi feito antes de tentar de novo.' };
+  }
+  const erroDe = (texto) => Object.assign(new Error('bot'), { aviso: texto });
+  /* soSite: o que fazer sem o bot, quando dá para registrar só no site. Devolve a resposta, ou nada se foi só no site. */
+  async function mandar(tipo, dados, soSite) {
+    const r = await ordem(tipo, dados);
+    if (r?.ok) return r;
+    if (r) throw erroDe(r.texto);
+    if (!soSite) throw erroDe('O bot não respondeu, e nada foi feito. Tente de novo em um minuto.');
+    if (!await janela({ tit: 'O bot não respondeu', texto: 'Ele pode estar reiniciando. Quer registrar só no site? Nada vai aparecer no Discord.', ok: 'Registrar só no site' })) throw erroDe('Nada foi registrado. Tente de novo em um minuto.');
+    await soSite();
+  }
+  /* Respostas longas ou com aviso ficam na tela até a pessoa fechar */
+  const contarResposta = async (r) => { if (!r) toast('Registrado só no site.'); else if (r.texto.length > 110 || r.texto.includes('⚠')) await recado('Resposta do bot', r.texto); else toast(r.texto); };
+  /* Manda e mostra o resultado, para botões fora de formulário. qual: a página para abrir de novo */
+  async function mandarJa(b, tipo, dados, qual) {
+    b.disabled = true;
+    try { const r = await mandar(tipo, dados); if (qual) await abrir(qual, true); await contarResposta(r); } catch (e) { console.error(e); if (e.message === 'sessao') return sair(); toast(e.aviso || mensagem(e)); }
+    b.disabled = false;
+  }
+  const listaMembros = () => { const dl = el('datalist'); dl.id = 'membros'; dl.append(...Object.values(serv.membros || {}).sort((a, b) => a.localeCompare(b, 'pt-BR')).map((t) => new Option(t, t))); return dl; };
+  const campoMembro = (id, nome, extra) => ({ id, nome, sugere: 'membros', larg: 'l6', dica: 'Digite o nome ou o RG e escolha na lista', ...extra });
+  function lerMembro(id) {
+    const v = valor(id), achado = Object.entries(serv.membros || {}).find(([, t]) => t.trim().replace(/[ \t]+/g, ' ') === v);
+    if (!achado) throw erroDe('Escolha a pessoa na lista de membros do Discord.');
+    return achado[0];
+  }
+  const dataBR = (iso) => iso.split('-').reverse().join('/');
+  /* Diz, no topo da página, se o que for feito ali sai no Discord */
+  const nota = (poder, sai) => el('p', 'nota', pode[poder] ? sai : eu.cargo === 'admin' ? 'Por enquanto isto fica só no site. Para sair também no Discord, diga quem é você lá, na aba Configurações.'
+    : `Por enquanto isto fica só no site. Para sair também no Discord, seu apelido no servidor precisa ter o RG da sua conta, e você precisa do cargo ${poder === 'militar' ? 'de militar' : 'do comando'}.`);
+
   /* Campos de quem recebe o ato: escolher uma conta preenche nome, RG e posto */
   const camposMilitar = (extra = {}) => [{ id: 'nome', nome: 'Nome do militar', max: 60, sugere: 'militares', ...extra }, { id: 'rg', nome: 'RG', rg: true }, { id: 'posto', nome: 'Posto', max: 30, valor: 'RCT' }];
   function ligarMilitar() {
@@ -124,9 +177,11 @@
         const rg = valor('rg'), ja = lista(Vivo.agora('blacklist')).find((b) => b.rg === rg);
         if (ja) return `O RG ${rg} já está na blacklist (${ja.nome}).`;
         const d = { nome: valor('nome'), rg, posto: valor('posto'), motivo: valor('motivo'), ...lerAssina(), criado: AGORA, por: eu.usuario, origem: 'site' };
-        await pedir('PUT', 'blacklist/' + novoId(), d); await abrir('blacklist', true); ver({ ...d, criado: Date.now() });
+        const soSite = () => pedir('PUT', 'blacklist/' + novoId(), d); let r;
+        if (pode.comando) r = await mandar('blacklist', { nome: d.nome, rg, posto: d.posto, motivo: d.motivo, assina: `${d.assina}, ${d.assinaPosto}` }, soSite); else await soSite();
+        await abrir('blacklist', true); if (pode.comando) await contarResposta(r); ver({ ...d, criado: Date.now() });
       });
-      return [...titulo('Blacklist', 'Lista restritiva da corporação. Cada inclusão gera o ato administrativo em imagem.'), f,
+      return [...titulo('Blacklist', 'Lista restritiva da corporação. Cada inclusão gera o ato administrativo em imagem.'), nota('comando', 'O bot também posta a inclusão no canal da blacklist, no Discord.'), f,
         pesquisa('Na lista', bl.map((b) => [`${b.nome} ${b.rg} ${b.posto} ${b.motivo}`, b]), (b) => linha(`${b.nome}, RG ${b.rg}`, [b.motivo, miudo(`${b.posto}, incluído em ${dia(b.criado)} por ${b.assina}`)],
           [botao('Ver imagem', () => ver(b)), eu.cargo === 'admin' && botao('Remover', async (bt) => { if (await janela({ tit: `Remover ${b.nome} da blacklist?`, texto: 'O registro é apagado e não dá para desfazer.', ok: 'Remover', perigo: true })) fazer(bt, () => pedir('DELETE', 'blacklist/' + b.id), 'Removido da blacklist.'); }, 'danger')]), 'Ninguém na blacklist.')];
     },
@@ -141,37 +196,49 @@
         miudo(`Em ${dia(a.criado)} por ${a.assina}` + (chefia() ? `. Total: ${total[a.rg].leve} leves, ${total[a.rg].media} médias, ${total[a.rg].grave} graves` : ''))],
       [botao('Ver imagem', () => ver(a)), eu.cargo === 'admin' && botao('Excluir', async (bt) => { if (await janela({ tit: `Excluir esta advertência de ${a.nome}?`, texto: 'O registro é apagado e não dá para desfazer.', ok: 'Excluir', perigo: true })) fazer(bt, () => pedir('DELETE', `advertencias/${a.mid}/${a.id}`), 'Advertência excluída.'); }, 'danger')]);
       if (!chefia()) return [...titulo('Advertências', 'As advertências que você recebeu.'), junto(todas.length ? todas.map(item) : [vazio('Você não tem advertências.')])];
-      const f = formulario('Aplicar advertência', [...camposMilitar(), { id: 'grau', nome: 'Gravidade', opcoes: Object.entries(INFRACOES).map(([k, g]) => [k, g.nome]) }, { id: 'item', nome: 'Infração', opcoes: [], larg: 'inf' },
-        { id: 'observacao', nome: 'Observação', tipo: 'texto', max: 400, larg: 'l6', opcional: true }, { id: 'exoneracao', nome: 'Exoneração imediata', tipo: 'marca', larg: 'l6' }, ...camposAssina()], 'Aplicar e gerar imagem', async () => {
-        const grau = valor('grau'), n = +valor('item'), rg = valor('rg'), c = ativos().find((x) => x.rg === rg), obs = valor('observacao');
+      const f = formulario('Aplicar advertência', [...(pode.comando ? [campoMembro('quem', 'Militar no Discord'), { id: 'fora', nome: 'A pessoa não está no Discord (registra só no site)', tipo: 'marca', larg: 'l6' }] : []), ...camposMilitar(), { id: 'grau', nome: 'Gravidade', opcoes: Object.entries(INFRACOES).map(([k, g]) => [k, g.nome]) }, { id: 'item', nome: 'Infração', opcoes: [], larg: 'inf' },
+        { id: 'observacao', nome: 'Observação', tipo: 'texto', max: 400, larg: 'l6', opcional: true }, { id: 'exoneracao', nome: 'Exoneração imediata', tipo: 'marca', larg: 'l6' }, ...camposAssina()], pode.comando ? 'Aplicar advertência' : 'Aplicar e gerar imagem', async () => {
+        const grau = valor('grau'), n = +valor('item');
+        if (pode.comando && !valor('fora')) {
+          const a = lerAssina(), r = await mandar('advertencia', { grau, quem: lerMembro('quem'), item: String(n), observacao: valor('observacao'), ...(grau === 'grave' && { exoneracao: valor('exoneracao') ? 'sim' : 'nao' }), assina: `${a.assina}, ${a.assinaPosto}` });
+          await abrir('advertencias', true); return void await contarResposta(r);
+        }
+        const rg = valor('rg'), c = ativos().find((x) => x.rg === rg), obs = valor('observacao');
         const d = { nome: valor('nome'), rg, posto: valor('posto'), grau, item: n, infracao: INFRACOES[grau].itens[n - 1], ...(obs && { observacao: obs }), ...(grau === 'grave' && valor('exoneracao') && { exoneracao: true }), ...lerAssina(), criado: AGORA, por: eu.usuario, origem: 'site' };
         await pedir('PUT', `advertencias/${c ? c.id : 'externo'}/${novoId()}`, d); await abrir('advertencias', true); ver({ ...d, criado: Date.now() });
       });
       f.querySelector('.inf').style.gridColumn = 'span 4';
       const graus = f.querySelector('#c_grau'), muda = () => { f.querySelector('#c_item').replaceChildren(...INFRACOES[graus.value].itens.map((t, i) => new Option(`${i + 1}. ${t}`, i + 1))); f.querySelector('#c_exoneracao').closest('div').hidden = graus.value !== 'grave'; };
       graus.onchange = muda; muda();
-      return [...titulo('Advertências', 'Conforme a tabela do Sistema de Advertências.'), f, pesquisa('Aplicadas', todas.map((a) => [`${a.nome} ${a.rg} ${INFRACOES[a.grau].nome} ${a.infracao} ${a.observacao || ''}`, a]), item, 'Nenhuma advertência aplicada.')];
+      const fora = f.querySelector('#c_fora');
+      if (fora) { const troca = () => { for (const k of ['quem', 'nome', 'rg', 'posto']) { const i = f.querySelector('#c_' + k); i.disabled = i.parentElement.hidden = (k === 'quem') === fora.checked; } }; fora.onchange = troca; troca(); }
+      return [...titulo('Advertências', 'Conforme a tabela do Sistema de Advertências.'), nota('comando', 'O bot também entrega o cargo da advertência e posta a mensagem no Discord.'), f, pesquisa('Aplicadas', todas.map((a) => [`${a.nome} ${a.rg} ${INFRACOES[a.grau].nome} ${a.infracao} ${a.observacao || ''}`, a]), item, 'Nenhuma advertência aplicada.')];
     },
 
     async ausencias() {
       const arv = chefia() ? await Vivo.ler('ausencias') : { [eu.id]: await Vivo.ler('ausencias/' + eu.id) }, hoje = isoDe(hojeUTC()), saida = [];
-      const datas = (min) => [{ id: 'ida', nome: 'Data de ida', tipo: 'date', larg: 'l3', min }, { id: 'retorno', nome: 'Data de retorno', tipo: 'date', larg: 'l3', min }, { id: 'motivo', nome: 'Motivo', tipo: 'texto', max: 300, larg: 'l6' }];
+      const datas = (min, l = '') => [{ id: l + 'ida', nome: 'Data de ida', tipo: 'date', larg: 'l3', min }, { id: l + 'retorno', nome: 'Data de retorno', tipo: 'date', larg: 'l3', min }, { id: l + 'motivo', nome: 'Motivo', tipo: 'texto', max: 300, larg: 'l6' }];
       const enviar = (quem, situacao) => async () => {
         const ida = Date.parse(valor('ida')), retorno = Date.parse(valor('retorno')), mid = quem || valor('mid');
         if (!(retorno - ida >= MIN_AUSENCIA * DIA)) return `A ausência precisa ser de pelo menos ${MIN_AUSENCIA} dias.`;
         const choca = ausencias({ [mid]: chefia() ? Vivo.agora('ausencias')?.[mid] : Vivo.agora('ausencias/' + mid) }).find((a) => sitAusencia(a) !== 'recusada' && a.ida < retorno && ida < a.retorno);
         if (choca) return `Já existe uma ausência de ${diaUTC(choca.ida)} a ${diaUTC(choca.retorno)}.`;
-        await pedir('PUT', `ausencias/${mid}/${novoId()}`, { ida, retorno, motivo: valor('motivo'), situacao, criado: AGORA, origem: 'site', ...(situacao === 'aprovada' && { por: eu.usuario }) });
+        const soSite = () => pedir('PUT', `ausencias/${mid}/${novoId()}`, { ida, retorno, motivo: valor('motivo'), situacao, criado: AGORA, origem: 'site', ...(situacao === 'aprovada' && { por: eu.usuario }) });
+        if (quem && pode.militar) { const r = await mandar('ausencia', { ida: dataBR(valor('ida')), retorno: dataBR(valor('retorno')), motivo: valor('motivo') }, soSite); await abrir('ausencias', true); return void await contarResposta(r); }
+        await soSite();
         toast(situacao === 'aprovada' ? 'Ausência registrada.' : 'Pedido enviado.'); await abrir('ausencias', true);
       };
       if (eu.cargo !== 'admin') saida.push(formulario('Pedir ausência', datas(hoje), 'Enviar pedido', enviar(eu.id, 'analise')));
       if (chefia()) {
         const outros = ativos().filter((c) => c.id !== eu.id);
-        if (eu.cargo === 'admin') saida.push(outros.length ? formulario('Registrar ausência de um militar', [{ id: 'mid', nome: 'Militar', larg: 'l6', opcoes: outros.map((c) => [c.id, nomeDe(c)]) }, ...datas()], 'Registrar já aprovada', enviar('', 'aprovada')) : vazio('Crie as contas dos militares para registrar ausências.'));
+        if (pode.comando) saida.push(formulario('Registrar licença de um militar', [campoMembro('quem', 'Militar no Discord'), ...datas(undefined, 'l_')], 'Registrar já aprovada', async () => {
+          const r = await mandar('licenca', { quem: lerMembro('quem'), ida: dataBR(valor('l_ida')), retorno: dataBR(valor('l_retorno')), motivo: valor('l_motivo') }); await abrir('ausencias', true); await contarResposta(r);
+        }));
+        else if (eu.cargo === 'admin') saida.push(outros.length ? formulario('Registrar ausência de um militar', [{ id: 'mid', nome: 'Militar', larg: 'l6', opcoes: outros.map((c) => [c.id, nomeDe(c)]) }, ...datas()], 'Registrar já aprovada', enviar('', 'aprovada')) : vazio('Crie as contas dos militares para registrar ausências.'));
       }
       const t = ausencias(arv);
       saida.push(pesquisa(chefia() ? 'Ausências' : 'Seus pedidos', t.map((a) => [`${contaDe(a.mid) ? nomeDe(contaDe(a.mid)) : ''} ${a.motivo} ${SIT[sitAusencia(a)]}`, a]), linhaAusencia, 'Nenhuma ausência.'));
-      return [...titulo('Ausências', 'Mínimo de 3 dias. Sem resposta em 12 horas, o pedido é aprovado sozinho.'), ...saida];
+      return [...titulo('Ausências', 'Mínimo de 3 dias. Sem resposta em 12 horas, o pedido é aprovado sozinho.'), nota(eu.cargo === 'admin' ? 'comando' : 'militar', 'O bot também posta no canal das ausências, no Discord.'), ...saida];
     },
 
     async ponto() {
@@ -194,7 +261,7 @@
           d.append(r, m); return d;
         }, 'Nenhum militar com conta.'));
       }
-      return [...titulo('Bate-ponto', chefia() ? 'Os pontos de todos os militares.' : 'Não esqueça de fechar seu ponto ao terminar o patrulhamento.'), ...saida];
+      return [...titulo('Bate-ponto', chefia() ? 'Os pontos de todos os militares.' : 'Não esqueça de fechar seu ponto ao terminar o patrulhamento.'), ...(pode.militar ? [el('p', 'nota', 'Entre em uma call de patrulhamento antes de iniciar. Se sair da call, o bot fecha o ponto sozinho depois de 5 minutos.')] : []), ...saida];
     },
 
     /* Só leitura: pedir e aprovar a tag acontece no Discord, pelo bot, que grava em corregedoria/tags */
@@ -202,6 +269,67 @@
       const ls = lista(await Vivo.ler('tags')).sort(maisNovo);
       return [...titulo('Registro de tags', 'Os pedidos de tag feitos no Discord. Aqui é só consulta.'), pesquisa('Pedidos', ls.map((p) => [`${p.nome} ${p.rg} ${p.discord} ${SIT[p.situacao]}`, p]), (p) =>
         linha(apelidoCompleto('RCT', p.nome, p.rg), [`Discord: ${p.discord}`, el('p', 'etq ' + p.situacao, SIT[p.situacao]), miudo(`Pedido em ${diaHora(p.criado)}` + (p.por ? `, respondido por ${p.por}` : ''))]), 'Nenhum pedido ainda. Eles aparecem aqui quando o bot do Discord estiver funcionando.')];
+    },
+
+    async horas() {
+      const [pontos, servico] = await Promise.all([Vivo.ler('pontos'), Vivo.ler('emServico')]), [tipo, atras] = rank.split(':'), { de, ate } = periodo(tipo, +atras), saida = [];
+      const ls = contas.map((c) => ({ c, t: lista(pontos?.[c.id]).filter((p) => p.inicio >= de && p.inicio < ate).reduce((s, p) => s + tempo(p), 0) })).filter((x) => x.t >= 1000).sort((a, b) => b.t - a.t);
+      const q = el('div', 'filtros'); q.dataset.junta = 1;
+      q.append(...[['semana:0', 'Esta semana'], ['semana:1', 'Semana passada'], ['mes:0', 'Este mês'], ['mes:1', 'Mês passado']].map(([k, t]) => { const b = botao(t, () => { rank = k; apertado = false; atualizar(); }); b.setAttribute('aria-pressed', k === rank); return b; }));
+      saida.push(q, junto([el('h2', '', `Ranking de ${diaUTC(de - 3 * HORA)} a ${diaUTC(ate - 3 * HORA - 1)}`), ...(ls.length ? ls.map(({ c, t }, n) => linha(`${n + 1}. ${nomeDe(c)}`, [duracao(t), servico?.[c.id] && el('p', 'etq aprovada', 'Em serviço agora')])) : [vazio('Ninguém tem horas nesse período.')])]));
+      if (pode.horas) {
+        const f = formulario('Adicionar ou remover horas', [campoMembro('quem', 'Militar no Discord'), { id: 'sinal', nome: 'O que fazer', opcoes: [['mais', 'Adicionar'], ['menos', 'Remover']] }, { id: 'tempo', nome: 'Quanto tempo', max: 20, dica: 'Como 2h, 2h30 ou 45min' }, { id: 'motivo', nome: 'Motivo', max: 100 }], 'Salvar', async () => {
+          const r = await mandar('ajuste', { quem: lerMembro('quem'), sinal: valor('sinal'), tempo: valor('tempo'), motivo: valor('motivo') }); await abrir('horas', true); await contarResposta(r);
+        });
+        const confirmar = (qual, palavra, tit, texto) => async (b) => {
+          const r = await janela({ tit, texto, ok: tit.split(' ')[0], perigo: true, campos: [{ id: 'confirma', nome: `Digite ${palavra} para confirmar`, max: 10 }] }); if (!r) return;
+          if (r.confirma.toUpperCase() !== palavra) return toast(`Nada mudou: faltou digitar ${palavra}.`);
+          await mandarJa(b, qual, { confirma: palavra }, 'horas');
+        };
+        const z = el('section', 'bloco'), a = el('div', 'acoes');
+        a.append(botao('Zerar os pontos de todos', confirmar('zerar', 'ZERAR', 'Zerar os pontos de todos', 'As horas de todos os militares voltam a zero. Dá para desfazer depois.'), 'danger'));
+        if (serv.zerado) a.append(botao('Desfazer o último zeramento', confirmar('desfazer', 'DESFAZER', 'Desfazer o último zeramento', `Feito em ${diaHora(serv.zerado.quando)} por ${serv.zerado.por}. Os pontos zerados voltam a contar, junto com os novos.`)));
+        z.append(el('h2', '', 'Zerar'), el('p', '', 'Os pontos saem da contagem e ficam guardados. Quem estiver em serviço continua, contando a partir de agora.'), a); saida.push(f, z);
+      }
+      return [...titulo('Ranking e horas', 'A semana vai de segunda a domingo, e o mês é o do calendário.'), ...saida];
+    },
+
+    async reunioes() {
+      const f = formulario('Marcar reunião', [{ id: 'r_nome', nome: 'Nome da reunião', max: 100, larg: 'l6' }, { id: 'r_dia', nome: 'Dia', tipo: 'date', min: isoDe(hojeUTC()) }, { id: 'r_hora', nome: 'Horário de Brasília', tipo: 'time' }, { id: 'r_call', nome: 'Call da reunião', opcoes: Object.values(serv.calls || {}).map((c) => [c.id, c.nome]) }, { id: 'r_descricao', nome: 'Descrição', tipo: 'texto', max: 1000, larg: 'l6' }], 'Marcar e avisar no Discord', async () => {
+        const r = await mandar('reuniao', { nome: valor('r_nome'), dia: dataBR(valor('r_dia')), hora: valor('r_hora').slice(0, 5), call: valor('r_call'), descricao: valor('r_descricao') }); await abrir('reunioes', true); await contarResposta(r);
+      });
+      const ls = lista(serv.reunioes).sort((a, b) => a.quando - b.quando);
+      return [...titulo('Reuniões', 'O bot posta o aviso com ✅ e ❌. Quinze minutos depois do horário, ele confere a call e manda a lista de faltas no seu privado do Discord.'), f,
+        junto([el('h2', '', `Marcadas (${ls.length})`), ...(ls.length ? ls.map((r) => linha(r.nome, [`${diaHora(r.quando)}, em ${r.call}`, miudo(`Marcada por ${r.autor}`)], [botao('Cancelar', async (b) => {
+          if (await janela({ tit: `Cancelar a reunião ${r.nome}?`, texto: 'O aviso é apagado do Discord, e a presença não é conferida.', ok: 'Cancelar reunião', perigo: true })) await mandarJa(b, 'cancelarReuniao', { id: r.id }, 'reunioes');
+        }, 'danger')])) : [vazio('Nenhuma reunião marcada.')])])];
+    },
+
+    async desligamento() {
+      const f = formulario('Desligamento de efetivo', [campoMembro('quem', 'Pessoa no Discord', { opcional: true }), { id: 'd_nome', nome: 'QRA', max: 60, larg: 'l3' }, { id: 'd_rg', nome: 'RG', rg: true, larg: 'l3' }, { id: 'd_motivo', nome: 'Motivo', tipo: 'texto', max: 400, larg: 'l6' }], 'Continuar', async () => {
+        const uid = valor('quem') && lerMembro('quem'), r = await mandar('desligamento', { nome: valor('d_nome'), rg: valor('d_rg'), motivo: valor('d_motivo'), ...(uid && { uid }) });
+        if (!r.confirma) { await abrir('desligamento', true); return void await contarResposta(r); }
+        const resposta = await confirmarExpulsao(r), x = await mandar('desligar', { id: r.confirma, resposta });
+        if (resposta !== 'nao') await abrir('desligamento', true);
+        await contarResposta(x);
+      });
+      f.querySelector('#c_quem').oninput = (e) => { const m = Object.values(serv.membros || {}).includes(e.target.value) && e.target.value.match(/^\s*\[[^\]]+\]\s*(.+?)\s*\[\s*(\d{1,8})\s*\]/); if (m) { f.querySelector('#c_d_nome').value = m[1]; f.querySelector('#c_d_rg').value = m[2]; } };
+      return [...titulo('Desligamento', 'O bot posta a mensagem no canal dos desligamentos e expulsa a pessoa do servidor. Antes, ele mostra quem vai sair e pede a sua confirmação.'), f];
+    },
+
+    async config() {
+      const saida = [];
+      if (eu.cargo === 'admin') {
+        const f = formulario('Quem é você no Discord', [campoMembro('quem', 'Sua conta no servidor', { valor: pode.nome && Object.values(serv.membros || {}).find((t) => t.startsWith(pode.nome + ' (')) })], 'Salvar', async () => { const r = await mandar('souEu', { discord: lerMembro('quem') }); await abrir('config', true); await contarResposta(r); });
+        f.querySelector('.campos').before(el('p', '', 'O que a conta admin mandar por aqui sai no nome dessa pessoa, com os cargos dela. Para configurar o bot, ela precisa ser administradora do servidor.')); saida.push(f);
+      }
+      if (cfg) {
+        const caixa = el('section', 'bloco'), a = el('div', 'acoes'), sel = el('select');
+        sel.setAttribute('aria-label', 'Canal para os botões do bate-ponto'); sel.append(...Object.values(cfg.canais || {}).filter((c) => !c.voz).map((c) => new Option(c.nome, c.id)));
+        a.append(botao('Criar o canal bate-ponto', (b) => mandarJa(b, 'make', {})), sel, botao('Pôr os botões neste canal', (b) => mandarJa(b, 'painel', { canal: sel.value })));
+        caixa.append(el('h2', '', 'Botões do bate-ponto no Discord'), a); caixa.dataset.k = 'painel'; saida.push(caixa, ...cfg.formularios.map(formConfig));
+      } else saida.push(vazio(eu.cargo !== 'admin' ? 'Não foi possível ler as configurações.' : pode.nome ? 'A pessoa escolhida não é administradora do servidor do Discord, então não pode configurar o bot.' : 'As configurações aparecem aqui depois que você disser quem é no Discord.'));
+      return [...titulo('Configurações', 'Os mesmos canais e cargos do /configurar. O que mudar aqui vale na hora para o bot.'), ...saida];
     },
 
     async contas() {
@@ -234,6 +362,47 @@
     },
   };
 
+  /* A última conferência antes de expulsar: 'sim', 'so' ou 'nao' */
+  function confirmarExpulsao({ texto, expulsa }) {
+    const f = $('dlgForm'), d = $('dlg'), a = el('div', 'acoes'); let r = 'nao'; d.className = '';
+    const b = (t, v, cls) => botao(t, () => { r = v; d.close(); }, cls);
+    a.append(b('Cancelar', 'nao'), b('Só postar', 'so')); if (expulsa) a.append(b('Postar e expulsar', 'sim', 'red danger'));
+    f.onsubmit = (e) => e.preventDefault(); f.replaceChildren(el('h3', '', expulsa ? 'Confira quem vai ser expulso' : 'Não dá para expulsar'), el('p', '', texto), a);
+    return new Promise((res) => { d.onclose = () => res(r); d.showModal(); });
+  }
+  /* Um formulário do /configurar. A lista de campos vem do bot. */
+  function formConfig({ parte, titulo: tit, campos }) {
+    const d = el('details', 'config'), corpo = el('div'); d.dataset.k = parte; d.append(el('summary', '', tit), corpo);
+    d.preencher = () => {
+      if (corpo.childNodes.length || !cfg) return;
+      const f = el('form'), e = el('p', 'error'), ok = el('button', 'btn red', 'Salvar'), ler = {}; e.setAttribute('role', 'alert');
+      for (const c of Object.values(campos)) {
+        const g = el('fieldset'), ja = Object.values(cfg.config?.[c.id] || {}), ops = c.tipo === 'cargo' ? Object.values(cfg.cargos || {}) : Object.values(cfg.canais || {}).filter((x) => x.voz === (c.tipo === 'voz'));
+        g.append(el('legend', '', c.nome), el('p', '', c.dica));
+        if (c.max === 1) { const s = el('select'); s.setAttribute('aria-label', c.nome); s.append(new Option('Não escolhido', ''), ...ops.map((o) => new Option(o.nome, o.id))); s.value = ops.some((o) => o.id === ja[0]) ? ja[0] : ''; ler[c.id] = () => s.value; g.append(s); }
+        else {
+          const cx = el('div', 'marcas'), is = ops.map((o) => { const l = el('label', 'marca'), i = el('input'); i.type = 'checkbox'; i.value = o.id; i.checked = ja.includes(o.id); l.append(i, o.nome); cx.append(l); return i; });
+          ler[c.id] = () => is.filter((i) => i.checked).map((i) => i.value).join(','); g.append(cx);
+        }
+        f.append(g);
+      }
+      f.append(e, ok); corpo.append(f);
+      f.onsubmit = async (ev) => {
+        ev.preventDefault(); if (ok.disabled) return; ok.disabled = true; e.textContent = '';
+        try { const r = await mandar('configurar', { parte, ...Object.fromEntries(Object.entries(ler).map(([k, v]) => [k, v()])) }); await saberBot(); desenharAbas(); await contarResposta(r); } catch (x) { console.error(x); if (x.message === 'sessao') return sair(); e.textContent = x.aviso || mensagem(x); }
+        ok.disabled = false;
+      };
+    };
+    d.ontoggle = () => { if (d.open) d.preencher(); };
+    return d;
+  }
+  /* A semana (de segunda a domingo) ou o mês, à meia-noite de Brasília. Igual a bot/regras.mjs. */
+  function periodo(tipo, atras) {
+    const hoje = hojeUTC(), d = new Date(hoje), mes = (n) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1), seg = hoje - ((d.getUTCDay() + 6) % 7) * DIA;
+    const [de, ate] = tipo === 'mes' ? [mes(-atras), mes(1 - atras)] : [seg - 7 * atras * DIA, seg + 7 * (1 - atras) * DIA];
+    return { de: de + 3 * HORA, ate: ate + 3 * HORA };
+  }
+
   function linhaAusencia(a) {
     const c = contaDe(a.mid), s = sitAusencia(a), nome = c ? nomeDe(c) : 'Conta removida', sozinha = s === 'aprovada' && a.situacao === 'analise';
     const responder = (situacao) => (b) => fazer(b, () => pedir('PATCH', `ausencias/${a.mid}/${a.id}`, { situacao, por: eu.usuario }), situacao === 'aprovada' ? 'Ausência aprovada.' : 'Ausência recusada.');
@@ -263,7 +432,8 @@
     const mostra = () => { const s = p ? Math.max(0, Math.floor(tempo(p) / 1000)) : 0; r.textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':'); };
     mostra(); if (p && !para) tick = setInterval(mostra, 1000);
     e.append(r, el('p', '', !p ? 'Ponto fechado' : para ? 'Ponto pausado' : `Em serviço desde ${diaHora(p.inicio)}`));
-    const b = (t, on, cls, aviso, corpo) => { const x = botao(t, (bt) => fazer(bt, () => pedir('PATCH', '', corpo()), aviso), cls); x.disabled = !on; return x; };
+    const b = (t, on, cls, aviso, corpo) => {
+      const soSite = () => pedir('PATCH', '', corpo()), x = botao(t, (bt) => fazer(bt, async () => { if (pode.militar) return (await mandar('ponto', { qual: t.toLowerCase() }, soSite))?.texto; await soSite(); }, aviso), cls); x.disabled = !on; return x; };
     a.append(
       b('Iniciar', !p, 'verde', 'Ponto iniciado.', () => { const id = novoId(); return { [`pontos/${M}/${id}`]: { inicio: AGORA, origem: 'site' }, [`emServico/${M}`]: id, [`ultimo/${M}`]: AGORA }; }),
       b('Pausar', p && !para, '', 'Ponto pausado.', () => ({ [`pontos/${M}/${p.id}/pausas/p${lista(p.pausas).length}`]: { de: AGORA } })),
@@ -273,10 +443,16 @@
   }
 
   /* ---------- navegação ---------- */
-  const ABAS = { painel: 'Painel', blacklist: 'Blacklist', advertencias: 'Advertências', ausencias: 'Ausências', ponto: 'Bate-ponto', tags: 'Registro de tags', contas: 'Contas' };
-  const minhasAbas = () => (eu.cargo === 'admin' ? Object.keys(ABAS) : eu.cargo === 'corregedor' ? Object.keys(ABAS).filter((a) => a !== 'contas') : ['ponto', 'ausencias', 'advertencias']);
-  const FONTES = { painel: ['emServico'], blacklist: ['blacklist'], advertencias: ['advertencias'], ponto: ['pontos'], tags: ['tags'] };
-  const fontes = (a) => (chefia() ? ['contas', 'ausencias', ...(FONTES[a] || [])] : [`${{ ponto: 'pontos' }[a] || a}/${eu.id}`]);
+  const ABAS = { painel: 'Painel', blacklist: 'Blacklist', advertencias: 'Advertências', ausencias: 'Ausências', ponto: 'Bate-ponto', horas: 'Ranking e horas', reunioes: 'Reuniões', desligamento: 'Desligamento', tags: 'Registro de tags', contas: 'Contas', config: 'Configurações' };
+  const MANDA = { reunioes: () => pode.marcar, desligamento: () => pode.comando, config: () => pode.admin || eu.cargo === 'admin', contas: () => eu.cargo === 'admin' };   // as que dependem do cargo no Discord ou de ser o admin
+  const minhasAbas = () => (chefia() ? Object.keys(ABAS) : ['ponto', 'ausencias', 'advertencias', 'reunioes']).filter((a) => !MANDA[a] || MANDA[a]());
+  function desenharAbas() {
+    if ([...$('abas').children].map((b) => b.dataset.area).join() === minhasAbas().join()) return;
+    $('abas').replaceChildren(...minhasAbas().map((a) => { const b = el('button', '', ABAS[a]); b.type = 'button'; b.dataset.area = a; if (a === area) b.setAttribute('aria-current', 'page'); b.onclick = () => abrir(a); return b; }));
+    if (chefia()) contar();
+  }
+  const FONTES = { painel: ['emServico'], blacklist: ['blacklist'], advertencias: ['advertencias'], ponto: ['pontos'], horas: ['pontos', 'emServico'], tags: ['tags'] };
+  const fontes = (a) => (chefia() ? ['contas', 'ausencias', ...(FONTES[a] || [])] : a === 'reunioes' ? [] : [`${{ ponto: 'pontos' }[a] || a}/${eu.id}`]);
   async function montar() {
     if (chefia()) { contas = lista(await Vivo.ler('contas')); await Vivo.ler('ausencias'); contar(); }
     return PAGINAS[area]();
@@ -286,7 +462,7 @@
     for (const b of $('abas').children) { if (b.dataset.area === qual) { b.setAttribute('aria-current', 'page'); if (!parado) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else b.removeAttribute('aria-current'); }
     if (!parado) { pg.replaceChildren(el('p', 'sub', 'Carregando...')); history.replaceState(null, '', '#' + qual); }
     try {
-      Vivo.usar(fontes(qual)); if (parado) await Vivo.mudou();
+      Vivo.usar(fontes(qual)); await Promise.all([saberBot(), parado && Vivo.mudou()]); if (v !== vez) return; desenharAbas();
       const nos = await montar();
       if (v !== vez) return;
       pg.replaceChildren(...nos); pg.scrollTop = topo; if ($('c_nome') && qual !== 'contas') ligarMilitar();
@@ -324,7 +500,7 @@
       catch (e) { Auth.sair(); $('login').hidden = false; $('loginErro').textContent = mensagem(e); return; }
     }
     $('login').hidden = true; $('app').hidden = false; $('quem').textContent = eu.nome ? nomeDe(eu) : 'admin';
-    $('abas').replaceChildren(...minhasAbas().map((a) => { const b = el('button', '', ABAS[a]); b.type = 'button'; b.dataset.area = a; b.onclick = () => abrir(a); return b; }));
+    await saberBot().catch((e) => console.error(e)); desenharAbas();
     Vivo.ouvir(agendar, (caiu) => { $('sinc').textContent = caiu ? 'Sem conexão, tentando de novo' : ''; });
     setInterval(() => { if (!document.hidden && !$('dlg').open) atualizar(); }, 60000);   // tempos e prazos contados na tela
     const h = location.hash.slice(1); abrir(minhasAbas().includes(h) ? h : minhasAbas()[0]);

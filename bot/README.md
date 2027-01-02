@@ -26,7 +26,7 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 
 ## Regras
 
-- **Ponto:** só nas calls de patrulhamento. Quem sai da call com o ponto aberto, mesmo pausado, tem 5 minutos para voltar ou fechar. Depois ele fecha sozinho, com fim na hora da saída. Se o bot estava desligado, vale a última hora em que ele estava ligado. Pontos abertos pelo site não conferem a call.
+- **Ponto:** só nas calls de patrulhamento. Quem sai da call com o ponto aberto, mesmo pausado, tem 5 minutos para voltar ou fechar. Depois ele fecha sozinho, com fim na hora da saída. Se o bot estava desligado, vale a última hora em que ele estava ligado. Pelo site vale o mesmo, porque o site manda o bot fazer. Só os pontos feitos no site com o bot desligado, ou por quem ele não achou no servidor, não conferem a call.
 - **Horas à mão:** cada ajuste é um registro em `pontos`, com `ajuste` em milissegundos, quem fez e o motivo. Conta no dia em que foi feito.
 - **Zerar:** os pontos vão para `corregedoria/pontosArquivo`, e dá para desfazer o último zeramento. Quem está em serviço continua, contando do zero. A conta dos 3 dias sem ponto não muda.
 - **72 h sem ponto:** o aviso sai com 3 dias e repete a cada dia. Conta do último ponto, da volta da última ausência ou da primeira vez que o bot viu a pessoa com o cargo de militar, o que for mais recente.
@@ -35,8 +35,20 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 - **Conta:** o nome, o posto e o RG vêm do apelido, `[POSTO] Nome [RG]`. Se já existe conta no site com o RG, o bot usa essa; se não, cria uma sem senha. Para essa pessoa entrar no site, o admin usa "Trocar senha" em Contas.
 - **Um servidor só:** o bot atende o primeiro servidor em que entrar. Ao ser removido, a configuração é apagada e ele passa para o outro, se já tiver sido convidado.
 
+## Ordens do site
+
+O site da Corregedoria manda o bot fazer no servidor o mesmo que os comandos, menos a `/tag`.
+
+- O site grava a ordem em `corregedoria/ordens/<conta>/<id>`. O bot recebe na hora, por um canal aberto com o banco, e chama a mesma função do comando em nome do membro do Discord que é dono da conta. Depois grava a `resposta`, que o site mostra.
+- O dono é o membro já ligado à conta ou, se ela nunca foi ligada, o único com o RG dela no apelido. O admin do site escolhe quem é na aba Configurações.
+- **Quem pode:** o que os cargos da pessoa no Discord permitem. Comando, horas e configuração exigem também uma conta de corregedor ou o admin. O bot publica isso em `corregedoria/poderes`, as regras do banco recusam ordens de quem não pode, e o bot confere de novo antes de cumprir.
+- **Uma vez só:** as regras deixam pegar cada ordem uma vez. Com mais de 1 minuto, ela não é cumprida. Se o bot não pega em 8 segundos, o site retira a ordem.
+- `corregedoria/servidor` (membros, calls e reuniões) e `corregedoria/servidorAdmin` (canais, cargos e configuração) são cópias do que há no Discord, para o site mostrar as escolhas. Só quem precisa consegue ler.
+- Ordem nova: entra em `ORDENS`, em `site.mjs`, e nos tipos de `ordens`, em `firebase-regras.json`.
+
 ## Arquivos
 
+- `site.mjs`: as ordens do site.
 - `index.mjs`: liga o bot e distribui comandos, formulários e botões.
 - `ponto.mjs`, `pedidos.mjs`, `punicoes.mjs`, `reunioes.mjs`, `config.mjs`: cada parte.
 - `regras.mjs`: contas de datas e horas. As de ausência e ponto repetem `corregedoria/js/sistema.js`; mude nos dois.

@@ -90,6 +90,7 @@ A pasta `corregedoria/` é outro site, em https://corregedoria-bope.web.app: pá
 - **Tags:** pedir e aprovar é só no Discord, pelo bot, que grava em `tags/<id>` (`criado`, `nome`, `rg`, `discord`, `situacao`, `por`, `origem`). O site só mostra, e as regras não deixam ninguém gravar por ele.
 - **Ao vivo:** as listas do Sistema se atualizam sozinhas (`Vivo`, em `js/base.js`), sem apagar o que está sendo digitado. Cada tela abre até 3 canais com o banco, e o plano grátis aceita 100 ao mesmo tempo, somando com a DIE.
 - **Imagens:** desenhadas no navegador (`js/atos.js`).
+- **Ordens para o bot:** blacklist, advertência, ausência, licença, ponto, horas, reunião, desligamento e configuração passam pelo bot, que faz no Discord o mesmo que o comando (`ordem`, em `js/sistema.js`). Cada um só manda o que os seus cargos no Discord permitem. Sem o bot, a maioria ainda pode ser registrada só no site. Detalhes em `bot/README.md`.
 - **Bot do Discord:** fica em `bot/`, com README próprio. Lê e grava nos mesmos lugares, com a conta `bot`. Cada registro tem `origem`: `site` ou `bot`. Militares sem conta no site ganham uma, sem senha, no primeiro uso do bot.
 
 ## Publicação
