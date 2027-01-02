@@ -79,12 +79,75 @@ const Auth = {
 /* Lê ou grava em corregedoria/<onde> */
 async function pedir(metodo, onde, corpo, semLogin) {
   const t = semLogin ? '' : '?auth=' + await Auth.token();
+  if (metodo !== 'GET') Vivo.marcar();
   let r;
   try { r = await fetch(`${BANCO}/corregedoria${onde ? '/' + onde : ''}.json${t}`, { method: metodo, cache: 'no-store', body: corpo === undefined ? undefined : JSON.stringify(corpo) }); }
   catch { throw new Error('rede'); }
   if (r.ok) return r.json();
   throw new Error(r.status === 401 || r.status === 403 ? 'negado' : 'servidor');
 }
+
+/* Listas ao vivo: o banco avisa cada mudança por um canal (EventSource), e só o que mudou é baixado.
+   O plano grátis aceita 100 canais ao mesmo tempo: só ficam abertos os da tela em uso, e a aba escondida por 1 minuto fecha os dela. */
+const Vivo = (() => {
+  const fontes = new Map();   // onde -> { dados, es, pronta, espera, timer }
+  let aoMudar = () => {}, aoCair = () => {}, n = 0, marca = 0, dormindo = false, sono, queda;
+  function por(o, [k, ...resto], v) {
+    if (k === undefined) return v;
+    const b = { ...(o && typeof o === 'object' ? o : {}) }, x = por(b[k], resto, v);
+    if (x == null || (typeof x === 'object' && !Object.keys(x).length)) delete b[k]; else b[k] = x;
+    return Object.keys(b).length ? b : null;   // o banco não guarda vazios
+  }
+  const sinal = () => { const ruim = !dormindo && [...fontes.values()].some((f) => f.caiu); clearTimeout(queda); if (ruim) queda = setTimeout(() => aoCair(true), 5000); else aoCair(false); };
+  function chegou(f, dados) { const antes = JSON.stringify(f.dados), novo = f.carregou; f.dados = dados; f.carregou = true; f.ok(); if (novo && JSON.stringify(dados) !== antes) { n++; aoMudar(); } }
+  async function ligar(onde, f) {
+    clearTimeout(f.timer);
+    const cai = (es) => {
+      if (f.es !== es || fontes.get(onde) !== f || dormindo) return;
+      es?.close(); f.es = null; f.caiu = true; sinal();
+      f.timer = setTimeout(() => ligar(onde, f), f.espera); f.espera = Math.min(f.espera * 2, 30000);
+      // sem canal logo na abertura: busca uma vez, do jeito comum, para a tela não ficar esperando
+      if (!f.carregou) pedir('GET', onde).then((d) => { if (!f.carregou) chegou(f, d); }, f.erro);
+    };
+    let t;
+    try { t = await Auth.token(); } catch (e) { if (e.message === 'sessao') f.erro(e); return cai(f.es); }
+    if (fontes.get(onde) !== f || dormindo || f.es) return;
+    const es = f.es = new EventSource(`${BANCO}/corregedoria/${onde}.json?auth=${t}`);
+    const recebe = (e, juntar) => {
+      if (f.es !== es) return;
+      const { path, data } = JSON.parse(e.data), p = path.split('/').filter(Boolean);
+      let d = f.dados;
+      if (juntar) for (const [k, v] of Object.entries(data)) d = por(d, [...p, ...k.split('/')], v); else d = por(d, p, data);
+      f.espera = 1000; f.caiu = false; sinal(); chegou(f, d);
+    };
+    es.addEventListener('put', (e) => recebe(e, false)); es.addEventListener('patch', (e) => recebe(e, true));
+    for (const x of ['auth_revoked', 'cancel', 'error']) es.addEventListener(x, () => cai(es));
+  }
+  const desligar = (f) => { clearTimeout(f.timer); f.es?.close(); f.es = null; };
+  /* Diz quais listas a tela usa: abre as que faltam e fecha as outras */
+  function usar(quais) {
+    for (const [onde, f] of fontes) if (!quais.includes(onde)) { fontes.delete(onde); desligar(f); }
+    for (const onde of quais) if (!fontes.has(onde)) {
+      const f = { dados: null, espera: 1000 }; f.pronta = new Promise((ok, no) => { f.ok = ok; f.erro = no; }); f.pronta.catch(() => {});
+      fontes.set(onde, f); ligar(onde, f);
+    }
+    sinal();
+  }
+  document.addEventListener('visibilitychange', () => {
+    clearTimeout(sono);
+    if (document.hidden) sono = setTimeout(() => { dormindo = true; fontes.forEach(desligar); sinal(); }, 60000);
+    else if (dormindo) { dormindo = false; fontes.forEach((f, onde) => { f.espera = 1000; ligar(onde, f); }); }
+  });
+  addEventListener('online', () => { if (!dormindo) fontes.forEach((f, onde) => { if (!f.es) { f.espera = 1000; ligar(onde, f); } }); });
+  return {
+    usar, agora: (onde) => fontes.get(onde)?.dados ?? null,
+    async ler(onde) { const f = fontes.get(onde); await f.pronta; return f.dados; },
+    marcar() { marca = n; },
+    /* Depois de gravar, espera o aviso do banco, para a tela já sair com a mudança */
+    async mudou() { for (let i = 0; i < 30 && n === marca; i++) await new Promise((ok) => setTimeout(ok, 50)); },
+    ouvir(mudar, cair) { aoMudar = mudar; aoCair = cair; },
+  };
+})();
 const mensagem = (e) => ({ negado: 'O banco recusou. Atualize a página e tente de novo.', sessao: 'Sua sessão terminou. Entre de novo.', muitas: 'Muitas tentativas. Espere um pouco e tente de novo.' })[e.message] || SEM_BANCO;
 
 let toastT;
