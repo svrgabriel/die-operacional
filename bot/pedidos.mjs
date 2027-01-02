@@ -93,10 +93,10 @@ export async function licenca(i) {
 /* ---------- tag de recruta ---------- */
 const LIMITE = 32;   // do apelido, no Discord
 const SIM = '✅', NAO = '❌';   // as reações que respondem o pedido
-const semTag = (m) => { if (temCargo(m, 'recruta') || temCargo(m, 'militar')) throw new Aviso('Você já tem a tag.'); };
-export const formTag = (i) => { semTag(i.member); return formulario('tag', 'Pedir a tag de recruta', [texto('nome', 'Nome do personagem', { max: 26, exemplo: 'Wiper Ferreira' }), texto('rg', 'RG', { max: 8, exemplo: '20144' })]); };
+/* Qualquer pessoa do servidor pode pedir, com ou sem cargo. Quem decide é o comando. */
+export const formTag = () => formulario('tag', 'Pedir a tag de recruta', [texto('nome', 'Nome do personagem', { max: 26, exemplo: 'Nome Sobrenome' }), texto('rg', 'RG', { max: 8, exemplo: '00000' })]);
 export async function tag(i) {
-  semTag(i.member); precisa('recruta');
+  precisa('recruta');
   const c = await canal('tags'), nome = campo(i, 'nome').replace(/[[\]]/g, '').trim(), rg = campoRG(i), novo = apelido({ posto: 'RCT', nome, rg });
   if (!nome) throw new Aviso('Escreva o nome do personagem.');
   if (novo.length > LIMITE) throw new Aviso(`O apelido ficaria com ${novo.length} letras, e o Discord só aceita ${LIMITE}. Abrevie o nome: com esse RG cabem ${LIMITE - 8 - rg.length}.`);
@@ -113,7 +113,7 @@ export async function tag(i) {
     await gravar(onde, { nome, rg, discord: i.user.username, situacao: 'analise', criado: AGORA, origem: 'bot' });
     let msg;
     try {
-      msg = await postar(c, { content: [`**Pedido de tag de recruta** de <@${i.user.id}> (${i.user.username})`, `Apelido: \`${novo}\``, preso && `⛔ **Este RG está na blacklist** (${preso.nome}): ${preso.motivo}`, dono && `⚠️ Este RG já é de ${apelido(dono)}.`, `Reaja com ${SIM} para aprovar ou ${NAO} para recusar. ${cmd.texto}`].filter(Boolean).join('\n'),
+      msg = await postar(c, { content: [`**Pedido de tag de recruta** de <@${i.user.id}> (${i.user.username})`, `Apelido: \`${novo}\``, preso && `⛔ **Este RG está na blacklist** (${preso.nome}): ${preso.motivo}`, dono && `⚠️ Este RG já é de ${apelido(dono)}.`, (temCargo(i.member, 'recruta') || temCargo(i.member, 'militar')) && `⚠️ Esta pessoa já tem cargo na corporação. O apelido atual é \`${i.member.displayName}\`.`, `Reaja com ${SIM} para aprovar ou ${NAO} para recusar. ${cmd.texto}`].filter(Boolean).join('\n'),
         allowedMentions: { roles: cmd.roles } });
     } catch (e) { await mudar({ [`${onde}/situacao`]: 'recusada', [`${onde}/por`]: 'bot, falha no envio' }); throw e; }
     const ref = { id, canal: c.id, msg: msg.id };
@@ -139,7 +139,7 @@ function responderTag(m, quem, sim) {
   });
 }
 /* Recebe a reação direto do Discord, porque o bot não guarda as mensagens. Só conta a de quem é do comando. */
-export async function reagiu({ guild_id, user_id, channel_id, message_id, emoji }) {
+export async function reagiu({ guild_id, user_id, channel_id, message_id, emoji }, avisar = true) {
   if (guild_id !== estado.servidor || user_id === cliente.user.id || ![SIM, NAO].includes(emoji.name)) return;
   const quem = Object.keys(estado.tags).find((d) => estado.tags[d].msg === message_id); if (!quem) return;
   const m = await servidor().members.fetch(user_id).catch(() => null);
@@ -147,14 +147,15 @@ export async function reagiu({ guild_id, user_id, channel_id, message_id, emoji 
   try { await responderTag(m, quem, emoji.name === SIM); }
   catch (e) {
     console.error('tag', e);
+    if (!avisar) return;
     const t = e instanceof Aviso ? e.message : 'Algo deu errado ao responder o pedido.';
     await servidor().channels.cache.get(channel_id)?.send({ content: `<@${user_id}> ${t} Depois, tire a sua reação e coloque de novo.`, allowedMentions: { users: [user_id] } }).catch((x) => console.error('aviso da tag:', x.message));
   }
 }
-/* As reações feitas com o bot desligado */
+/* De 10 em 10 minutos: as reações feitas com o bot desligado e as que não deram certo. Não repete o aviso no canal. */
 export async function conferirTags() {
   for (const { canal: c, msg } of Object.values(estado.tags)) for (const nome of [SIM, NAO]) {
     const us = await cliente.rest.get(`/channels/${c}/messages/${msg}/reactions/${encodeURIComponent(nome)}`).catch((e) => { if (e.code !== 10008) console.error('reações:', e.message); return []; });   // 10008: mensagem apagada
-    for (const u of us) await reagiu({ guild_id: estado.servidor, user_id: u.id, channel_id: c, message_id: msg, emoji: { name: nome } });
+    for (const u of us) await reagiu({ guild_id: estado.servidor, user_id: u.id, channel_id: c, message_id: msg, emoji: { name: nome } }, false);
   }
 }

@@ -31,7 +31,7 @@ export function lerData(texto, agora = Date.now()) {
   return t !== null && t < hoje ? de(ano + 1) : t;
 }
 
-/* "[1ºSGT] Gustavo Viena [1202]" */
+/* "[POSTO] Nome Sobrenome [00000]" */
 export function lerApelido(apelido) {
   const m = apelido.match(/^\s*\[([^\]]{1,30})\]\s*(.{1,40}?)\s*\[\s*(\d{1,8})\s*\]\s*$/);
   return m && { posto: m[1].trim(), nome: m[2].trim(), rg: m[3] };

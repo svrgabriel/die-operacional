@@ -58,7 +58,7 @@ export const contaDe = (m) => trava('contas', async () => {
     if (!c.uid && a && apelido(a) !== apelido(c) && !ativas.some((x) => x.id !== c.id && x.rg === a.rg)) { await mudar({ [`contas/${c.id}/nome`]: a.nome, [`contas/${c.id}/rg`]: a.rg, [`contas/${c.id}/posto`]: a.posto }); return { ...c, ...a }; }
     return c;
   }
-  if (!a) throw new Aviso('Seu apelido no servidor precisa estar neste formato: `[POSTO] Nome [RG]`. Exemplo: `[RCT] Wiper Ferreira [20144]`.');
+  if (!a) throw new Aviso('Seu apelido no servidor precisa estar neste formato: `[POSTO] Nome [RG]`. Exemplo: `[RCT] Nome Sobrenome [00000]`.');
   const mesma = ativas.find((x) => x.rg === a.rg);
   if (mesma) {
     const dono = Object.keys(estado.discord).find((d) => estado.discord[d] === mesma.id);
