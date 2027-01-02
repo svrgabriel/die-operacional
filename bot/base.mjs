@@ -25,6 +25,7 @@ const NOMES = {
   reuniao: ['reuniao', 'o canal dos avisos de reunião'], esperados: ['reuniao', 'os cargos esperados nas reuniões'],
   fotos: ['fotos', 'o canal das fotos'], conferir: ['fotos', 'o canal da conferência das fotos'],
   upamento: ['upamento', 'o canal do upamento'], promocoes: ['upamento', 'o canal do boletim de promoção'],
+  rebaixamento: ['rebaixamento', 'o canal do rebaixamento'], boletimBaixa: ['rebaixamento', 'o canal do comunicado de rebaixamento'],
   militar: ['cargos', 'o cargo de militar'], recruta: ['cargos', 'o cargo de recruta'], comando: ['cargos', 'o cargo do comando'],
 };
 export function precisa(chave) {
