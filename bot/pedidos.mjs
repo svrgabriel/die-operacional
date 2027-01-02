@@ -129,10 +129,9 @@ function responderTag(m, quem, sim) {
     const novo = apelido({ posto: 'RCT', ...p }), situacao = sim && recruta ? 'aprovada' : 'recusada';
     const dono = quem === servidor().ownerId;   // o Discord não deixa nenhum bot mudar o apelido do dono do servidor
     if (situacao === 'aprovada') {
-      const cargo = precisa('recruta')[0];
       const onde = 'Em Configurações do servidor > Cargos, o cargo do bot precisa ficar acima de';
-      try { await recruta.roles.add(cargo); } catch (e) { console.error(e); throw new Aviso(`Não consegui dar o cargo <@&${cargo}> para <@${quem}>. ${onde} <@&${cargo}> e ter a permissão "Gerenciar cargos".`); }
-      if (!dono) try { await recruta.setNickname(novo); } catch (e) { console.error(e); throw new Aviso(`Dei o cargo, mas não consegui mudar o apelido de <@${quem}>. ${onde} <@&${recruta.roles.highest.id}>, que é o maior cargo dessa pessoa, e ter a permissão "Gerenciar apelidos".`); }
+      for (const cargo of precisa('recruta')) try { await recruta.roles.add(cargo); } catch (e) { console.error(e); throw new Aviso(`Não consegui dar o cargo <@&${cargo}> para <@${quem}>. ${onde} <@&${cargo}> e ter a permissão "Gerenciar cargos".`); }
+      if (!dono) try { await recruta.setNickname(novo); } catch (e) { console.error(e); throw new Aviso(`Dei a tag, mas não consegui mudar o apelido de <@${quem}>. ${onde} <@&${recruta.roles.highest.id}>, que é o maior cargo dessa pessoa, e ter a permissão "Gerenciar apelidos".`); }
     }
     await mudar({ [`tags/${ref.id}/situacao`]: situacao, [`tags/${ref.id}/por`]: por, [`bot/tags/${quem}`]: null }); delete estado.tags[quem];
     await trocar(ref, `**Pedido de tag de recruta** de <@${quem}>\nApelido: \`${novo}\`\n${situacao === 'aprovada' ? '✅ **Aprovado**' : '❌ **Recusado**'} por ${por}${recruta ? '.' : ', porque a pessoa saiu do servidor.'}${dono && situacao === 'aprovada' ? '\n⚠️ O apelido não mudou: é o dono do servidor, e o Discord não deixa bots mudarem o apelido do dono. Só a própria pessoa pode mudar.' : ''}`);
