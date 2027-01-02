@@ -25,11 +25,12 @@ const COMANDOS = [
   comando('painel', 'Colocar o painel do bate-ponto em um canal', soAdmin),
   comando('comandos', 'Ver os comandos do bot', (c) => c.addSubcommand((s) => s.setName('corregedoria').setDescription('Lista os comandos, o que cada um faz e quem pode usar'))),
   comando('make', 'Criar o que o bot precisa no servidor', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('bate-ponto').setDescription('Cria ou reaproveita o canal do bate-ponto, com os botões')); }),
-  comando('configurar', 'Escolher os canais e cargos que o bot usa', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('canais').setDescription('Calls de patrulhamento, avisos, ausências, punições e tags')); c.addSubcommand((s) => s.setName('cargos').setDescription('Militar, recruta, comando e quem vê os pontos')); c.addSubcommand((s) => s.setName('reuniao').setDescription('Canal dos avisos, cargos esperados e quem pode marcar')); c.addSubcommand((s) => s.setName('advertencias').setDescription('Os cargos que cada advertência entrega')); }),
+  comando('configurar', 'Escolher os canais e cargos que o bot usa', (c) => { soAdmin(c); c.addSubcommand((s) => s.setName('canais').setDescription('Calls de patrulhamento, avisos, ausências, punições e tags')); c.addSubcommand((s) => s.setName('cargos').setDescription('Militar, recruta, comando e quem vê os pontos')); c.addSubcommand((s) => s.setName('reuniao').setDescription('Canal dos avisos, cargos esperados e quem pode marcar')); c.addSubcommand((s) => s.setName('advertencias').setDescription('Cargo de cada gravidade e canal da mensagem')); c.addSubcommand((s) => s.setName('quantidade').setDescription('Cargo da 1ª, 2ª, 3ª advertência…').addStringOption((o) => o.setName('de').setDescription('Quais advertências contar').setRequired(true).addChoices({ name: 'Leves', value: 'leve' }, { name: 'Médias', value: 'media' }, { name: 'Graves', value: 'grave' }, { name: 'Todas somadas', value: 'todas' }))); }),
 ];
+const parteDe = (i) => { const s = i.options.getSubcommand(); return s === 'quantidade' ? 'quantidade-' + i.options.getString('de') : s; };
 const FORMULARIOS = {
   tag: formTag, ausencia: formAusencia, pontos: formPontos, licenca: formLicenca, blacklist: formBlacklist, painel: formPainel, reuniao: formReuniao,
-  advertencia: (i) => formAdvertencia(i, i.options.getSubcommand()), configurar: (i) => formConfig(i, i.options.getSubcommand()),
+  advertencia: (i) => formAdvertencia(i, i.options.getSubcommand()), configurar: (i) => formConfig(i, parteDe(i)),
 };
 /* /comandos corregedoria. Comando novo entra aqui também. */
 const LISTA = [
@@ -38,7 +39,7 @@ const LISTA = [
   ['Quem vê os pontos de todos', ['`/pontos`: mostra os pontos de um militar ou o total de todos.']],
   ['Comando', ['`/licenca`: registra a ausência de um militar, já aprovada.', '`/advertencia leve`, `media` ou `grave`: aplica uma advertência, entrega o cargo dela e posta a imagem.', '`/blacklist`: inclui alguém na blacklist e posta a imagem.', 'Também responde os pedidos de ausência, pelos botões, e de tag, pelas reações.']],
   ['Quem pode marcar reuniões', ['`/reuniao`: marca uma reunião e, 15 minutos depois do horário, recebe no privado a lista de faltas.']],
-  ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando e quem vê os pontos.', '`/configurar reuniao`: escolhe o canal dos avisos, os cargos esperados e quem pode marcar.', '`/configurar advertencias`: escolhe os cargos que cada advertência entrega.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar todos os outros comandos de cima, menos a `/ausencia`, que é só de militares.']],
+  ['Administradores', ['`/configurar canais`: escolhe as calls de patrulhamento e os canais que o bot usa.', '`/configurar cargos`: escolhe os cargos de militar, recruta, comando e quem vê os pontos.', '`/configurar reuniao`: escolhe o canal dos avisos, os cargos esperados e quem pode marcar.', '`/configurar advertencias`: escolhe o cargo de cada gravidade e o canal da mensagem.', '`/configurar quantidade`: escolhe o cargo da 1ª, da 2ª, da 3ª advertência e assim por diante.', '`/make bate-ponto`: cria ou reaproveita o canal do bate-ponto, com os botões.', '`/painel`: põe os botões do ponto em outro canal.', 'Também podem usar todos os outros comandos de cima, menos a `/ausencia`, que é só de militares.']],
 ];
 const comandos = () => ({ embeds: [new EmbedBuilder().setColor(VERMELHO).setTitle('Comandos da Corregedoria').addFields(LISTA.map(([name, ls]) => ({ name, value: ls.join('\n') })))] });
 const DIRETOS = { make: criarCanalPonto, comandos };   // os que não precisam de formulário
@@ -53,7 +54,7 @@ cliente.on(Events.InteractionCreate, async (i) => {
       const direto = DIRETOS[i.commandName];
       if (direto) { await i.deferReply({ flags: MessageFlags.Ephemeral }); await i.editReply(so(await direto(i))); return; }
       try { await i.showModal(FORMULARIOS[i.commandName](i)); }
-      catch (e) { if (e instanceof Aviso || i.commandName !== 'configurar') throw e; console.error(e); await i.showModal(formConfig(i, i.options.getSubcommand(), false)); }
+      catch (e) { if (e instanceof Aviso || i.commandName !== 'configurar') throw e; console.error(e); await i.showModal(formConfig(i, parteDe(i), false)); }
       return;
     }
     const [nome, ...resto] = (i.customId || '').split(':'), fn = (i.isModalSubmit() ? ENVIOS : i.isButton() ? BOTOES : {})[nome];

@@ -58,45 +58,75 @@ export function formAdvertencia(i, grau) {
     ...(grau === 'grave' ? [new LabelBuilder().setLabel('Exoneração imediata').setDescription('Marque se a conduta foi comprovada e a pessoa será exonerada').setCheckboxComponent(new CheckboxBuilder().setCustomId('exoneracao'))] : []),
     campoAssina(i.member)]);
 }
-/* Entrega os cargos escolhidos em /configurar advertencias. Devolve o que o comando precisa saber: a advertência já está registrada, então uma falha aqui não a desfaz.
-   Em bot/punidos fica o que tirar quando a advertência sair: só os cargos que a pessoa ainda não tinha. */
-const darCargos = (m, grau, mid, rg) => trava('cargos:' + m.id, async () => {
-  const ids = estado.config[grau] || [], falhas = [];
-  if (!ids.length) return `\nNenhum cargo foi entregue, porque falta escolher o da advertência ${INFRACOES[grau].nome.toLowerCase()} em \`/configurar advertencias\`.`;
-  const antes = estado.punidos[m.id] || {}, dele = Object.values(antes).flatMap((p) => p.cargos);
-  const cargos = [...new Set([...(antes[grau]?.cargos || []), ...ids.filter((id) => dele.includes(id) || !m.roles.cache.has(id))])];
-  if (cargos.length) {
-    const p = { mid, rg, cargos };
-    estado.punidos[m.id] = { ...antes, [grau]: p };
-    await mudar({ [`bot/punidos/${m.id}/${grau}`]: p }).catch((e) => console.error('punidos:', e.message));
-  }
-  for (const id of ids) try { await m.roles.add(id); } catch (e) { console.error('cargo da advertência:', e.message); falhas.push(id); }
-  const dados = ids.filter((id) => !falhas.includes(id));
-  return (dados.length ? `\n${dados.length > 1 ? 'Cargos entregues' : 'Cargo entregue'}: ${citar(dados)}.` : '')
-    + (falhas.length ? `\n⚠️ Não consegui dar ${citar(falhas)}. Entregue à mão. ${ACIMA}` : '');
-});
+/* ---------- cargos das advertências ---------- */
 const citar = (ids) => ids.map((id) => `<@&${id}>`).join(', ');
 const ACIMA = 'Em Configurações do servidor > Cargos, o cargo do bot precisa ficar acima, com a permissão "Gerenciar cargos".';
-/* De 10 em 10 minutos: o admin excluiu a advertência no site. O cargo sai se não sobrou outra da mesma gravidade. */
+/* Os cargos para n advertências de um grau ou de "todas". Com cargos por quantidade, vale o do número atual (ou o maior abaixo dele); sem eles, o da gravidade. */
+function cargosDe(grau, n) {
+  const passos = [1, 2, 3, 4, 5].map((x) => estado.config[grau + x] || []);
+  if (!passos.some((p) => p.length)) return n ? estado.config[grau] || [] : [];
+  return passos.slice(0, n).findLast((p) => p.length) || [];
+}
+const contar = (as, grau) => as.filter((a) => a.grau === grau).length;
+const desejados = (as) => [...new Set([...Object.keys(INFRACOES).flatMap((g) => cargosDe(g, contar(as, g))), ...cargosDe('todas', as.length)])];
+const registradas = async () => Object.entries(await ler('advertencias') || {}).flatMap(([mid, l]) => lista(l).map((a) => ({ ...a, mid })));
+const dela = (todas, mid, rg) => todas.filter((a) => a.rg === rg || (a.mid === mid && mid !== 'externo'));
+/* bot/punidos/<discord>: mid e rg de quem levou, "cargos" que o bot deu (a pessoa não tinha antes, e por isso ele pode tirar) e "quer", o que valia na última vez.
+   Antes era um registro por gravidade. */
+const guardado = (p) => (!p || p.rg ? p : Object.values(p).reduce((t, x) => ({ mid: x.mid, rg: x.rg, cargos: [...new Set([...(t.cargos || []), ...(x.cargos || [])])] }), {}));
+async function guardar(uid, p) {
+  if (p) estado.punidos[uid] = p; else delete estado.punidos[uid];
+  await mudar({ [`bot/punidos/${uid}`]: p || null });
+}
+/* Deixa a pessoa só com os cargos que as advertências ativas pedem */
+async function acertar(m, antes, mid, rg, ativas) {
+  const quer = desejados(ativas), tinha = antes?.cargos || [], novos = quer.filter((id) => !m.roles.cache.has(id)), falhas = [], presos = [], tirados = [];
+  const cargos = [...new Set([...tinha, ...novos])];
+  await guardar(m.id, { ...antes, mid, rg, cargos });   // antes de mexer: se o bot cair no meio, ele sabe o que tirar
+  for (const id of novos) try { await m.roles.add(id); } catch (e) { console.error('dar cargo:', e.message); falhas.push(id); }
+  for (const id of cargos.filter((x) => !quer.includes(x))) try { await m.roles.remove(id); tirados.push(id); } catch (e) { if (e.code !== 10011) { console.error('tirar cargo:', e.message); presos.push(id); } }   // 10011: cargo apagado
+  const ficam = cargos.filter((id) => quer.includes(id) || presos.includes(id)), ruim = falhas.length + presos.length > 0;
+  // Com falha, "quer" fica de fora, e a próxima volta tenta de novo
+  await guardar(m.id, ativas.length || ficam.length ? { mid, rg, cargos: ficam, ...(ruim ? { avisou: true } : { quer }) } : null);
+  return { quer, falhas, presos, tirados };
+}
+const problema = ({ falhas, presos }) => [falhas.length && `Não consegui dar ${citar(falhas)}.`, presos.length && `Não consegui tirar ${citar(presos)}.`].filter(Boolean).join(' ');
+/* Logo depois de registrar. Uma falha aqui não desfaz a advertência: o comando só fica sabendo. */
+const cargosNaHora = (m, mid, rg) => trava('cargos:' + m.id, async () => {
+  try {
+    const r = await acertar(m, guardado(estado.punidos[m.id]), mid, rg, dela(await registradas(), mid, rg)), dados = r.quer.filter((id) => !r.falhas.includes(id));
+    if (!r.quer.length) return '\nNenhum cargo foi entregue, porque falta escolher o dela em `/configurar advertencias` ou `/configurar quantidade`.';
+    return (dados.length ? `\n${dados.length > 1 ? 'Cargos' : 'Cargo'} de advertência: ${citar(dados)}.` : '') + (r.tirados.length ? ` Saiu: ${citar(r.tirados)}.` : '') + (problema(r) ? `\n⚠️ ${problema(r)} Vou continuar tentando. ${ACIMA}` : '');
+  } catch (e) { console.error('cargos da advertência:', e); return '\n⚠️ Não consegui conferir os cargos da advertência. Entregue à mão.'; }
+});
+/* De 10 em 10 minutos: advertência excluída no site, configuração trocada ou cargo que não deu para mexer. Se nada mudou, não toca na pessoa: um cargo tirado à mão continua fora. */
 export async function conferirCargos() {
   const fila = Object.entries(estado.punidos); if (!fila.length) return;
-  const todas = Object.entries(await ler('advertencias') || {}).flatMap(([mid, l]) => lista(l).map((a) => ({ ...a, mid })));
+  const todas = await registradas();
   for (const [uid, visto] of fila) await trava('cargos:' + uid, async () => {
     if (estado.punidos[uid] !== visto) return;   // recebeu outra agora: fica para a próxima volta
-    const vale = ([grau, p]) => todas.some((a) => a.grau === grau && (a.rg === p.rg || (a.mid === p.mid && p.mid !== 'externo')));
-    const saem = Object.entries(visto).filter((x) => !vale(x)); if (!saem.length) return;
-    const ficam = Object.entries(visto).filter(vale), presos = ficam.flatMap(([, p]) => p.cargos);
-    const m = await servidor().members.fetch(uid).catch((e) => { if (e.code === 10007) return null; throw e; });   // 10007: saiu do servidor
-    for (const [grau, p] of saem) {
-      const falhas = [];
-      if (m) for (const id of p.cargos) if (!presos.includes(id)) try { await m.roles.remove(id); } catch (e) { if (e.code !== 10011) { console.error('tirar cargo:', e.message); falhas.push(id); } }   // 10011: cargo apagado
-      if (!falhas.length) { await mudar({ [`bot/punidos/${uid}/${grau}`]: null }); delete visto[grau]; continue; }
-      if (p.avisou) continue;
-      await mudar({ [`bot/punidos/${uid}/${grau}/avisou`]: true }); p.avisou = true;
-      await (await canal('punicoes')).send({ content: `⚠️ A advertência ${INFRACOES[grau].nome.toLowerCase()} de <@${uid}> foi excluída no site, mas não consegui tirar ${citar(falhas)}. Vou continuar tentando. ${ACIMA}`, allowedMentions: { parse: [] } });
-    }
-    if (!Object.keys(visto).length) delete estado.punidos[uid];
+    const p = guardado(visto), ativas = dela(todas, p.mid, p.rg), quer = desejados(ativas), igual = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+    if (!p.avisou && ativas.length && igual(quer, p.quer || [])) return;
+    const m = await servidor().members.fetch({ user: uid, force: true }).catch((e) => { if (e.code === 10007) return null; throw e; });   // 10007: saiu do servidor
+    if (!m) return guardar(uid, null);
+    const r = await acertar(m, p, p.mid, p.rg, ativas);
+    if (problema(r) && !p.avisou) await (await canal('punicoes')).send({ content: `⚠️ As advertências de <@${uid}> mudaram. ${problema(r)} Vou continuar tentando. ${ACIMA}`, allowedMentions: { parse: [] } });
   }).catch((e) => console.error('cargos', uid, e));
+}
+/* O cargo da patente, achado pela sigla no nome: posto "SD" acha "「SD」 Soldado". Sem ele, vai só a sigla. */
+function patente(m, posto) {
+  const limpo = (t) => t.normalize('NFKD').replace(/\p{M}/gu, '').toUpperCase(), partes = (t) => limpo(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
+  const sigla = partes(posto), c = sigla && m.roles.cache.filter((r) => r.id !== m.guild.id && ` ${partes(r.name)} `.includes(` ${sigla} `)).sort((x, y) => y.comparePositionTo(x)).first();
+  return c ? `<@&${c.id}>` : posto;
+}
+/* O texto da advertência, no canal escolhido em /configurar advertencias. É opcional. */
+async function mandarTexto(m, d, ativas) {
+  const id = estado.config.mensagem?.[0]; if (!id) return '';
+  const n = contar(ativas, d.grau), dele = cargosDe(d.grau, n), classe = citar(dele.length ? dele : cargosDe('todas', ativas.length)) || `${n}ª advertência ${INFRACOES[d.grau].nome.toLowerCase()}`;
+  try {
+    await servidor().channels.cache.get(id).send({ content: `⚠️ **ADVERTÊNCIA — BOPE** ⚠️\nQRA: <@${m.id}>\nPassaporte: ${d.rg}\nPatente: ${patente(m, d.posto)}\nClassificação: ${classe}${d.exoneracao ? ' (exoneração imediata)' : ''}\n\n**Motivo**\n${d.infracao}\n\n**Descrição**\n${d.observacao || 'Sem descrição.'}`, allowedMentions: { users: [m.id] } });
+    return `\nA mensagem está em <#${id}>.`;
+  } catch (e) { console.error('texto da advertência:', e.message); return `\n⚠️ Não consegui escrever a mensagem em <#${id}>. Confira se o canal existe e se o bot pode ver e enviar mensagens nele.`; }
 }
 export async function advertencia(i, grau) {
   soChefe(i.member);
@@ -107,8 +137,8 @@ export async function advertencia(i, grau) {
   const d = { ...a, grau, item: n, infracao: g.itens[n - 1], ...(obs && { observacao: obs }), ...(exonera && { exoneracao: true }), ...await lerAssina(i), criado: AGORA, por: quemE(i.member), origem: 'bot' };
   // Quem é militar recebe na própria conta, e assim vê a advertência no site. Os outros ficam em "externo".
   const mid = temCargo(m, 'militar') ? (await contaDe(m)).id : lista(await ler('contas')).find((c) => !c.excluida && c.rg === a.rg)?.id || 'externo';
-  const antes = Object.values(await ler('advertencias') || {}).flatMap(lista).filter((x) => x.rg === a.rg), total = (k) => antes.filter((x) => x.grau === k).length + (k === grau);
-  let cargos;
-  const c = await publicar('advertencia', `advertencias/${mid}/${novoId()}`, d, `<@${u.id}> recebeu uma advertência ${g.nome.toLowerCase()}.\nTotal: leves ${total('leve')}, médias ${total('media')}, graves ${total('grave')}.`, [u.id], async () => { cargos = await darCargos(m, grau, mid, a.rg); });
-  return `Advertência aplicada em <@${u.id}>. A imagem está em <#${c.id}>.${cargos}`;
+  const ativas = [...dela(await registradas(), mid, a.rg), d], total = (k) => contar(ativas, k);
+  let resto;
+  const c = await publicar('advertencia', `advertencias/${mid}/${novoId()}`, d, `<@${u.id}> recebeu uma advertência ${g.nome.toLowerCase()}.\nTotal: leves ${total('leve')}, médias ${total('media')}, graves ${total('grave')}.`, [u.id], async () => { resto = await cargosNaHora(m, mid, a.rg) + await mandarTexto(m, d, ativas); });
+  return `Advertência aplicada em <@${u.id}>. A imagem está em <#${c.id}>.${resto}`;
 }
