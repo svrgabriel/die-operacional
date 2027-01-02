@@ -92,6 +92,7 @@ export async function licenca(i) {
 
 /* ---------- tag de recruta ---------- */
 const LIMITE = 32;   // do apelido, no Discord
+const APAGA_TAG = 5 * 60000;
 /* Qualquer pessoa do servidor pode pedir, com ou sem cargo. Quem decide é o comando. */
 export const formTag = () => formulario('tag', 'Pedir a tag de recruta', [texto('nome', 'Nome do personagem', { max: 26, exemplo: 'Nome Sobrenome' }), texto('rg', 'RG', { max: 8, exemplo: '00000' })]);
 export async function tag(i) {
@@ -135,7 +136,10 @@ function responderTag(m, quem, sim) {
       // O cargo de entrada sai por último. Se não der, a tag vale do mesmo jeito, e a mensagem do pedido conta.
       for (const id of estado.config.tirar || []) if (recruta.roles.cache.has(id)) try { await recruta.roles.remove(id); } catch (e) { if (e.code !== 10011) { console.error('tirar cargo:', e.message); presos.push(`<@&${id}>`); } }   // 10011: cargo apagado
     }
-    await mudar({ [`tags/${ref.id}/situacao`]: situacao, [`tags/${ref.id}/por`]: por, [`bot/tags/${quem}`]: null }); delete estado.tags[quem];
+    // Com algo para o comando resolver à mão, a mensagem fica
+    const some = !presos.length && !(dono && situacao === 'aprovada') && { canal: ref.canal, em: Date.now() + APAGA_TAG };
+    await mudar({ [`tags/${ref.id}/situacao`]: situacao, [`tags/${ref.id}/por`]: por, [`bot/tags/${quem}`]: null, ...(some && { [`bot/apagar/${ref.msg}`]: some }) }); delete estado.tags[quem];
+    if (some) estado.apagar[ref.msg] = some;
     await trocar(ref, `**Pedido de tag de recruta** de <@${quem}>\nApelido: \`${novo}\`\n${situacao === 'aprovada' ? '✅ **Aprovado**' : '❌ **Recusado**'} por ${por}${recruta ? '.' : ', porque a pessoa saiu do servidor.'}${dono && situacao === 'aprovada' ? '\n⚠️ O apelido não mudou: é o dono do servidor, e o Discord não deixa bots mudarem o apelido do dono. Só a própria pessoa pode mudar.' : ''}${presos.length ? `\n⚠️ Não consegui tirar ${presos.join(', ')}. Tire à mão. Para as próximas, em Configurações do servidor > Cargos, deixe o cargo do bot acima, com a permissão "Gerenciar cargos".` : ''}`);
     if (recruta) await privado(quem, situacao === 'aprovada' ? `Sua tag de recruta foi aprovada. ${dono ? `Como você é o dono do servidor, o Discord não me deixa mudar seu apelido. Mude você mesmo para` : 'Seu apelido agora é'} ${novo}` : 'Seu pedido de tag de recruta foi recusado. Fale com o comando.');
   });
@@ -152,6 +156,15 @@ export async function reagiu({ guild_id, user_id, channel_id, message_id, emoji 
     if (!avisar) return;
     const t = e instanceof Aviso ? e.message : 'Algo deu errado ao responder o pedido.';
     await servidor().channels.cache.get(channel_id)?.send({ content: `<@${user_id}> ${t} Depois, tire a sua reação e coloque de novo.`, allowedMentions: { users: [user_id] } }).catch((x) => console.error('aviso da tag:', x.message));
+  }
+}
+/* De 30 em 30 segundos: as mensagens de pedidos respondidos há 5 minutos. O registro continua no site. */
+export async function apagarRespondidas() {
+  for (const [msg, { canal: c, em }] of Object.entries(estado.apagar)) {
+    if (Date.now() < em) continue;
+    try { await cliente.rest.delete(`/channels/${c}/messages/${msg}`); }
+    catch (e) { if (![10003, 10008].includes(e.code)) { console.error('apagar pedido:', e.message); if (Date.now() < em + DIA) continue; } }   // já não existe: esquece. Outro problema: tenta por um dia
+    await mudar({ [`bot/apagar/${msg}`]: null }); delete estado.apagar[msg];
   }
 }
 /* De 10 em 10 minutos: as reações feitas com o bot desligado e as que não deram certo. Não repete o aviso no canal. */
