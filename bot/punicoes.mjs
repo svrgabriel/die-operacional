@@ -1,4 +1,4 @@
-/* /blacklist e /advertencia: formulário, registro no site e imagem no canal */
+/* /blacklist (imagem no canal) e /advertencia (mensagem e cargos). As duas ficam registradas no site. */
 import { CheckboxBuilder, LabelBuilder, StringSelectMenuBuilder, UserSelectMenuBuilder } from 'discord.js';
 import { AGORA, gravar, ler, mudar } from './banco.mjs';
 import { desenhar, INFRACOES } from './atos.mjs';
@@ -17,11 +17,10 @@ async function lerAssina(i) {
   return { assina: m[1], assinaPosto: m[2] };
 }
 /* Primeiro a imagem, depois o banco, por último o canal: se o desenho falhar, nada fica registrado pela metade */
-async function publicar(tipo, onde, d, mensagem, mencoes = [], aoGravar = async () => {}) {
+async function publicar(tipo, onde, d) {
   const c = await canal('punicoes'), png = await desenhar(tipo, { ...d, criado: Date.now() });
   await gravar(onde, d);
-  await aoGravar();
-  try { await c.send({ content: mensagem, files: [{ attachment: png, name: `${tipo}-${d.rg}.png` }], allowedMentions: { users: mencoes } }); }
+  try { await c.send({ files: [{ attachment: png, name: `${tipo}-${d.rg}.png` }] }); }
   catch (e) { console.error(e); throw new Aviso(`O registro foi salvo no site, mas o bot não conseguiu escrever em <#${c.id}>. Confira as permissões dele no canal. A imagem pode ser baixada pelo site.`); }
   return c;
 }
@@ -42,7 +41,7 @@ export async function blacklist(i) {
   return trava('blacklist', async () => {
     const ja = lista(await ler('blacklist')).find((b) => b.rg === rg);
     if (ja) throw new Aviso(`O RG ${rg} já está na blacklist (${ja.nome}).`);
-    const c = await publicar('blacklist', 'blacklist/' + novoId(), d, '');
+    const c = await publicar('blacklist', 'blacklist/' + novoId(), d);
     return `${d.nome} (RG ${rg}) entrou na blacklist. A imagem está em <#${c.id}>.`;
   });
 }
@@ -119,9 +118,9 @@ function patente(m, posto) {
   const sigla = partes(posto), c = sigla && m.roles.cache.filter((r) => r.id !== m.guild.id && ` ${partes(r.name)} `.includes(` ${sigla} `)).sort((x, y) => y.comparePositionTo(x)).first();
   return c ? `<@&${c.id}>` : posto;
 }
-/* O texto da advertência, no canal escolhido em /configurar advertencias. É opcional. */
+/* O texto da advertência, no canal escolhido em /configurar advertencias. A imagem fica só no site. */
 async function mandarTexto(m, d, ativas) {
-  const id = estado.config.mensagem?.[0]; if (!id) return '';
+  const id = estado.config.mensagem?.[0]; if (!id) return '\n⚠️ Nada foi postado no Discord, porque falta escolher o canal da mensagem em `/configurar advertencias`.';
   const n = contar(ativas, d.grau), dele = cargosDe(d.grau, n), classe = citar(dele.length ? dele : cargosDe('todas', ativas.length)) || `${n}ª advertência ${INFRACOES[d.grau].nome.toLowerCase()}`;
   try {
     await servidor().channels.cache.get(id).send({ content: `⚠️ **ADVERTÊNCIA — BOPE** ⚠️\nQRA: <@${m.id}>\nPassaporte: ${d.rg}\nPatente: ${patente(m, d.posto)}\nClassificação: ${classe}${d.exoneracao ? ' (exoneração imediata)' : ''}\n\n**Motivo**\n${d.infracao}\n\n**Descrição**\n${d.observacao || 'Sem descrição.'}`, allowedMentions: { users: [m.id] } });
@@ -138,7 +137,7 @@ export async function advertencia(i, grau) {
   // Quem é militar recebe na própria conta, e assim vê a advertência no site. Os outros ficam em "externo".
   const mid = temCargo(m, 'militar') ? (await contaDe(m)).id : lista(await ler('contas')).find((c) => !c.excluida && c.rg === a.rg)?.id || 'externo';
   const ativas = [...dela(await registradas(), mid, a.rg), d], total = (k) => contar(ativas, k);
-  let resto;
-  const c = await publicar('advertencia', `advertencias/${mid}/${novoId()}`, d, `<@${u.id}> recebeu uma advertência ${g.nome.toLowerCase()}.\nTotal: leves ${total('leve')}, médias ${total('media')}, graves ${total('grave')}.`, [u.id], async () => { resto = await cargosNaHora(m, mid, a.rg) + await mandarTexto(m, d, ativas); });
-  return `Advertência aplicada em <@${u.id}>. A imagem está em <#${c.id}>.${resto}`;
+  await gravar(`advertencias/${mid}/${novoId()}`, d);
+  const cargos = await cargosNaHora(m, mid, a.rg), texto = await mandarTexto(m, d, ativas);
+  return `Advertência aplicada em <@${u.id}> e registrada no site. Total: leves ${total('leve')}, médias ${total('media')}, graves ${total('grave')}.${cargos}${texto}`;
 }

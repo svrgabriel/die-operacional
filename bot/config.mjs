@@ -9,7 +9,7 @@ const CAMPOS = {
     ['patrulha', 'Calls de patrulhamento', 'O ponto só funciona nelas', 25, [ChannelType.GuildVoice, ChannelType.GuildStageVoice]],
     ['aviso', 'Avisos de quem está sem ponto', 'De preferência, um canal fechado', 1, [ChannelType.GuildText]],
     ['ausencias', 'Ausências', 'Onde os pedidos aparecem e são respondidos', 1, [ChannelType.GuildText]],
-    ['punicoes', 'Blacklist e advertências', 'Onde as imagens são postadas', 1, [ChannelType.GuildText]],
+    ['punicoes', 'Blacklist', 'Onde a imagem é postada e sai aviso de problema com cargos', 1, [ChannelType.GuildText]],
     ['tags', 'Pedidos de tag', 'De preferência, um canal só do comando', 1, [ChannelType.GuildText]],
   ],
   cargos: [
