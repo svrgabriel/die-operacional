@@ -12,6 +12,8 @@ const CAMPOS = {
     ['punicoes', 'Blacklist', 'Onde a imagem é postada e sai aviso de problema com cargos', 1, [ChannelType.GuildText]],
     ['tags', 'Pedidos de tag', 'De preferência, um canal só do comando', 1, [ChannelType.GuildText]],
   ],
+  // A sexta do /configurar canais, aberta pelo botão da resposta
+  desligamentos: [['desligamentos', 'Desligamentos', 'Onde a mensagem do /desligamento é postada', 1, [ChannelType.GuildText]]],
   cargos: [
     ['militar', 'Militar', 'Quem bate ponto, pede ausência e é cobrado', 25],
     ['recruta', 'Recruta', 'Os cargos que o /tag entrega, todos de uma vez', 25],
@@ -35,6 +37,7 @@ const CAMPOS = {
   ...Object.fromEntries(Object.entries(GRAUS).map(([g, nome]) => ['quantidade-' + g, [1, 2, 3, 4, 5].map((n) => [g + n, `${n}ª advertência${nome && ' ' + nome}`, n === 5 ? 'E da 5ª em diante' : 'Troca o cargo do número anterior', 25])])),
 };
 const ENTREGA = /^(recruta|tirar|(leve|media|grave|todas)\d?)$/;   // cargos que o bot dá às pessoas
+const CARTAO = ['punicoes', 'reuniao'];   // e em que posta cartões
 const REAGE = ['tags', 'reuniao'];   // canais em que o bot põe reações
 const soAdmin = (m) => { if (!admin(m)) throw new Aviso('Só um administrador pode fazer isso.'); };
 /* marcados=false: sem mostrar o que já está escolhido, caso o Discord recuse */
@@ -55,7 +58,7 @@ export async function configurar(i, parte) {
     if (!tipos && v.includes(servidor().id)) throw new Aviso('Escolha um cargo de verdade, não o @everyone.');
     novo[id] = v; linhas.push(`**${nome}:** ${v.map((x) => (tipos ? `<#${x}>` : `<@&${x}>`)).join(', ') || 'não escolhido'}`);
     for (const x of v) {
-      if (tipos) { const p = servidor().channels.cache.get(x)?.permissionsFor(eu); if (!p?.has(id === 'patrulha' ? ['ViewChannel'] : ['ViewChannel', 'SendMessages', 'AttachFiles', ...(REAGE.includes(id) ? ['AddReactions', 'ReadMessageHistory'] : [])])) alertas.push(`⚠️ O bot não tem acesso a <#${x}>. Libere "Ver canal"${id === 'patrulha' ? '' : ', "Enviar mensagens", "Anexar arquivos"' + (REAGE.includes(id) ? ', "Adicionar reações" e "Ver histórico de mensagens"' : '')} para ele.`); }
+      if (tipos) { const p = servidor().channels.cache.get(x)?.permissionsFor(eu); if (!p?.has(id === 'patrulha' ? ['ViewChannel'] : ['ViewChannel', 'SendMessages', 'AttachFiles', ...(CARTAO.includes(id) ? ['EmbedLinks'] : []), ...(REAGE.includes(id) ? ['AddReactions', 'ReadMessageHistory'] : [])])) alertas.push(`⚠️ O bot não tem acesso a <#${x}>. Libere "Ver canal"${id === 'patrulha' ? '' : ', "Enviar mensagens", "Anexar arquivos"' + (CARTAO.includes(id) ? ', "Inserir links"' : '') + (REAGE.includes(id) ? ', "Adicionar reações" e "Ver histórico de mensagens"' : '')} para ele.`); }
       else if (ENTREGA.test(id) && !servidor().roles.cache.get(x)?.editable) alertas.push(`⚠️ Para ${id === 'tirar' ? 'tirar' : 'entregar'} <@&${x}>, o cargo do bot precisa ficar acima dele em Configurações do servidor > Cargos, com a permissão "Gerenciar cargos".`);
     }
   }
@@ -66,7 +69,9 @@ export async function configurar(i, parte) {
   const porQtd = (g) => [1, 2, 3, 4, 5].some((n) => estado.config[g + n]?.length);
   for (const g of ['leve', 'media', 'grave']) if (['advertencias', 'quantidade-' + g].includes(parte) && estado.config[g]?.length && porQtd(g)) alertas.push(`A advertência ${GRAUS[g]} segue os cargos por quantidade. Para valer o cargo único dela, esvazie \`/configurar quantidade\`.`);
   const content = (extra = []) => ['Configuração salva.', ...linhas, ...extra, ...alertas].join('\n');
+  const botao = (qual, nome) => [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('abrir:config:' + qual).setLabel(nome).setStyle(ButtonStyle.Primary))];
+  if (parte === 'canais') return { content: content([`**Desligamentos:** ${(estado.config.desligamentos || []).map((x) => `<#${x}>`).join(', ') || 'não escolhido'}. Para escolher, use o botão abaixo.`]), components: botao('desligamentos', 'Escolher o canal dos desligamentos') };
   if (parte !== 'cargos') return content();
   return { content: content([`**Mexe nas horas do ponto:** ${(estado.config.horas || []).map((x) => `<@&${x}>`).join(', ') || 'só administradores'}. Para escolher, use o botão abaixo.`]),
-    components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('abrir:config:horas').setLabel('Escolher quem mexe nas horas').setStyle(ButtonStyle.Primary))] };
+    components: botao('horas', 'Escolher quem mexe nas horas') };
 }
