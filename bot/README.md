@@ -12,7 +12,7 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 | `/make bate-ponto` | administrador | cria o canal `bate-ponto`, ou usa o que já existe, com os botões do ponto |
 | `/painel` | administrador | põe o mesmo painel em outro canal |
 | `/comandos corregedoria` | qualquer pessoa do servidor | lista os comandos e quem usa cada um, só para quem pediu |
-| `/tag` | qualquer pessoa do servidor | pede a tag de recruta; o comando responde com a reação ✅ ou ❌, e a pessoa recebe todos os cargos escolhidos em Recruta |
+| `/tag` | qualquer pessoa do servidor | pede a tag de recruta; o comando responde com a reação ✅ ou ❌, e a pessoa recebe todos os cargos escolhidos em Recruta e perde os de "Sai quando a tag é aprovada" |
 | `/ausencia` | militar | pede ausência de 3 dias ou mais; o comando responde por botão |
 | `/licenca` | comando | registra a ausência de um militar, já aprovada |
 | `/advertencia leve`, `media`, `grave` | comando | aplica a advertência, entrega os cargos escolhidos em `/configurar advertencias` e posta a mensagem no canal escolhido lá; a imagem fica só no site |
