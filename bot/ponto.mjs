@@ -1,7 +1,7 @@
 /* Bate-ponto: painel com botões, fechamento sozinho de quem sai da call, histórico e aviso de quem está sem ponto */
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, EmbedBuilder, LabelBuilder, PermissionFlagsBits, UserSelectMenuBuilder, ChannelSelectMenuBuilder } from 'discord.js';
 import { AGORA, ler, mudar } from './banco.mjs';
-import { admin, Aviso, canal, cliente, contaDe, estado, formulario, precisa, privado, servidor, soMilitar, temCargo, trava, VERMELHO } from './base.mjs';
+import { admin, Aviso, canal, cliente, contaDe, contaNoSite, estado, formulario, precisa, privado, servidor, soMilitar, temCargo, trava, VERMELHO } from './base.mjs';
 import { apelido, ausente, dia, diaHora, diasSemPonto, duracao, fimSozinho, lerApelido, lista, novoId, pausa, SEM_PONTO, soma, tempo, TOLERANCIA } from './regras.mjs';
 
 /* ---------- painel ---------- */
@@ -168,9 +168,9 @@ export async function cobrar() {
   for (const id of militares.keys()) if (!estado.desde[id]) { estado.desde[id] = agora; muda[`bot/desde/${id}`] = agora; }
   for (const id of Object.keys(estado.desde)) if (!militares.has(id)) { delete estado.desde[id]; delete estado.avisos[id]; muda[`bot/desde/${id}`] = null; muda[`bot/avisos/${id}`] = null; }
   if (Object.keys(muda).length) await mudar(muda);
-  const c = await canal('aviso'), porRG = Object.fromEntries(lista(contas).filter((x) => !x.excluida).map((x) => [x.rg, x.id]));
+  const c = await canal('aviso'), acha = contaNoSite(contas);
   for (const [id, m] of militares) {
-    const mid = estado.discord[id] || porRG[lerApelido(m.displayName)?.rg];
+    const mid = acha(m);
     const dias = mid && (serv?.[mid] || ausente(aus?.[mid])) ? 0 : diasSemPonto({ ultimo: ultimo?.[mid], desde: estado.desde[id], ausencias: aus?.[mid] });
     const n = dias >= SEM_PONTO ? dias : null;
     if ((estado.avisos[id] ?? null) === n) continue;

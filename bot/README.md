@@ -8,7 +8,7 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 
 | Comando | Quem usa | O que faz |
 |---|---|---|
-| `/configurar canais`, `/configurar cargos` | administrador | escolhe os canais e cargos que o bot usa |
+| `/configurar canais`, `cargos`, `reuniao` | administrador | escolhe os canais e cargos que o bot usa |
 | `/make bate-ponto` | administrador | cria o canal `bate-ponto`, ou usa o que já existe, com os botões do ponto |
 | `/painel` | administrador | põe o mesmo painel em outro canal |
 | `/comandos corregedoria` | qualquer pessoa do servidor | lista os comandos e quem usa cada um, só para quem pediu |
@@ -17,6 +17,7 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 | `/licenca` | comando | registra a ausência de um militar, já aprovada |
 | `/advertencia leve`, `media`, `grave` | comando | aplica a advertência e posta a imagem |
 | `/blacklist` | comando | inclui na lista e posta a imagem |
+| `/reuniao` | cargo "Pode marcar reuniões" | posta o aviso com ✅ e ❌ e manda a lista de faltas no privado |
 | `/pontos` | cargo "Vê os pontos de todos" | mostra os pontos de um militar ou o total de todos |
 
 "Comando" é o cargo escolhido em `/configurar cargos`. Administradores também contam.
@@ -26,13 +27,14 @@ Todos abrem um formulário, menos `/make` e `/comandos`, que não têm o que per
 - **Ponto:** só nas calls de patrulhamento. Quem sai da call com o ponto aberto, mesmo pausado, tem 5 minutos para voltar ou fechar. Depois ele fecha sozinho, com fim na hora da saída. Se o bot estava desligado, vale a última hora em que ele estava ligado. Pontos abertos pelo site não conferem a call.
 - **72 h sem ponto:** o aviso sai com 3 dias e repete a cada dia. Conta do último ponto, da volta da última ausência ou da primeira vez que o bot viu a pessoa com o cargo de militar, o que for mais recente.
 - **Ausência:** mesmas regras do site. Sem resposta em 12 horas, vale como aprovada.
+- **Reunião:** 15 minutos depois do horário, o bot confere quem está na call. Entram na lista os cargos esperados e quem confirmou, menos quem marcou ❌ ou está em ausência aprovada. Apagar o aviso cancela a reunião. Se o bot volta mais de 30 minutos depois da conferência, ele avisa que não conseguiu conferir.
 - **Conta:** o nome, o posto e o RG vêm do apelido, `[POSTO] Nome [RG]`. Se já existe conta no site com o RG, o bot usa essa; se não, cria uma sem senha. Para essa pessoa entrar no site, o admin usa "Trocar senha" em Contas.
 - **Um servidor só:** o bot atende o primeiro servidor em que entrar. Ao ser removido, a configuração é apagada e ele passa para o outro, se já tiver sido convidado.
 
 ## Arquivos
 
 - `index.mjs`: liga o bot e distribui comandos, formulários e botões.
-- `ponto.mjs`, `pedidos.mjs`, `punicoes.mjs`, `config.mjs`: cada parte.
+- `ponto.mjs`, `pedidos.mjs`, `punicoes.mjs`, `reunioes.mjs`, `config.mjs`: cada parte.
 - `regras.mjs`: contas de datas e horas. As de ausência e ponto repetem `corregedoria/js/sistema.js`; mude nos dois.
 - `atos.mjs` e `imagens.mjs`: as imagens, desenhadas com o código do site (`corregedoria/js/atos.js`) em um processo à parte, para não ocupar memória o tempo todo.
 - `banco.mjs`: login e acesso ao banco. O bot entra com a conta `bot`, criada pelo admin no site com acesso de corregedor. As regras do banco dão a essa conta o que o bot precisa e nada da DIE. A configuração e o que está em andamento ficam em `corregedoria/bot`.
